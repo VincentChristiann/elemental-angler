@@ -243,7 +243,7 @@ func check_offers() -> void:
 	if _active_rival() >= 0:
 		return
 	for i in RIVAL.size():
-		if rival_state[i] == "" and RIVAL[i]["region"] == GameState.current_region.id and chapter >= i:
+		if rival_state[i] == "" and RIVAL[i]["region"] == GameState.current_region.id and chapter >= maxi(i, 1):
 			rival_state[i] = "offered"
 			prompt_shown.emit({"title": RIVAL[i]["title"], "text": RIVAL[i]["text"], "accept": "Accept the contest", "skip": "Skip (forfeit the prize)", "rival": i})
 			quests_changed.emit()

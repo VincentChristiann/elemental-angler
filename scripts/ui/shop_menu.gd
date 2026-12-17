@@ -6,6 +6,7 @@ extends PanelContainer
 
 var _shop: Shop
 var _mgr: AuctionManager
+var _crowd := 0
 var _records: Array[CatchRecord] = []
 var _selected: CatchRecord
 
@@ -109,6 +110,8 @@ func _ready() -> void:
 	_mgr.gavel_struck.connect(func() -> void: Audio.play(&"gavel"))
 	_mgr.phantom_placed.connect(func(_a: int) -> void: Audio.play(&"bid", 0.7))
 	_mgr.auction_finished.connect(_on_finished)
+	_mgr.bidder_arrived.connect(func(_b: AuctionBidder) -> void: _crowd += 1; Audio.set_crowd(_crowd))
+	_mgr.bidder_dropped.connect(func(_b: AuctionBidder) -> void: _crowd = maxi(0, _crowd - 1); Audio.set_crowd(_crowd))
 
 
 # --- Open / close ------------------------------------------------------------
@@ -125,6 +128,9 @@ func open(shop: Shop) -> void:
 func close() -> void:
 	visible = false
 	GameState.modal_open = false
+	Audio.set_snoring(false)
+	_crowd = 0
+	Audio.set_crowd(0)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -169,6 +175,7 @@ func _show_view(v: Control) -> void:
 	_upgrades_view.visible = v == _upgrades_view
 	_auction_view.visible = v == _auction_view
 	_result_view.visible = v == _result_view
+	Audio.set_snoring(visible and _shop != null and v != _auction_view and Auctioneers.status(_shop.state()) == &"sleeping")
 
 
 # --- Tabs + upgrades ---------------------------------------------------------
@@ -1207,6 +1214,8 @@ func _build_result_view(root: Control) -> void:
 
 
 func _on_finished(sale: AuctionSale) -> void:
+	_crowd = 0
+	Audio.set_crowd(0)
 	Audio.play(&"gavel")
 	if sale.sold:
 		Audio.play(&"sold")

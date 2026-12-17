@@ -14,6 +14,9 @@ var _attune_menu: AttunementMenu
 var _collection_menu: CollectionMenu
 var _skill_menu: SkillMenu
 var _quest_menu: QuestMenu
+var _options_menu: OptionsMenu
+var _help_menu: HelpMenu
+var _last_state := -1
 var _map_menu: WorldMapMenu
 var _world_label: Label
 var _tutorial: Tutorial
@@ -73,6 +76,16 @@ func _ready() -> void:
 	_root.add_child(SeaEventDialog.new())
 	_pause_menu = PauseMenu.new()
 	_root.add_child(_pause_menu)
+	_options_menu = OptionsMenu.new()
+	_root.add_child(_options_menu)
+	_help_menu = HelpMenu.new()
+	_root.add_child(_help_menu)
+	_pause_menu.options_requested.connect(func() -> void:
+		_pause_menu.close()
+		_options_menu.open())
+	_pause_menu.help_requested.connect(func() -> void:
+		_pause_menu.close()
+		_help_menu.open())
 	_attune_menu = AttunementMenu.new()
 	_root.add_child(_attune_menu)
 	_collection_menu = CollectionMenu.new()
@@ -84,6 +97,7 @@ func _ready() -> void:
 	_root.add_child(QuestDialog.new())
 	_tutorial = Tutorial.new()
 	_root.add_child(_tutorial)
+	_root.add_child(TouchControls.new())
 	_map_menu = WorldMapMenu.new()
 	_root.add_child(_map_menu)
 	var badges := ElementBadges.new()
@@ -91,8 +105,20 @@ func _ready() -> void:
 	badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(badges)
 	GameState.notice.connect(show_notice)
-	GameState.travel_opened.connect(func(boat: Node) -> void: _travel_menu.open(boat))
-	GameState.shop_opened.connect(func(shop: Node) -> void: _shop_menu.open(shop as Shop))
+	GameState.travel_opened.connect(func(boat: Node) -> void:
+		_travel_menu.open(boat)
+		tip_once("boat"))
+	GameState.shop_opened.connect(func(shop: Node) -> void:
+		_shop_menu.open(shop as Shop)
+		# Each visit teaches the next shop lesson until all have been shown.
+		for id in ["shop", "auction", "care", "hire"]:
+			if tip_once(id):
+				break)
+	GameState.fish_caught.connect(func(f: FishData) -> void:
+		if not tip_once("tank") and f.rarity >= Rarity.Type.UNCOMMON:
+			tip_once("elements"))
+	Settings.changed.connect(_apply_text_scale)
+	_apply_text_scale()
 
 	GameState.gold_changed.connect(func(_g: int) -> void: _refresh_top())
 	GameState.auction_finished.connect(func(sale: AuctionSale) -> void:
@@ -113,8 +139,28 @@ func float_text(text: String, pos: Vector2, color: Color) -> void:
 	tw.chain().tween_callback(l.queue_free)
 
 
-## Full-screen colour flash (legendary catches).
+## Shows a first-use tip once per save (when tips are on). True if it was shown.
+func tip_once(id: String) -> bool:
+	if GameState.tutorial_step < 0 or id in GameState.tips_seen or not HelpMenu.TIPS.has(id):
+		return false
+	GameState.tips_seen.append(id)
+	show_notice("Tip - %s: %s" % [HelpMenu.TIPS[id][0], HelpMenu.TIPS[id][1]])
+	_notice_t = 6.0
+	return true
+
+
+## Text size option: scales the on-screen prompts and popups (the compact status lines stay as they are).
+func _apply_text_scale() -> void:
+	var s := Settings.text_scale()
+	for l in [_prompt, _notice, _popup_name, _popup_info, _popup_price, _popup_essence]:
+		(l as Label).add_theme_font_size_override("font_size", roundi(10.0 * s))
+	_notice.custom_minimum_size.y = 14.0 * s
+
+
+## Full-screen colour flash (legendary catches). Skipped in no-flash mode.
 func flash(color: Color, strength: float) -> void:
+	if Settings.no_flash:
+		return
 	var r := ColorRect.new()
 	r.color = Color(color, strength)
 	r.size = VIEW
@@ -152,6 +198,12 @@ func show_notice(text: String) -> void:
 
 func _process(delta: float) -> void:
 	_refresh_top()
+	if _fisher != null and _fisher.state != _last_state:
+		_last_state = _fisher.state
+		if _last_state == FishingController.State.CHARGING:
+			tip_once("cast")
+		elif _last_state == FishingController.State.REELING:
+			tip_once("reel")
 	if Input.is_action_just_pressed("attunement") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_attune_menu.open()
@@ -159,15 +211,18 @@ func _process(delta: float) -> void:
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		GameState.cycle_bait()
 		show_notice("Bait: %s" % GameState.bait_text())
+		tip_once("bait")
 	if Input.is_action_just_pressed("collection") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_collection_menu.open()
 	if Input.is_action_just_pressed("journal") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_quest_menu.open()
+		tip_once("journal")
 	if Input.is_action_just_pressed("skills") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_skill_menu.open()
+		tip_once("skills")
 	if Input.is_action_just_pressed("world_map") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_map_menu.open()
@@ -211,7 +266,7 @@ func _refresh_top() -> void:
 		region, Progress.level, GameState.gold, GameState.gems, Seasons.season_name(), Seasons.day_in_season(), GameState.day, GameState.clock_text(), TimeManager.period_name(),
 		GameState.demand_for(region_id), Inventory.carried_count(), Inventory.carry_capacity]
 	var ev := WorldState.active_event(region_id)
-	_world_label.text = "%s | %s | " % [GameState.rod.display_name, GameState.bait_text()] + _spot_text() + ("PRISM TIDE!  " if WorldState.prism_tide_active() else "") + WorldState.weather_name() + " " + Seasons.forecast_text(region_id) + (" | " + Seasons.event_info()["name"] if not Seasons.event_info().is_empty() else "") + (
+	_world_label.text = "%s | %s | Fuel %d/%d | " % [GameState.rod.display_name, GameState.bait_text(), GameState.fuel, GameState.fuel_capacity()] + _spot_text() + ("PRISM TIDE!  " if WorldState.prism_tide_active() else "") + WorldState.weather_name() + " " + Seasons.forecast_text(region_id) + (" | " + Seasons.event_info()["name"] if not Seasons.event_info().is_empty() else "") + (
 			"   |   %s: %s, %.1f days left" % [ev.display_name, ev.summary(), WorldState.event_days_left(region_id)] if ev != null else "")
 
 

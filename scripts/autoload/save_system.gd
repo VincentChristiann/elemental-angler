@@ -109,6 +109,8 @@ func save_game() -> bool:
 		"rod_family": String(GameState.rod_family),
 		"rift_step_day": GameState.rift_step_day,
 		"tutorial_step": GameState.tutorial_step,
+		"difficulty": GameState.difficulty,
+		"tips_seen": GameState.tips_seen,
 		"character": GameState.character,
 		"prism_tide_until": WorldState.prism_tide_until,
 		"weather": String(WorldState.weather),
@@ -264,6 +266,10 @@ func load_game() -> bool:
 		Market.history[str(k)] = mk["history"][k]
 	GameState.rift_step_day = int(d.get("rift_step_day", -1))
 	GameState.character = Character.sanitize(d["character"]) if d.has("character") else {}
+	GameState.difficulty = clampi(int(d.get("difficulty", 1)), 0, 2)
+	GameState.tips_seen = []
+	for t in d.get("tips_seen", []):
+		GameState.tips_seen.append(str(t))
 	GameState.tutorial_step = int(d.get("tutorial_step", -1))  # saves from before the tutorial: no tips
 	GameState.boat_upgrades = {}
 	for k in d.get("boat_upgrades", {}):

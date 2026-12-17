@@ -12,6 +12,7 @@ var enabled := true
 var force := false
 var music_volume := 0.7
 var sfx_volume := 0.8
+var ambience_volume := 0.7
 var settings_path := "user://settings.cfg"
 
 var _sfx: Dictionary = {}     # name -> AudioStreamWAV
@@ -19,6 +20,12 @@ var _music: Dictionary = {}   # region id -> AudioStreamWAV
 var _players: Array[AudioStreamPlayer] = []
 var _music_player: AudioStreamPlayer
 var _rain_player: AudioStreamPlayer
+var _crowd_player: AudioStreamPlayer
+var _snore_player: AudioStreamPlayer
+var _tension_player: AudioStreamPlayer
+var _fisher: FishingController
+var _night := false
+var _crowd := 0
 var _rain_stream: AudioStreamWAV
 var _rng := RandomNumberGenerator.new()  # own RNG: never disturbs seeded gameplay/tests
 var _music_region: StringName = &""
@@ -43,8 +50,22 @@ func _ready() -> void:
 	_music_player.bus = "Music"
 	add_child(_music_player)
 	_rain_player = AudioStreamPlayer.new()
-	_rain_player.bus = "SFX"
+	_rain_player.bus = "Ambience"
 	add_child(_rain_player)
+	_crowd_player = AudioStreamPlayer.new()
+	_crowd_player.bus = "Ambience"
+	_crowd_player.stream = _render_murmur()
+	add_child(_crowd_player)
+	_snore_player = AudioStreamPlayer.new()
+	_snore_player.bus = "Ambience"
+	_snore_player.stream = _render_snore()
+	_snore_player.volume_db = -14.0
+	add_child(_snore_player)
+	_tension_player = AudioStreamPlayer.new()
+	_tension_player.bus = "SFX"
+	_tension_player.stream = _render_tension()
+	_tension_player.volume_db = -80.0
+	add_child(_tension_player)
 	_hook_up()
 	get_tree().node_added.connect(_on_node_added)
 
@@ -70,6 +91,11 @@ func _hook_up() -> void:
 
 
 func _on_node_added(n: Node) -> void:
+	if n is FishingController:
+		_fisher = n as FishingController
+		_fisher.reel_started.connect(func(f: FishData) -> void:
+			if f.rarity >= Rarity.Type.MYTHIC:
+				play_stinger(GameState.current_region.id))
 	if n is BaseButton:
 		(n as BaseButton).pressed.connect(func() -> void: play(&"click"))
 
@@ -103,6 +129,86 @@ func play(sound: StringName, pitch := 1.0, volume_db := 0.0) -> void:
 	voice.play()
 
 
+## The bite cue differs per element so the player can tell what is on the line by ear:
+## Fire spark crackle, Ice crack, Earth thud, Lightning zap, Water bubble pop, Toxic hiss, Void hum.
+func bite(element: int) -> void:
+	play(StringName("bite_%d" % element) if element >= 0 and element <= 6 else &"bite")
+
+
+## A short boss-fight stinger built from the region's own chord (Titan / Mythic fights).
+func play_stinger(region_id: StringName) -> void:
+	if not enabled:
+		return
+	var key := StringName("stinger_" + String(region_id))
+	if not _sfx.has(key):
+		var def: Dictionary = MUSIC.get(region_id, MUSIC[&"coral_isles"])
+		var root: float = float(def["roots"][0]) - 12.0
+		var notes: Array = []
+		for i in 4:
+			var f := 440.0 * pow(2.0, (root + float((def["scale"] as Array)[i % (def["scale"] as Array).size()]) - 69.0) / 12.0)
+			notes.append(_n(i * 0.12, 0.9, f, -1.0, "tri", 0.4, 1.6))
+		notes.append(_n(0.0, 1.2, 440.0 * pow(2.0, (root - 12.0 - 69.0) / 12.0), -1.0, "sine", 0.45, 1.2))
+		_sfx[key] = _render(notes, 1.3, RATE)
+	play(key)
+
+
+## Auction crowd: a murmur that grows with the number of bidders present (0 stops it).
+func set_crowd(count: int) -> void:
+	_crowd = count
+	if not enabled or _crowd_player == null:
+		return
+	if count <= 0:
+		_crowd_player.stop()
+		return
+	_crowd_player.volume_db = -34.0 + minf(float(count), 6.0) * 3.5
+	if not _crowd_player.playing:
+		_crowd_player.play()
+
+
+## A soft snoring loop while a sleeping auctioneer is in the open shop.
+func set_snoring(on: bool) -> void:
+	if not enabled or _snore_player == null:
+		return
+	if on and not _snore_player.playing:
+		_snore_player.play()
+	elif not on:
+		_snore_player.stop()
+
+
+func is_snoring() -> bool:
+	return _snore_player != null and _snore_player.playing
+
+
+func is_crowd_playing() -> bool:
+	return _crowd_player != null and _crowd_player.playing
+
+
+func _process(_delta: float) -> void:
+	if not enabled:
+		return
+	# Rising tension tone while reeling; louder and higher as the line nears snapping.
+	var reeling := _fisher != null and is_instance_valid(_fisher) and _fisher.state == FishingController.State.REELING
+	if reeling:
+		var t := _fisher.tension
+		if not _tension_player.playing:
+			_tension_player.play()
+		_tension_player.pitch_scale = 0.7 + t * 1.5
+		_tension_player.volume_db = lerpf(-40.0, -9.0, clampf((t - 0.25) / 0.7, 0.0, 1.0))
+	elif _tension_player.playing:
+		_tension_player.stop()
+	# Night variant of the region's melody.
+	var night := TimeManager.is_night()
+	if night != _night:
+		_night = night
+		var r := GameState.current_region.id
+		_music_region = &""
+		play_music(r)
+
+
+func tension_tone_active() -> bool:
+	return _tension_player != null and _tension_player.playing
+
+
 func sfx(sound: StringName) -> AudioStreamWAV:
 	if not _sfx.has(sound):
 		var notes: Array = _recipe(sound)
@@ -129,9 +235,10 @@ func play_music(region_id: StringName) -> void:
 
 
 func music_for(region_id: StringName) -> AudioStreamWAV:
-	if not _music.has(region_id):
-		_music[region_id] = _render_music(region_id)
-	return _music[region_id]
+	var key := StringName(String(region_id) + ("_night" if _night else ""))
+	if not _music.has(key):
+		_music[key] = _render_music(region_id, _night)
+	return _music[key]
 
 
 func _on_weather_changed(id: StringName) -> void:
@@ -158,6 +265,12 @@ func set_music_volume(v: float) -> void:
 	_save_settings()
 
 
+func set_ambience_volume(v: float) -> void:
+	ambience_volume = clampf(v, 0.0, 1.0)
+	_apply_volumes()
+	_save_settings()
+
+
 func set_sfx_volume(v: float) -> void:
 	sfx_volume = clampf(v, 0.0, 1.0)
 	_apply_volumes()
@@ -169,10 +282,11 @@ func _apply_volumes() -> void:
 		return
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Music"), linear_to_db(maxf(music_volume, 0.0001)))
 	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("SFX"), linear_to_db(maxf(sfx_volume, 0.0001)))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Ambience"), linear_to_db(maxf(ambience_volume, 0.0001)))
 
 
 func _setup_buses() -> void:
-	for b in ["Music", "SFX"]:
+	for b in ["Music", "SFX", "Ambience"]:
 		if AudioServer.get_bus_index(b) == -1:
 			AudioServer.add_bus()
 			var idx := AudioServer.bus_count - 1
@@ -186,12 +300,15 @@ func _load_settings() -> void:
 	if cfg.load(settings_path) == OK:
 		music_volume = clampf(float(cfg.get_value("audio", "music", music_volume)), 0.0, 1.0)
 		sfx_volume = clampf(float(cfg.get_value("audio", "sfx", sfx_volume)), 0.0, 1.0)
+		ambience_volume = clampf(float(cfg.get_value("audio", "ambience", ambience_volume)), 0.0, 1.0)
 
 
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(settings_path)  # keep the access and key sections
 	cfg.set_value("audio", "music", music_volume)
 	cfg.set_value("audio", "sfx", sfx_volume)
+	cfg.set_value("audio", "ambience", ambience_volume)
 	cfg.save(settings_path)
 
 
@@ -213,6 +330,20 @@ func _recipe(sound: StringName) -> Array:
 			return [_n(0.0, 0.35, 0.0, -1.0, "noise", 0.4, 2.5, 0.35), _n(0.0, 0.12, 500.0, 200.0, "sine", 0.2)]
 		&"bite":
 			return [_n(0.0, 0.09, 1250.0, -1.0, "sine", 0.45, 1.5), _n(0.11, 0.09, 1250.0, -1.0, "sine", 0.45, 1.5)]
+		&"bite_0":  # Fire: spark crackle
+			return [_n(0.0, 0.05, 0.0, -1.0, "noise", 0.5, 2.0, 0.9), _n(0.07, 0.04, 0.0, -1.0, "noise", 0.45, 2.0, 0.9), _n(0.15, 0.06, 0.0, -1.0, "noise", 0.5, 2.0, 0.9), _n(0.0, 0.2, 1600.0, 900.0, "square", 0.1, 2.0)]
+		&"bite_1":  # Ice: a sharp crack and a tinkle
+			return [_n(0.0, 0.04, 0.0, -1.0, "noise", 0.6, 3.0, 1.0), _n(0.02, 0.3, 2400.0, 1800.0, "sine", 0.3, 3.0), _n(0.1, 0.25, 3100.0, -1.0, "sine", 0.2, 3.0)]
+		&"bite_2":  # Earth: a low thud
+			return [_n(0.0, 0.2, 110.0, 55.0, "sine", 0.7, 2.0), _n(0.0, 0.08, 0.0, -1.0, "noise", 0.35, 3.0, 0.2)]
+		&"bite_3":  # Lightning: an electric zap
+			return [_n(0.0, 0.18, 2200.0, 300.0, "square", 0.25, 1.0), _n(0.0, 0.1, 0.0, -1.0, "noise", 0.3, 2.0, 0.9)]
+		&"bite_4":  # Water: a bubble pop
+			return [_n(0.0, 0.08, 300.0, 900.0, "sine", 0.5, 2.0), _n(0.12, 0.06, 450.0, 1200.0, "sine", 0.4, 2.0)]
+		&"bite_5":  # Toxic: a hiss
+			return [_n(0.0, 0.45, 0.0, -1.0, "noise", 0.4, 1.2, 0.8), _n(0.0, 0.45, 180.0, 160.0, "tri", 0.12, 1.0)]
+		&"bite_6":  # Void: a deep hum
+			return [_n(0.0, 0.6, 82.0, 78.0, "sine", 0.5, 1.0), _n(0.0, 0.6, 123.0, 117.0, "sine", 0.3, 1.0), _n(0.0, 0.6, 61.0, 59.0, "tri", 0.25, 1.0)]
 		&"hook":
 			return [_n(0.0, 0.14, 400.0, 1300.0, "square", 0.22, 1.5)]
 		&"warn":
@@ -345,7 +476,7 @@ const MUSIC := {
 }
 
 
-func _render_music(region_id: StringName) -> AudioStreamWAV:
+func _render_music(region_id: StringName, night := false) -> AudioStreamWAV:
 	var def: Dictionary = MUSIC.get(region_id, MUSIC[&"coral_isles"])
 	var chord_len := 3.0
 	var total := chord_len * 4.0
@@ -362,19 +493,63 @@ func _render_music(region_id: StringName) -> AudioStreamWAV:
 			var f := 440.0 * pow(2.0, (float(roots[c]) + iv - 69.0) / 12.0)
 			for i in cn:
 				var env := pow(sin(PI * float(i) / float(cn)), 0.7)
-				buf[c0 + i] += (sin(TAU * f * i / MUSIC_RATE) + 0.3 * sin(TAU * f * 2.0 * i / MUSIC_RATE)) * env * 0.09
+				buf[c0 + i] += (sin(TAU * f * i / MUSIC_RATE) + (0.05 if night else 0.3) * sin(TAU * f * 2.0 * i / MUSIC_RATE)) * env * (0.11 if night else 0.09)
 	# Sparse pluck melody: eight notes per chord slot, some rests.
 	var mrng := RandomNumberGenerator.new()
 	mrng.seed = hash(region_id)
 	for step in 16:
-		if mrng.randf() < 0.35:
-			continue
-		var midi: float = float(roots[step / 4]) + 12.0 + float(scale[mrng.randi() % scale.size()])
+		var rest := mrng.randf() < 0.35
+		var pick: int = mrng.randi() % scale.size()
+		if rest or (night and step % 2 == 1):
+			continue  # the night variant keeps the same melody, only sparser and an octave lower
+		var midi: float = float(roots[step / 4]) + (0.0 if night else 12.0) + float(scale[pick])
 		var f := 440.0 * pow(2.0, (midi - 69.0) / 12.0)
 		var s0 := int(step * (total / 16.0) * MUSIC_RATE)
 		var cnt := int(1.4 * MUSIC_RATE)
 		for i in cnt:
 			if s0 + i >= n:
 				break
-			buf[s0 + i] += sin(TAU * f * i / MUSIC_RATE) * pow(1.0 - float(i) / cnt, 3.0) * 0.07
+			buf[s0 + i] += sin(TAU * f * i / MUSIC_RATE) * pow(1.0 - float(i) / cnt, 3.0) * (0.09 if night else 0.07)
 	return _to_stream(buf, MUSIC_RATE, true)
+
+
+## Low crowd murmur: filtered noise with a slow wobble.
+func _render_murmur() -> AudioStreamWAV:
+	var n := RATE * 4
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var last := 0.0
+	for i in n:
+		last = lerpf(last, _rng.randf() * 2.0 - 1.0, 0.07)
+		var wob := 0.6 + 0.4 * sin(TAU * 1.5 * i / RATE) * sin(TAU * 0.5 * i / RATE + 1.0)
+		buf[i] = last * wob * 1.6
+	return _to_stream(buf, RATE, true)
+
+
+## Snoring: two slow breaths (an inhale rasp, then an exhale rumble) per loop.
+func _render_snore() -> AudioStreamWAV:
+	var n := RATE * 4
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var last := 0.0
+	for i in n:
+		var t := float(i) / RATE
+		var cyc := fmod(t, 2.0)
+		var env := 0.0
+		if cyc < 0.7:
+			env = sin(PI * cyc / 0.7)           # inhale
+		elif cyc > 1.0 and cyc < 1.8:
+			env = 0.7 * sin(PI * (cyc - 1.0) / 0.8)  # exhale
+		last = lerpf(last, _rng.randf() * 2.0 - 1.0, 0.12)
+		buf[i] = (last * 0.7 + sin(TAU * 62.0 * t) * 0.25) * env * 0.6
+	return _to_stream(buf, RATE, true)
+
+
+## A pure tone; the player changes its pitch and volume with the line tension.
+func _render_tension() -> AudioStreamWAV:
+	var n := RATE  # one second of exactly 440 whole cycles loops seamlessly
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	for i in n:
+		buf[i] = (sin(TAU * 440.0 * i / RATE) * 0.6 + sin(TAU * 660.0 * i / RATE) * 0.15) * 0.5
+	return _to_stream(buf, RATE, true)

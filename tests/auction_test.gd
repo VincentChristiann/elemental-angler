@@ -76,6 +76,7 @@ func _ready() -> void:
 	add_child(mgr)
 	var sold := 0
 	var unsold := 0
+	Quests.chapter = Quests.CHAPTERS.size()  # story rewards would change the gold this test balances
 	for i in 40:
 		GameState.fish_caught.emit(guppy)
 		var rec: CatchRecord = Inventory.catches[-1]

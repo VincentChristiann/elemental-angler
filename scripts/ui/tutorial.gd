@@ -9,11 +9,13 @@ const STEPS: Array[String] = [
 	"Face the water and HOLD [Space] to charge a cast. Release to throw.",
 	"Wait for the bobber to flash, then press [Space] before the window closes!",
 	"Reel it in: HOLD [Space] to raise tension, release to lower it. Keep the marker inside the coloured zone.",
-	"Nice catch! Press [Tab] to see your fish and the essence they gave you.",
+	"Nice catch! Fish go stale while carried, so keep them in a tank and sell soon. Press [Tab] to see your catch and its essence.",
 	"Walk to the FOR SALE sign and press [F] to build your shop (300 Fish Coins). Shops are where you sell.",
 	"Press [F] at your shop, pick a fish and start an auction. Use [1] [2] [3] to hype the bidders.",
-	"Fish go stale over time, so sell soon. Save up 400 Fish Coins for a Bamboo Rod in the shop's Upgrades tab.",
-	"That's the basics! [T] opens your powers, [M] the world map. A Skiff lets you sail to new waters.",
+	"Spend Fish Coins on bait (the shop's Supplies tab, [B] picks it) and save 400 for a Bamboo Rod in the Upgrades tab.",
+	"Fish with an element give essence. Open [T] to spend it on powers; strong element matchups speed up the reel.",
+	"Hire an Apprentice auctioneer in the shop's Staff tab so fish sell while you fish.",
+	"That's the first hour! [M] opens the world map and [J] your journal. Take a boat from the dock to sail to new waters.",
 ]
 
 var _label: Label
@@ -26,6 +28,7 @@ var _caught := false
 var _listed := false
 var _sold := false
 var _final_t := 0.0
+var _info_t := 0.0
 var _shown_step := -2
 
 
@@ -107,6 +110,15 @@ func _done(step: int, delta: float) -> bool:
 		7:
 			return GameState.rod.tier >= 1
 		8:
+			_info_t += delta
+			return _info_t >= 20.0 or not GameState.unlocked_powers.is_empty()
+		9:
+			for region_shops: Array in GameState.shop_states.values():
+				for st in region_shops:
+					if Auctioneers.has_auctioneer(st):
+						return true
+			return false
+		10:
 			_final_t += delta
 			return _final_t >= 12.0
 	return false

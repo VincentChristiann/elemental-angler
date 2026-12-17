@@ -66,6 +66,56 @@ func _ready() -> void:
 	Audio.music_volume = 0.0
 	Audio._load_settings()
 	_check(is_equal_approx(Audio.music_volume, 0.25) and is_equal_approx(Audio.sfx_volume, 0.5), "volume settings persist")
+	# --- A2.10: element bites, tension tone, auction murmur, snoring, night music, ambience
+	var bite_hashes := {}
+	for e in 7:
+		var bs := Audio.sfx(StringName("bite_%d" % e))
+		_check(bs != null and bs.data.size() > 100, "bite sound for element %d renders" % e)
+		if bs != null:
+			bite_hashes[hash(bs.data)] = true
+	_check(bite_hashes.size() == 7, "all seven bite sounds are different")
+	Audio.bite(E.FIRE)
+	Audio.bite(-1)
+	Audio.play_stinger(&"midnight_trench")
+	Audio.play_stinger(&"coral_isles")
+	_check(Audio._sfx.has(&"stinger_midnight_trench") and hash(Audio._sfx[&"stinger_midnight_trench"].data) != hash(Audio._sfx[&"stinger_coral_isles"].data), "each region has its own boss stinger")
+	Audio.set_crowd(3)
+	_check(Audio.is_crowd_playing(), "auction murmur starts with a crowd")
+	var v3 := Audio._crowd_player.volume_db
+	Audio.set_crowd(6)
+	_check(Audio._crowd_player.volume_db > v3, "...and grows with the crowd")
+	Audio.set_crowd(0)
+	_check(not Audio.is_crowd_playing(), "...and stops with no bidders")
+	Audio.set_snoring(true)
+	_check(Audio.is_snoring(), "snoring loop plays")
+	Audio.set_snoring(false)
+	_check(not Audio.is_snoring(), "...and stops")
+	Audio._night = false
+	var day_m := Audio.music_for(&"coral_isles")
+	Audio._night = true
+	var night_m := Audio.music_for(&"coral_isles")
+	Audio._night = false
+	_check(day_m != night_m and hash(day_m.data) != hash(night_m.data) and night_m.loop_mode == AudioStreamWAV.LOOP_FORWARD, "each region has a distinct looping night variant")
+	_check(AudioServer.get_bus_index("Ambience") != -1, "ambience has its own bus")
+	Audio.set_ambience_volume(0.3)
+	Audio.ambience_volume = 0.9
+	Audio._load_settings()
+	_check(is_equal_approx(Audio.ambience_volume, 0.3), "ambience slider persists")
+	var tf := FishingController.new()
+	add_child(tf)
+	Audio._fisher = tf
+	tf.state = FishingController.State.REELING
+	tf.tension = 0.2
+	Audio._process(0.1)
+	var low_p := Audio._tension_player.pitch_scale
+	tf.tension = 0.9
+	Audio._process(0.1)
+	_check(Audio.tension_tone_active() and Audio._tension_player.pitch_scale > low_p, "reeling plays a tone that rises with tension")
+	tf.state = FishingController.State.IDLE
+	Audio._process(0.1)
+	_check(not Audio.tension_tone_active(), "...and stops when the fight ends")
+	Audio._fisher = null
+	tf.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_settings.cfg"))
 
 	# --- Dual-element Mythic: the Prism Kraken (Fire + Ice)
@@ -189,6 +239,11 @@ func _ready() -> void:
 	GameState.buy_next_rod()
 	await _frames(2)
 	_check(GameState.tutorial_step == 8, "buying a rod advances it")
+	GameState.unlocked_powers.append(&"searing_hook")
+	await _frames(2)
+	_check(GameState.tutorial_step == 9, "unlocking a power advances it")
+	tut.advance()
+	_check(GameState.tutorial_step == 10, "the hire tip can be passed on")
 	tut.advance()
 	_check(GameState.tutorial_step == -1, "the tutorial ends")
 	GameState.tutorial_step = 3

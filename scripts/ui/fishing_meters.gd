@@ -29,7 +29,8 @@ func _draw_power() -> void:
 
 
 func _draw_reel() -> void:
-	var bar := Rect2(432, 70, 16, 130)
+	var wide := 28.0 if Settings.large_bar else 16.0
+	var bar := Rect2(448.0 - wide, 70, wide, 130)
 	var element_color := Element.color_of(fisher.current_fish.element)
 	draw_rect(bar.grow(2), Color("#1b1b2f"))
 	draw_rect(bar, Color("#2b3158"))
@@ -42,8 +43,10 @@ func _draw_reel() -> void:
 	var zh := bar.size.y * fisher.zone_half() * 2.0
 	var zy := bar.end.y - bar.size.y * fisher.zone_center - zh / 2.0
 	draw_rect(Rect2(bar.position.x, zy, bar.size.x, zh), Color(element_color, 0.85))
+	if Settings.colorblind:
+		ElementShape.draw(self, fisher.current_fish.element, Vector2(bar.position.x - 9, zy + zh / 2.0), 5.5, element_color)
 	if fisher.pulse_warning:  # Fire fish: heat pulse incoming
-		var flash := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 40.0)
+		var flash := 0.8 if Settings.no_flash else 0.5 + 0.5 * sin(Time.get_ticks_msec() / 40.0)
 		draw_rect(bar.grow(3), Color("#ff8a3a", flash), false, 2.0)
 	# Tension marker.
 	var my := bar.end.y - bar.size.y * fisher.tension

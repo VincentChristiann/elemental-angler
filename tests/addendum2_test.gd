@@ -32,6 +32,7 @@ func _ready() -> void:
 	_craft_tests()
 	_season_tests()
 	_quest_tests()
+	_options_tests()
 	_finish()
 
 
@@ -952,3 +953,105 @@ func _quest_tests() -> void:
 	_check(Quests.ended and Quests.chapter == 6 and not Quests.start_ng_plus() == false, "the last chapter ends the story")
 	_check(Quests.ng_plus == 1 and Quests.chapter == 0 and is_equal_approx(Quests.reel_difficulty(), 1.2), "New Game Plus makes fish 20%% tougher")
 	Quests.prompt_shown.disconnect(on_prompt)
+
+
+# --- A2.9 First hour, controls, accessibility, difficulty --------------------------
+func _options_tests() -> void:
+	_reset()
+	Settings.enabled = false
+	Settings.zone_scale = 1.0
+	var fisher := FishingController.new()
+	add_child(fisher)
+	GameState.difficulty = 1
+	var base := fisher.zone_half()
+	GameState.set_difficulty(0)
+	_check(fisher.zone_half() > base and is_equal_approx(fisher.zone_half(), base * 1.3), "A2.9 Relaxed: wider safe zones")
+	_check(GameState.difficulty_drain_mult() < 1.0, "Relaxed: slower progress decay")
+	GameState.set_difficulty(1)
+	_check(is_equal_approx(fisher.zone_half(), base), "Standard is the baseline")
+	var d1 := GameState.demand_for(&"coral_isles")
+	var x1 := GameState.extra_decay()
+	_check(GameState.set_difficulty(2) and GameState.difficulty == 2, "Hard can be chosen")
+	_check(fisher.zone_half() < base and GameState.demand_for(&"coral_isles") > d1 and GameState.extra_decay() > x1, "Hard: tight zones, higher prices, faster freshness loss")
+	_check(not GameState.set_difficulty(0) and not GameState.set_difficulty(1) and GameState.difficulty == 2, "Hard cannot be lowered")
+	# difficulty survives a save
+	SaveSystem.save_game()
+	GameState.difficulty = 1
+	SaveSystem.load_game()
+	_check(GameState.difficulty == 2, "difficulty is saved")
+	GameState.reset()
+	_check(GameState.difficulty == 1 and GameState.set_difficulty(0), "a new game resets it")
+	GameState.set_difficulty(1)
+	# assist slider
+	Settings.set_option(&"zone_scale", 1.4)
+	_check(is_equal_approx(fisher.zone_half(), base * 1.4), "mini-game assist slider widens the zone")
+	Settings.set_option(&"zone_scale", 5.0)
+	_check(Settings.zone_scale == 1.4, "the assist slider is clamped")
+	Settings.set_option(&"zone_scale", 1.0)
+	# options
+	Settings.set_option(&"colorblind", true)
+	Settings.set_option(&"large_bar", true)
+	Settings.set_option(&"no_flash", true)
+	Settings.set_option(&"text_scale_index", 2)
+	_check(Settings.colorblind and Settings.large_bar and Settings.no_flash and is_equal_approx(Settings.text_scale(), 1.5), "accessibility options")
+	Settings.set_option(&"colorblind", false)
+	Settings.set_option(&"large_bar", false)
+	Settings.set_option(&"no_flash", false)
+	Settings.set_option(&"text_scale_index", 0)
+	# remapping
+	var before := Settings.key_text(&"interact")
+	Settings.remap(&"interact", KEY_G)
+	_check(Settings.key_text(&"interact") == "G" and InputMap.action_has_event(&"interact", _key(KEY_G)), "remap Interact to G")
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_G
+	ev.pressed = true
+	_check(InputMap.event_is_action(ev, &"interact"), "the new key triggers the action")
+	Settings.remap(&"action", KEY_Q)
+	_check(Settings.key_text(&"action") == "Q", "Cast can be remapped (mouse and gamepad stay)")
+	Settings.reset_keys()
+	_check(Settings.key_text(&"interact") == before and Settings.key_text(&"action") == "Space", "reset keys restores the defaults")
+	# gamepad bindings exist for every core action
+	var pad_ok := true
+	for a in [&"move_left", &"move_right", &"move_up", &"move_down", &"action", &"interact", &"toggle_catches", &"cycle_bait", &"journal", &"skills", &"world_map", &"attunement", &"collection"]:
+		var has := false
+		for e in InputMap.action_get_events(a):
+			if e is InputEventJoypadButton or e is InputEventJoypadMotion:
+				has = true
+		if not has:
+			pad_ok = false
+			print("  no gamepad binding for ", a)
+	_check(pad_ok, "every action has a gamepad binding")
+	# touch
+	var touch := TouchControls.new()
+	touch.force = true
+	add_child(touch)
+	var down := InputEventScreenTouch.new()
+	down.index = 0
+	down.pressed = true
+	down.position = TouchControls.BUTTON_CENTER
+	touch._input(down)
+	_check(Input.is_action_pressed(&"action"), "touch: the on-screen button casts")
+	down.pressed = false
+	touch._input(down)
+	_check(not Input.is_action_pressed(&"action"), "touch: releasing the button releases the action")
+	var st := InputEventScreenTouch.new()
+	st.index = 1
+	st.pressed = true
+	st.position = TouchControls.STICK_CENTER + Vector2(30, 0)
+	touch._input(st)
+	_check(Input.is_action_pressed(&"move_right") and not Input.is_action_pressed(&"move_left"), "touch: the stick moves right")
+	st.pressed = false
+	touch._input(st)
+	_check(not Input.is_action_pressed(&"move_right"), "touch: letting go stops moving")
+	touch.queue_free()
+	fisher.queue_free()
+	# tips
+	GameState.tutorial_step = 0
+	_check(HelpMenu.TIPS.size() >= 12 and HelpMenu.TIPS.has("auction") and HelpMenu.TIPS.has("boat"), "help menu lists the system tips")
+	_check(Tutorial.STEPS.size() == 11, "the tutorial follows the first hour (%d steps)" % Tutorial.STEPS.size())
+
+
+func _key(code: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	return e

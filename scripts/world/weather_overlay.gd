@@ -47,7 +47,7 @@ func _process(delta: float) -> void:
 	if w == &"storm":
 		_flash_in -= delta
 		if _flash_in <= 0.0:
-			_flash = 1.0
+			_flash = 0.0 if Settings.no_flash else 1.0
 			_flash_in = randf_range(3.0, 8.0)
 	_flash = maxf(0.0, _flash - delta * 3.0)
 	_canvas.queue_redraw()

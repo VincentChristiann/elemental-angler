@@ -363,5 +363,65 @@ func _ready() -> void:
 	await _shot("12_pause")
 	pause.close()
 
+	# --- Journal, options (colorblind shapes + large bar), help, quest dialog, tips
+	Settings.enabled = false
+	GameState.current_region = GameState.regions[&"coral_isles"]
+	GameState.tutorial_step = 0
+	var qd0 := _find(main, "QuestDialog")[0] as QuestDialog
+	for i in 6:  # clear any story prompts queued by earlier steps
+		if qd0.visible:
+			qd0._answer(false)
+	var journal := _find(main, "QuestMenu")[0] as QuestMenu
+	journal.open()
+	await _frames(4)
+	_check(journal.visible and GameState.modal_open, "J opens the journal")
+	await _shot("22_journal")
+	journal.close()
+	var options := _find(main, "OptionsMenu")[0] as OptionsMenu
+	options.open()
+	await _frames(4)
+	await _shot("23_options")
+	options.close()
+	var help := _find(main, "HelpMenu")[0] as HelpMenu
+	help.open()
+	await _frames(4)
+	await _shot("24_help")
+	help.close()
+	Settings.set_option(&"colorblind", true)
+	Settings.set_option(&"large_bar", true)
+	Settings.set_option(&"text_scale_index", 1)
+	GameState.active_elements = [Element.Type.FIRE, Element.Type.WATER]
+	var player2 := main.get_node("Player") as Player
+	player2.fishing.current_fish = FishDatabase.get_by_id(&"cinder_minnow")
+	player2.fishing.state = FishingController.State.REELING
+	player2.fishing.tension = 0.5
+	player2.fishing.zone_center = 0.5
+	await _frames(6)
+	await _shot("25_colorblind_reel")
+	player2.fishing.state = FishingController.State.IDLE
+	main.hud.show_notice("Prompt text at larger size")
+	await _frames(4)
+	await _shot("26_text_scale")
+	Settings.set_option(&"colorblind", false)
+	Settings.set_option(&"large_bar", false)
+	Settings.set_option(&"text_scale_index", 0)
+	Quests.chapter = 0
+	Quests.chapter_progress = 0
+	Quests.announced = -1
+	Quests.announce_chapter()
+	await _frames(4)
+	var qd := _find(main, "QuestDialog")[0] as QuestDialog
+	_check(qd.visible, "a story beat opens the quest dialog")
+	await _shot("27_story_beat")
+	for i in 6:  # other prompts (Marlow's offers) may be queued behind it
+		if qd.visible:
+			qd._answer(false)
+	_check(not qd.visible and not GameState.modal_open, "the dialog closes when the queue is empty")
+	GameState.tips_seen = []
+	GameState.tutorial_step = 0
+	_check(main.hud.tip_once("auction") and not main.hud.tip_once("auction"), "a tip shows once")
+	await _frames(4)
+	await _shot("28_tip")
+
 	print("RESULT: %s" % ("OK" if _fails == 0 else "%d FAILED" % _fails))
 	get_tree().quit(1 if _fails > 0 else 0)

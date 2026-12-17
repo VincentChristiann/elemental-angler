@@ -133,6 +133,11 @@ var rod_family: StringName = &"balanced"
 var rift_step_day := -1
 ## Onboarding progress: index of the current tip, or -1 when finished/hidden.
 var tutorial_step := 0
+## First-use tips already shown (ids), so each pops up once per save.
+var tips_seen: Array[String] = []
+## 0 Relaxed, 1 Standard, 2 Hard. Hard cannot be lowered once chosen.
+var difficulty := 1
+const DIFFICULTY_NAMES: Array[String] = ["Relaxed", "Standard", "Hard"]
 
 ## Highest rarity the equipped rod can hook.
 var rod_max_rarity: int:
@@ -214,6 +219,8 @@ func reset() -> void:
 	next_extra_element = -1
 	rift_step_day = -1
 	tutorial_step = 0
+	tips_seen = []
+	difficulty = 1
 	shops_changed.emit()
 	equipment_changed.emit()
 	powers_changed.emit()
@@ -246,7 +253,7 @@ func clock_text() -> String:
 
 ## Regional demand (0.7 to 1.5), including any running event there.
 func demand_for(region_id: StringName) -> float:
-	var d := float(demand.get(region_id, 1.0))
+	var d := float(demand.get(region_id, 1.0)) * difficulty_price_mult()
 	var sn := get_node_or_null("/root/Seasons")
 	if sn != null:
 		d *= sn.demand_mult()
@@ -1081,7 +1088,29 @@ func aquarium_progress(region_id: StringName) -> Vector2i:
 ## Extra freshness lost per day everywhere (a heatwave adds 1%).
 func extra_decay() -> float:
 	var ws := get_node_or_null("/root/WorldState")
-	return 0.01 if ws != null and ws.weather == &"heat" else 0.0
+	var d := 0.01 if ws != null and ws.weather == &"heat" else 0.0
+	return d + (0.02 if difficulty == 2 else 0.0)  # Hard: fish go stale faster
+
+
+## Relaxed and Hard change the reel mini-game, freshness and prices.
+func set_difficulty(i: int) -> bool:
+	if i < 0 or i > 2 or (difficulty == 2 and i < 2):
+		return false
+	difficulty = i
+	return true
+
+
+func difficulty_zone_mult() -> float:
+	return [1.3, 1.0, 0.8][difficulty]
+
+
+## Progress lost per second outside the safe zone (Relaxed: slower decay).
+func difficulty_drain_mult() -> float:
+	return [0.6, 1.0, 1.25][difficulty]
+
+
+func difficulty_price_mult() -> float:
+	return 1.15 if difficulty == 2 else 1.0
 
 
 ## Tank upgrade: aerated -> temperature-controlled -> element (pick the element).

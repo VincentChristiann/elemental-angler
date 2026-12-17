@@ -110,7 +110,7 @@ func start(rec: CatchRecord, opening_price: int, reserve_price: int, as_live: bo
 	_hype_used = [false, false, false]
 	_phantom_used = false
 	_region_id = region_id
-	_demand = Market.demand_for(region_id, fish.id)
+	_demand = Market.demand_for(region_id, fish.id) * GameState.difficulty_price_mult()
 	_gather(slots)
 	state = State.GATHER
 

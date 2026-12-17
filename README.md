@@ -10,19 +10,26 @@ milestone.
 
 Open the folder in Godot 4.8 and press **F5**. (Project targets 4.8; tested headless on 4.8.)
 
-| Key | Action |
-| --- | --- |
-| WASD / arrows | Walk |
-| Space / E / left click | Hold to charge a cast, release to throw. Press inside the hook window on a bite. Hold to raise line tension while reeling |
-| F | Interact (build / open the shop) |
-| Tab / I | Open the tank (catch list + essence) |
-| M | World map: discovered regions, shops, events and what each region needs |
-| T | Attunement menu: spend essence on powers, pick active elements and the rod element |
-| 4 / 5 | Quick Gavel (Lightning power) / Phantom Bid (Void power) during an auction |
-| F9 | Debug builds only: +20000 gold and +100 essence of each tree element |
-| Esc | Pause menu (save, new game, quit, tips on/off, music and sound volume); closes any open menu |
-| H | Hide the tutorial tips |
-| 1 / 2 / 3 | Hype during an auction: Describe, Show off, Dramatize |
+| Keyboard / mouse | Gamepad | Action |
+| --- | --- | --- |
+| WASD / arrows | Left stick / D-pad | Walk |
+| Space / E / left click | A | Hold to charge a cast, release to throw. Press inside the hook window on a bite. Hold to raise line tension while reeling |
+| F | X | Interact (build / open the shop, board the boat) |
+| Tab / I | Y | Open the tank (catch list + essence) |
+| B | Left-stick click | Cycle the equipped bait |
+| C | RB | Fish collection book (variants, aquarium pages) |
+| T | LB | Attunement menu: spend essence on powers, pick active elements and the rod element |
+| K | Start | Skills (level up, five trees, respec) |
+| J | Right-stick click | Journal: story, Captain Marlow's contests, side quests, New Game Plus |
+| M | Back | World map: discovered regions, shops, events and what each region needs |
+| 4 / 5 | - | Quick Gavel (Lightning power) / Phantom Bid (Void power) during an auction |
+| 1 / 2 / 3 | - | Hype during an auction: Describe, Show off, Dramatize |
+| Esc | B | Pause menu (save, tips, Options, Help, new game, quit); closes any open menu |
+| H | - | Hide the tutorial tips |
+| F9 | - | Debug builds only: +20000 gold and +100 essence of each tree element |
+
+Touch screens show an on-screen stick and a CAST button automatically. Every
+action except the menus' number keys can be rebound in **Esc > Options**.
 
 Walk down the dock, face the sea, hold Space, release, wait for the bobber to
 flash in the fish's element color, press Space, then hold/release Space to keep
@@ -93,13 +100,49 @@ Bidder) along with Alchemist and Noble bidders and the remaining 11 roster fish.
 
 Roadmap complete. Next up would be real SpriteCook sprites and a playtest-driven tuning pass.
 
+### Addendum 1 and Addendum 2 (done)
+
+Both design addenda are implemented, in order. Highlights:
+
+- **Addendum 1:** two currencies (Fish Coins and Gems), a real-time clock with
+  dawn/day/dusk/night periods, six rod ranks with families and attunement slots,
+  eight fish variants and collection pages, 54 fishing spots with eight debuffs
+  and counter-gear, shops with tank levels, slots and building upgrades (up to
+  four per region), hired auctioneers that work while you are away, and a
+  character creator with origins.
+- **Bait and lures:** 14 baits (worm to Titan lure, element baits, rare and
+  golden), cargo slots, `B` to cycle.
+- **Boats:** rowboat, skiff, sloop and galleon with fuel, cargo and fish slots,
+  four upgrade tracks, six sea events with choices, tow fee when you run dry.
+- **Markets:** per-region, per-species demand and price history with a flood
+  penalty, shipping fish, four auction formats (open, sealed, falling price,
+  reserve only).
+- **Fish care:** four tank types, stress, feeding, aquarium book rewards.
+- **Progression:** level 50, 15 skills in five trees, regional reputation (five
+  ranks per region).
+- **Crafting:** seven materials, 25 recipes, experiment mode, timed jobs.
+- **Seasons and weather:** a 28-day year, hourly deterministic weather and a
+  six-hour forecast, one event per season.
+- **Story and quests:** six chapters (one per region), five Captain Marlow
+  contests, nine generated side quests per region (fetch, delivery, tournament),
+  New Game Plus with tougher fish.
+- **First hour, controls, accessibility:** an 11-step tutorial that follows the
+  first-hour table, first-use tips (reviewable in Help), gamepad and touch,
+  key remapping, colorblind shapes, mini-game zone slider, large tension bar,
+  no-flash mode, text size, and Relaxed / Standard / Hard difficulty.
+- **Audio:** per-region day and night music, a distinct bite sound per element,
+  a rising tension tone while reeling, a boss stinger per region, an auction
+  crowd murmur and snoring for a sleeping auctioneer, and separate Music,
+  Effects and Ambience sliders. All of it is synthesized placeholder audio.
+
 ## Layout
 
 ```
 data/fish/*.tres        one FishData resource per fish; drop in a file to add a fish
 data/regions/*.tres     RegionData resources
 scripts/core/           Element, Rarity, FishData, RegionData, CatchRecord
-scripts/autoload/       GameState, FishDatabase, Inventory (autoloads)
+scripts/autoload/       GameState, FishDatabase, SpotDatabase, Inventory, Market, Progress, Crafting, Seasons, Quests,
+                        Settings, BidderDatabase, TimeManager, Auctioneers, WorldState, Audio, SaveSystem (autoloads)
 scripts/fishing/        FishingController (the mini-game state machine)
 scripts/player/         Player (CharacterBody2D)
 scripts/world/          IslandMap (generated placeholder tileset + layout)
@@ -109,7 +152,7 @@ data/bidders/*.tres     BidderData resources (add a bidder type by adding a file
 scripts/world/          shop.gd (plot/building), boat.gd, island_map.gd
 scripts/autoload/save_system.gd   JSON save/load (user://save.json)
 data/rods, data/boats   RodData / BoatData; add a tier by adding a file
-tests/                  smoke (fishing loop), auction, progression (rods/boats/travel/save), ui (menus + sailing)
+tests/                  smoke, auction, progression, elements, world, polish, addendum1, addendum2, ui, balance_sim
 ```
 
 ## Tests
@@ -122,10 +165,12 @@ godot --headless res://tests/progression_test.tscn            # rods, boats, tra
 godot --headless res://tests/elements_test.tscn               # chart, attunement, fusions, behaviors
 godot --headless res://tests/world_test.tscn                  # regions, fog, weather, events, new bidders
 godot --headless --fixed-fps 60 res://tests/polish_test.tscn  # audio synthesis, tutorial, Mythic, saves
+godot --headless res://tests/addendum1_test.tscn               # Addendum 1: currencies, rods, variants, spots, shops, auctioneers
+godot --headless res://tests/addendum2_test.tscn               # Addendum 2: bait, boats, markets, care, skills, crafting, seasons, quests, options
 godot --headless res://tests/balance_sim.tscn                 # economy report (gold per hour), not pass/fail
 godot --headless --fixed-fps 60 res://tests/ui_test.tscn      # shop menu, auction UI, sailing
 ```
-`ui_test` saves screenshots when `UI_TEST_SHOTS=<dir>` is set and a display is available
+`polish_test` also covers the new audio cues. `ui_test` saves screenshots when `UI_TEST_SHOTS=<dir>` is set and a display is available
 (e.g. `xvfb-run -a godot --rendering-driver opengl3 ...`).
 
 ## Placeholder art
@@ -198,4 +243,18 @@ placeholders with SpriteCook sprites as each scene needs them.
 - Balance report (Coral Isles, competent player, one auction per fish, default 40%/50% prices): Wooden ~430 gold/h, Bamboo ~810, Steel ~1,960, Elemental ~2,950. At those rates the Bamboo rod is affordable after about an hour, Steel after about three, and the Elemental rod after about five. The Relic Rod mainly buys access (Midnight Trench, Legendaries). Real playtests should adjust this; the auction timer (about 80 s per fish) is the main bottleneck.
 - All audio is a placeholder synthesized at startup; it is silent in headless runs unless forced. Real recorded sound and SpriteCook art can replace it later.
 - The Prism Kraken needs the Relic Rod because the GDD lists no rod that reaches Mythic; the 4% daily tide chance, 1-day length and about 1-in-12 bite weight are my numbers.
-- Not done: a second dual-element fish below Mythic, in-game rumors about the Prism Tide, real-sprite art, controller support.
+- Not done: a second dual-element fish below Mythic, in-game rumors about the Prism Tide, real-sprite art.
+
+### Addendum assumptions and deviations
+- **Skipped on purpose:** the multiplayer guilds, Titan and wars that Addendum 1 marks as a later phase. A Titan lure exists as an item only.
+- **Wins over the main GDD:** where an addendum contradicts the main document, the addendum is followed (Addendum 2 over Addendum 1). Examples: Fish Coins replace "gold" in the UI, the starting boat is a rowboat, and rods are ranked Driftwood to Prism.
+- **Earth tree:** the Earth element has a skill/attunement tree here so all seven elements are playable; the addenda only list some of them.
+- **Weight contests:** fish have no weights, so tournament "haul" contests count fish landed instead.
+- **Recipes** and quest definitions live in code (`crafting.gd`, `quests.gd`) rather than one `.tres` per item. Content that designers will tune a lot (fish, baits, boats, rods, sea events, bidders, spots) is `.tres`.
+- **Weather** is a deterministic hourly Markov chain re-anchored every 6 hours, so the forecast is always right for the next six hours and a save reproduces the same weather.
+- **Captain Marlow** only appears after the first chapter, one contest per region. Losing costs a day, never progress.
+- **Difficulty:** Relaxed = zones x1.3 and slower progress decay; Hard = zones x0.8, +2% daily freshness loss, +15% prices, and it can never be lowered. The mini-game zone slider (0.7 to 1.4) stacks on top.
+- **Text size** scales the prompts, notices and catch popup. The compact status lines at the top and the menus keep their size so they fit the 480x270 screen.
+- **Touch:** with Godot's default mouse emulation, a tap also counts as a left click, so a tap away from the buttons can cast. The stick and CAST button are the intended way.
+- **Audio** is all synthesized in code; every cue has a visual twin (bite flash, tension bar, auction log, "Zzz" in the staff tab).
+- **Balance:** `balance_sim` was written for the first economy and has not been re-tuned for the addenda's prices, baits and markets. Treat the gold-per-hour numbers above as the original pass.

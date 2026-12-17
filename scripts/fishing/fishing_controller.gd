@@ -98,7 +98,7 @@ func _ready() -> void:
 ## Half-width of the reel safe zone, widened by the equipped rod. Toxic fish
 ## poison the line: the zone shrinks to 55% over the course of the fight.
 func zone_half() -> float:
-	var h := (ZONE_HALF + GameState.rod.zone_bonus) * Progress.zone_mult()
+	var h := (ZONE_HALF + GameState.rod.zone_bonus) * Progress.zone_mult() * GameState.difficulty_zone_mult() * Settings.zone_scale
 	if debuff_id == &"toxic_air":
 		h *= 0.85
 	if state == State.REELING and current_fish != null and current_fish.has_pattern(&"poison"):
@@ -151,7 +151,7 @@ func _set_state(s: State) -> void:
 			_splash_t = 0.5
 		State.BITE:
 			if not cue_hidden():
-				Audio.play(&"bite")
+				Audio.bite(current_fish.element if current_fish != null else -1)
 		State.REELING:
 			Audio.play(&"hook")
 	state_changed.emit(s)
@@ -464,7 +464,7 @@ func _tick_reeling(delta: float) -> void:
 	if absf(tension - zone_center) <= zone_half():
 		progress += rate / Quests.reel_difficulty() * matchup * GameState.reel_speed() * FishDatabase.get_variant(current_variant).reel_mult * (0.8 if debuff_id == &"frostbite" else 1.0)
 	else:
-		progress -= rate * OFF_ZONE_DRAIN
+		progress -= rate * OFF_ZONE_DRAIN * GameState.difficulty_drain_mult()
 
 	_warn_t -= delta
 	if strain > 0.0 and _warn_t <= 0.0:

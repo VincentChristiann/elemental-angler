@@ -158,7 +158,7 @@ func status(st: ShopState) -> StringName:
 func status_text(st: ShopState) -> String:
 	match status(st):
 		&"working": return "Working"
-		&"sleeping": return "Sleeping (no fish they can sell)"
+		&"sleeping": return "Zzz... Sleeping (no fish they can sell)"
 		&"vault_full": return "Waiting: the vault is full"
 	return "No auctioneer"
 
