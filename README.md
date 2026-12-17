@@ -16,6 +16,7 @@ Open the folder in Godot 4.8 and press **F5**. (Project targets 4.8; tested head
 | Space / E / left click | Hold to charge a cast, release to throw. Press inside the hook window on a bite. Hold to raise line tension while reeling |
 | F | Interact (build / open the shop) |
 | Tab / I | Open the tank (catch list + essence) |
+| Esc | Pause menu (save, new game, quit); closes any open menu |
 | 1 / 2 / 3 | Hype during an auction: Describe, Show off, Dramatize |
 
 Walk down the dock, face the sea, hold Space, release, wait for the bobber to
@@ -37,7 +38,14 @@ the shop (you start with exactly 300 gold), press **F** again to open it, pick a
 fish, set opening price and reserve, and run the auction. Fish you carry go
 stale 5% per in-game day; fish in the shop tank do not.
 
-Next: Milestone 3 (rods, boat, second region, save and load).
+**Milestone 3: Progress** (done): five rods that gate which rarities you can hook
+(and add small handling perks), a Skiff and Sloop, a second region (**Ember
+Coast**, reached by boat from the end of the dock, with its own fish, palette
+and Collector-heavy crowd) and JSON save/load with autosave. Gear is bought in
+the shop's **Upgrades** tab. Each region has its own "FOR SALE" shop plot (Shop 2
+costs 800).
+
+Next: Milestone 4 (element chart in the reel, essence, attunement tree).
 
 ## Layout
 
@@ -52,8 +60,10 @@ scripts/world/          IslandMap (generated placeholder tileset + layout)
 scripts/ui/             HUD, reel/power meters, fish icon
 scripts/auction/        AuctionManager (pure logic), AuctionBidder, AuctionSale
 data/bidders/*.tres     BidderData resources (add a bidder type by adding a file)
-scripts/world/shop.gd   the shop plot / building
-tests/                  smoke (fishing loop), auction (economy logic), ui (menu flow)
+scripts/world/          shop.gd (plot/building), boat.gd, island_map.gd
+scripts/autoload/save_system.gd   JSON save/load (user://save.json)
+data/rods, data/boats   RodData / BoatData; add a tier by adding a file
+tests/                  smoke (fishing loop), auction, progression (rods/boats/travel/save), ui (menus + sailing)
 ```
 
 ## Tests
@@ -62,7 +72,8 @@ tests/                  smoke (fishing loop), auction (economy logic), ui (menu 
 godot --headless --import
 godot --headless --fixed-fps 60 res://tests/smoke_test.tscn   # fishing loop, ~1 min
 godot --headless res://tests/auction_test.tscn                # auction/economy logic
-godot --headless --fixed-fps 60 res://tests/ui_test.tscn      # shop menu + auction UI
+godot --headless res://tests/progression_test.tscn            # rods, boats, travel, save/load
+godot --headless --fixed-fps 60 res://tests/ui_test.tscn      # shop menu, auction UI, sailing
 ```
 `ui_test` saves screenshots when `UI_TEST_SHOTS=<dir>` is set and a display is available
 (e.g. `xvfb-run -a godot --rendering-driver opengl3 ...`).
@@ -75,6 +86,24 @@ icons) so the game runs with zero imported assets. The art spec (16x16 tiles,
 placeholders with SpriteCook sprites as each scene needs them.
 
 ## Design deviations / assumptions
+
+- **Two extra fish** so every rod tier matters: Reef Wrasse (Water, Uncommon, 55g,
+  Coral Isles) and Ashfin Mullet (Fire, Uncommon, 60g, Ember Coast). The GDD roster
+  has no Uncommon fish in either region, which would make the Bamboo rod useless.
+- **Rod perks beyond the rarity cap** (hook window, wider safe zone, cast range) are
+  my addition. Rods are bought in order, not picked from a list.
+- **Elemental rod** has an attunement slot flag but no element until milestone 4.
+- **Fire fish** use the GDD's heat pulse (tension spikes every 4 seconds, with a
+  flashing warning just before). Other element behaviors come in milestone 4.
+- **Travel:** the fuel cost and days are set by the destination region (Ember Coast:
+  12 gold, half a day). The Sloop adds 4 tank slots; it has nowhere new to sail to
+  until the Storm Archipelago and Glacier Shelf exist (milestone 5).
+- **Saving:** autosaves 0.5 s after catches, sales, purchases and travel, every
+  30 s, and on quit. A corrupt save is kept as `save.json.corrupt` and a new game starts.
+  Delete `user://save.json` (or use Esc > New game) to start over.
+- **Camera:** uses its own follow instead of Godot's built-in smoothing, which goes
+  unstable after a frame longer than about 0.25 s and can leave the camera off the
+  map. Pixel snapping is on.
 
 - **Starting gold is 300.** The GDD prices Shop 1 at 300 but you earn gold at
   shops, so the player starts with exactly one shop's worth.

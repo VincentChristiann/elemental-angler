@@ -1,30 +1,30 @@
 extends Node2D
-## Entry point: builds the Coral Isles map, shop plot, player, day/night tint and HUD.
+## Entry point: loads the save (if any), builds the current region's map, shop
+## and boat around a persistent player, and handles sailing between regions.
 
 const PLAYER_SCENE := preload("res://scenes/player.tscn")
 
+var player: Player
+var hud: Hud
+
+var _region_nodes: Array[Node] = []
 var _tint: CanvasModulate
 var _tint_gradient := Gradient.new()
+var _fade: ColorRect
 
 
 func _ready() -> void:
 	y_sort_enabled = true  # the player walks behind the shop building
 
-	var map := IslandMap.new()
-	map.z_index = -1
-	add_child(map)
+	if SaveSystem.enabled and SaveSystem.has_save():
+		SaveSystem.load_game()
 
-	var shop := Shop.new()
-	shop.position = map.shop_position
-	add_child(shop)
-
-	var player := PLAYER_SCENE.instantiate() as Player
+	player = PLAYER_SCENE.instantiate() as Player
 	add_child(player)
-	player.global_position = map.spawn_position
-	player.set_camera_limits(map.pixel_rect)
-	player.camera.reset_smoothing()
+	_build_region(SaveSystem.loaded_player_pos)
+	SaveSystem.loaded_player_pos = Vector2.INF
 
-	var hud := Hud.new()
+	hud = Hud.new()
 	add_child(hud)
 	hud.bind(player)
 
@@ -36,6 +36,67 @@ func _ready() -> void:
 	_tint = CanvasModulate.new()
 	add_child(_tint)
 
+	# Screen fade used while sailing.
+	var fade_layer := CanvasLayer.new()
+	fade_layer.layer = 20
+	add_child(fade_layer)
+	_fade = ColorRect.new()
+	_fade.color = Color(0.05, 0.06, 0.12, 0.0)
+	_fade.size = Vector2(480, 270)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	fade_layer.add_child(_fade)
+
+	GameState.region_changed.connect(_on_region_changed)
+
 
 func _process(_delta: float) -> void:
 	_tint.color = _tint_gradient.sample(GameState.time_of_day)
+
+
+## (Re)builds map, shop and boat for GameState.current_region. `pos` is where to
+## put the player (Vector2.INF = at the dock).
+func _build_region(pos: Vector2) -> void:
+	for n in _region_nodes:
+		n.queue_free()
+	_region_nodes.clear()
+	var region := GameState.current_region
+
+	var map := IslandMap.new()
+	map.region = region
+	map.z_index = -1
+	add_child(map)
+	_region_nodes.append(map)
+
+	var shop := Shop.new()
+	shop.region_id = region.id
+	shop.position = map.shop_position
+	add_child(shop)
+	_region_nodes.append(shop)
+
+	var boat := Boat.new()
+	boat.position = map.boat_position
+	add_child(boat)
+	_region_nodes.append(boat)
+
+	# A saved position is only trusted if it is still on land.
+	var start := map.spawn_position
+	if pos != Vector2.INF and map.depth_at(pos) == -1:
+		start = pos
+	player.global_position = start
+	player.set_camera_limits(map.pixel_rect)
+	player.snap_camera()
+
+
+func _on_region_changed(region: RegionData) -> void:
+	GameState.modal_open = true
+	var out := create_tween()
+	out.tween_property(_fade, "color:a", 1.0, 0.35)
+	await out.finished
+	_build_region(Vector2.INF)
+	await get_tree().process_frame
+	player.snap_camera()
+	var back := create_tween()
+	back.tween_property(_fade, "color:a", 0.0, 0.45)
+	await back.finished
+	GameState.modal_open = false
+	GameState.notice.emit("Arrived at %s." % region.display_name)

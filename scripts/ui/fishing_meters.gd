@@ -39,9 +39,12 @@ func _draw_reel() -> void:
 	draw_rect(Rect2(bar.position.x, bar.end.y - slack_h, bar.size.x, slack_h), Color(0.3, 0.4, 0.7, 0.8))
 	draw_rect(Rect2(bar.position.x, bar.position.y, bar.size.x, snap_h), Color(0.9, 0.2, 0.2, 0.8))
 	# Safe zone (moves as the fish pulls).
-	var zh := bar.size.y * FishingController.ZONE_HALF * 2.0
+	var zh := bar.size.y * fisher.zone_half() * 2.0
 	var zy := bar.end.y - bar.size.y * fisher.zone_center - zh / 2.0
 	draw_rect(Rect2(bar.position.x, zy, bar.size.x, zh), Color(element_color, 0.85))
+	if fisher.pulse_warning:  # Fire fish: heat pulse incoming
+		var flash := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 40.0)
+		draw_rect(bar.grow(3), Color("#ff8a3a", flash), false, 2.0)
 	# Tension marker.
 	var my := bar.end.y - bar.size.y * fisher.tension
 	var danger := fisher.tension >= FishingController.SNAP_LEVEL or fisher.tension <= FishingController.SLACK_LEVEL

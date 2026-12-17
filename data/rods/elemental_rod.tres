@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RodData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/rod_data.gd" id="1_rod"]
+
+[resource]
+script = ExtResource("1_rod")
+id = &"elemental_rod"
+display_name = "Elemental Rod"
+tier = 3
+cost = 12000
+max_rarity = 3
+hook_bonus = 0.15
+zone_bonus = 0.04
+cast_bonus = 30.0
+element_slot = true
+description = "Catches up to Epic. Has an element attunement slot."

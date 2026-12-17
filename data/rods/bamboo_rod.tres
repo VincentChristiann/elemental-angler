@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="RodData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/rod_data.gd" id="1_rod"]
+
+[resource]
+script = ExtResource("1_rod")
+id = &"bamboo_rod"
+display_name = "Bamboo Rod"
+tier = 1
+cost = 400
+max_rarity = 1
+hook_bonus = 0.1
+zone_bonus = 0.02
+cast_bonus = 10.0
+element_slot = false
+description = "Catches up to Uncommon. Longer hook window, wider safe zone."

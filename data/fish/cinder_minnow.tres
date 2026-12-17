@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FishData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/fish_data.gd" id="1_fish"]
+
+[resource]
+script = ExtResource("1_fish")
+id = &"cinder_minnow"
+display_name = "Cinder Minnow"
+element = 0
+rarity = 0
+base_price = 20
+region_ids = Array[StringName]([&"ember_coast"])
+stamina = 0.2
+pull_pattern = &"heat_pulse"

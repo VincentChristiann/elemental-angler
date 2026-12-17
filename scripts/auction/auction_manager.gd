@@ -40,6 +40,7 @@ var _arrivals: Array = []  # of Evt
 var _events: Array = []    # of Evt
 var _hype_used: Array[bool] = [false, false, false]
 var _demand := 1.0
+var _region_id: StringName
 
 
 class Evt extends RefCounted:
@@ -69,6 +70,7 @@ func start(rec: CatchRecord, opening_price: int, reserve_price: int, as_live: bo
 	_t = 0.0
 	_events.clear()
 	_hype_used = [false, false, false]
+	_region_id = region_id
 	_demand = GameState.demand_for(region_id)
 	_gather(slots)
 	state = State.GATHER
@@ -83,7 +85,7 @@ func _gather(slots: int) -> void:
 		if randf() < chance:
 			n += 1
 	n = maxi(n, 1)
-	var pool := GameState.current_region.bidder_ids
+	var pool := (GameState.regions[_region_id] as RegionData).bidder_ids
 	for i in n:
 		var data := BidderDatabase.get_by_id(pool.pick_random())
 		var b := AuctionBidder.new()

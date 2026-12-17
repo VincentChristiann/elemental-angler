@@ -35,6 +35,7 @@ func _find(node: Node, type: String) -> Array[Node]:
 
 
 func _ready() -> void:
+	SaveSystem.enabled = false  # tests must never touch the player's save
 	seed(7)
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child(main)
@@ -42,7 +43,8 @@ func _ready() -> void:
 	var player := main.get_node("Player") as Player
 	var shop: Shop
 	for n in get_tree().get_nodes_in_group("interactable"):
-		shop = n as Shop
+		if n is Shop:
+			shop = n
 	var map := get_tree().get_first_node_in_group("island_map") as IslandMap
 	_check(map.depth_at(shop.global_position) == -1, "shop plot is on land")
 
@@ -118,6 +120,7 @@ func _ready() -> void:
 			result_visible = true
 	_check(result_visible, "result screen is shown")
 	_check(GameState.gold >= gold_before, "gold did not go down")
+	_check(player.camera.get_screen_center_position().distance_to(Vector2(312, 354)) < 2.0, "camera survives 20x time-scale (center %s)" % player.camera.get_screen_center_position())
 	await _shot("6_result")
 
 	# Continue -> back to the list; Esc closes.
@@ -128,6 +131,81 @@ func _ready() -> void:
 	_check(items.is_visible_in_tree(), "Continue returns to the fish list")
 	menu.close()
 	_check(not GameState.modal_open, "closing releases the world")
+
+	# --- Upgrades tab: buy a rod and a boat through the real buttons
+	GameState.gold = 5000
+	Engine.time_scale = 1.0
+	player.global_position = shop.global_position + Vector2(0, 14)
+	await _frames(3)
+	Input.action_press("interact")
+	await _frames(3)
+	Input.action_release("interact")
+	await _frames(3)
+	_check(menu.visible, "shop menu reopens")
+	var tab: Button
+	for b in _find(menu, "Button"):
+		if (b as Button).text == "Upgrades":
+			tab = b
+	tab.pressed.emit()
+	await _frames(3)
+	await _shot("7_upgrades")
+	for want_text in ["Buy Bamboo Rod - 400g", "Buy Skiff - 1500g"]:
+		var clicked := false
+		for b in _find(menu, "Button"):
+			if (b as Button).text == want_text and not (b as Button).disabled:
+				(b as Button).pressed.emit()
+				clicked = true
+				break
+		_check(clicked, "can click '%s'" % want_text)
+		await _frames(3)
+	_check(GameState.rod.id == &"bamboo_rod" and GameState.boat != null and GameState.gold == 3100, "rod + skiff bought (gold %d)" % GameState.gold)
+	await _shot("8_upgrades_bought")
+	menu.close()
+
+	# --- Board the boat at the end of the dock and sail
+	var boat: Boat
+	for n in get_tree().get_nodes_in_group("interactable"):
+		if n is Boat:
+			boat = n
+	_check(boat != null and boat.visible, "boat appears once you own one")
+	player.global_position = boat.global_position + Vector2(0, -16)
+	await _frames(5)
+	await _shot("9_boat")
+	await _frames(60)
+	await _shot("9b_boat_settled")
+	_check(player.camera.get_screen_center_position().distance_to(Vector2(384, 409)) < 2.0, "camera stays on the player (center %s)" % player.camera.get_screen_center_position())
+	_check(player.current_interactable == boat, "player can interact with the boat")
+	Input.action_press("interact")
+	await _frames(3)
+	Input.action_release("interact")
+	await _frames(3)
+	var travel := _find(main, "TravelMenu")[0] as TravelMenu
+	_check(travel.visible, "travel menu opens")
+	await _shot("10_travel")
+	var sail: Button
+	for b in _find(travel, "Button"):
+		if (b as Button).text == "Sail":
+			sail = b
+	sail.pressed.emit()
+	await get_tree().create_timer(1.6).timeout
+	_check(GameState.current_region.id == &"ember_coast", "arrived in Ember Coast")
+	_check(not GameState.modal_open, "world unlocked after the fade")
+	var maps := get_tree().get_nodes_in_group("island_map")
+	var live_maps := maps.filter(func(m: Node) -> bool: return not m.is_queued_for_deletion())
+	_check(live_maps.size() == 1 and (live_maps[0] as IslandMap).region.id == &"ember_coast", "old map replaced by the Ember Coast map")
+	await _shot("11_ember")
+
+	# --- Pause menu
+	var esc := InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.physical_keycode = KEY_ESCAPE
+	esc.pressed = true
+	Input.parse_input_event(esc)
+	await _frames(3)
+	var pause := _find(main, "PauseMenu")[0] as PauseMenu
+	_check(pause.visible and GameState.modal_open, "Esc opens the pause menu")
+	await _shot("12_pause")
+	pause.close()
 
 	print("RESULT: %s" % ("OK" if _fails == 0 else "%d FAILED" % _fails))
 	get_tree().quit(1 if _fails > 0 else 0)

@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="BoatData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/boat_data.gd" id="1_boat"]
+
+[resource]
+script = ExtResource("1_boat")
+id = &"skiff"
+display_name = "Skiff"
+tier = 1
+cost = 1500
+carry_bonus = 0
+description = "Sail to nearby regions."

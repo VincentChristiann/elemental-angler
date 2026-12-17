@@ -31,6 +31,9 @@ const SNAP_LEVEL := 0.95     # tension above this builds strain
 const SNAP_TIME := 0.6       # seconds of strain before the line snaps
 const SLACK_LEVEL := 0.05    # tension below this builds slack
 const SLACK_TIME := 1.2      # seconds of slack before the fish escapes
+const HEAT_PERIOD := 4.0     # Fire fish: a heat pulse spikes tension this often
+const HEAT_PULSE_TIME := 0.25
+const HEAT_WARNING := 0.5    # seconds of warning before a pulse
 const START_PROGRESS := 0.15
 const OFF_ZONE_DRAIN := 0.6  # progress lost per second (x 1/reel_time) outside the zone
 
@@ -47,6 +50,8 @@ var current_fish: FishData
 var depth := 0
 var bite_time_left := 0.0
 var matchup := 1.0
+## True shortly before a Fire fish's heat pulse hits (the HUD flashes).
+var pulse_warning := false
 
 var _player: Player
 var _map: IslandMap
@@ -61,6 +66,11 @@ var _clock := 0.0
 
 func _ready() -> void:
 	_player = get_parent() as Player
+
+
+## Half-width of the reel safe zone, widened by the equipped rod.
+func zone_half() -> float:
+	return ZONE_HALF + GameState.rod.zone_bonus
 
 
 func blocks_movement() -> bool:
@@ -117,7 +127,7 @@ func _tick_idle() -> void:
 
 
 func _cast_target() -> Vector2:
-	return Vector2(0, -4) + _player.facing * lerpf(MIN_CAST, MAX_CAST, power)
+	return Vector2(0, -4) + _player.facing * lerpf(MIN_CAST, MAX_CAST + GameState.rod.cast_bonus, power)
 
 
 func _tick_charging(delta: float) -> void:
@@ -184,7 +194,7 @@ func _tick_waiting(delta: float) -> void:
 		return
 	_wait_t -= delta
 	if _wait_t <= 0.0:
-		bite_time_left = Rarity.HOOK_WINDOW[current_fish.rarity] + GameState.hook_window_bonus
+		bite_time_left = Rarity.HOOK_WINDOW[current_fish.rarity] + GameState.hook_window_bonus()
 		bite_started.emit(current_fish.element)
 		_set_state(State.BITE)
 
@@ -207,6 +217,7 @@ func begin_reel() -> void:
 	_reel_t = 0.0
 	_phase = randf() * TAU
 	matchup = Element.matchup(GameState.rod_element, current_fish.element)
+	pulse_warning = false
 	zone_center = _zone_center(0.0)
 	reel_started.emit(current_fish)
 	_set_state(State.REELING)
@@ -217,10 +228,12 @@ func _tick_reeling(delta: float) -> void:
 	zone_center = _zone_center(_reel_t)
 
 	var holding := not input_locked and Input.is_action_pressed("action")
-	tension = clampf(tension + (TENSION_RISE if holding else -TENSION_FALL) * delta, 0.0, 1.0)
+	var pull := (TENSION_RISE if holding else -TENSION_FALL) * delta
+	pull += _heat_pulse(delta)
+	tension = clampf(tension + pull, 0.0, 1.0)
 
 	var rate := delta / Rarity.REEL_TIME[current_fish.rarity]
-	if absf(tension - zone_center) <= ZONE_HALF:
+	if absf(tension - zone_center) <= zone_half():
 		progress += rate * matchup
 	else:
 		progress -= rate * OFF_ZONE_DRAIN
@@ -244,9 +257,23 @@ func _tick_reeling(delta: float) -> void:
 		_land()
 
 
+## Fire fish: every HEAT_PERIOD seconds a short heat pulse spikes line tension
+## (flashing a warning just before). Returns the tension kick for this frame.
+func _heat_pulse(delta: float) -> float:
+	pulse_warning = false
+	if current_fish.pull_pattern != &"heat_pulse" or _reel_t < HEAT_PERIOD - HEAT_WARNING:
+		return 0.0
+	var cycle := fmod(_reel_t, HEAT_PERIOD)
+	pulse_warning = cycle > HEAT_PERIOD - HEAT_WARNING or cycle < HEAT_PULSE_TIME
+	if _reel_t >= HEAT_PERIOD and cycle < HEAT_PULSE_TIME:
+		var kick := 0.5 + 0.2 * current_fish.stamina
+		return kick * delta / HEAT_PULSE_TIME
+	return 0.0
+
+
 ## Where the fish drags the safe zone (0 = low tension, 1 = high tension).
-## Only the Water "smooth_run" pattern is tuned so far; milestone 4 adds the
-## other element behaviors.
+## Water ("smooth_run") and Fire ("heat_pulse", which also kicks tension, see
+## _heat_pulse) are tuned so far; milestone 4 adds the other element behaviors.
 func _zone_center(t: float) -> float:
 	var speed := 1.0 + 0.12 * float(current_fish.rarity)
 	var amp := 0.18 + 0.12 * current_fish.stamina
@@ -260,6 +287,7 @@ func _zone_center(t: float) -> float:
 
 
 func _land() -> void:
+	pulse_warning = false
 	fish_landed.emit(current_fish)
 	GameState.fish_caught.emit(current_fish)
 	_result_t = RESULT_TIME
@@ -267,6 +295,7 @@ func _land() -> void:
 
 
 func _lose(reason: String) -> void:
+	pulse_warning = false
 	fish_lost.emit(reason)
 	_result_t = RESULT_TIME
 	_set_state(State.RESULT)

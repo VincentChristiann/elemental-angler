@@ -1,0 +1,159 @@
+extends Node
+## Autoload: JSON save/load. Autosaves shortly after anything meaningful
+## changes (catches, sales, purchases, travel), every 30 s, and on quit.
+
+const SAVE_VERSION := 1
+
+## Tests switch this off so they never read or write the player's save.
+var enabled := true
+var save_path := "user://save.json"
+## Where the player stood when the loaded save was written (Vector2.INF = none).
+var loaded_player_pos := Vector2.INF
+
+var _debounce: Timer
+
+
+func _ready() -> void:
+	_debounce = Timer.new()
+	_debounce.one_shot = true
+	_debounce.wait_time = 0.5
+	_debounce.timeout.connect(save_game)
+	add_child(_debounce)
+	var periodic := Timer.new()
+	periodic.wait_time = 30.0
+	periodic.autostart = true
+	periodic.timeout.connect(request_save)
+	add_child(periodic)
+
+	GameState.fish_caught.connect(func(_f: FishData) -> void: request_save())
+	GameState.auction_finished.connect(func(_s: AuctionSale) -> void: request_save())
+	GameState.shops_changed.connect(request_save)
+	GameState.equipment_changed.connect(request_save)
+	GameState.region_changed.connect(func(_r: RegionData) -> void: request_save())
+	Inventory.tanks_changed.connect(request_save)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST and enabled:
+		save_game()
+
+
+func has_save() -> bool:
+	return FileAccess.file_exists(save_path)
+
+
+func delete_save() -> void:
+	if has_save():
+		DirAccess.remove_absolute(save_path)
+
+
+func request_save() -> void:
+	if enabled and _debounce.is_stopped():
+		_debounce.start()
+
+
+func save_game() -> bool:
+	var catches: Array = []
+	for r in Inventory.catches:
+		catches.append({
+			"fish": String(r.fish.id),
+			"day_caught": r.day_caught,
+			"days_outside": r.days_outside,
+			"in_good_tank": r.in_good_tank,
+		})
+	var essence: Dictionary = {}
+	for e in Inventory.essence:
+		essence[str(e)] = Inventory.essence[e]
+	var demand: Dictionary = {}
+	for id in GameState.demand:
+		demand[String(id)] = GameState.demand[id]
+	var data := {
+		"version": SAVE_VERSION,
+		"gold": GameState.gold,
+		"day": GameState.day,
+		"time_of_day": GameState.time_of_day,
+		"reputation": GameState.reputation,
+		"demand": demand,
+		"owned_shops": GameState.owned_shops.map(func(s: StringName) -> String: return String(s)),
+		"discovered_regions": GameState.discovered_regions.map(func(s: StringName) -> String: return String(s)),
+		"region": String(GameState.current_region.id),
+		"rod": String(GameState.rod.id),
+		"boat": String(GameState.boat.id) if GameState.boat != null else "",
+		"catches": catches,
+		"essence": essence,
+	}
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	if player != null:
+		data["player_pos"] = [player.global_position.x, player.global_position.y]
+
+	# Write to a temp file then rename, so a crash can't leave a half-written save.
+	var tmp := save_path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		push_warning("SaveSystem: cannot write %s (%s)" % [tmp, error_string(FileAccess.get_open_error())])
+		return false
+	f.store_string(JSON.stringify(data, "\t"))
+	f.close()
+	return DirAccess.rename_absolute(tmp, save_path) == OK
+
+
+## Applies the save to GameState/Inventory. Returns false (changing nothing
+## permanent) if there is no usable save; a corrupt file is kept as *.corrupt.
+func load_game() -> bool:
+	if not has_save():
+		return false
+	var text := FileAccess.get_file_as_string(save_path)
+	var parsed: Variant = JSON.parse_string(text)
+	if not parsed is Dictionary:
+		_quarantine()
+		return false
+	var d: Dictionary = parsed
+	if int(d.get("version", 0)) != SAVE_VERSION:
+		_quarantine()
+		return false
+
+	GameState.reset()
+	Inventory.reset()
+	GameState.gold = int(d.get("gold", GameState.STARTING_GOLD))
+	GameState.day = int(d.get("day", 1))
+	GameState.time_of_day = clampf(float(d.get("time_of_day", 0.35)), 0.0, 0.999)
+	GameState.reputation = float(d.get("reputation", 0.0))
+	for id in d.get("demand", {}):
+		GameState.demand[StringName(id)] = float(d["demand"][id])
+	GameState.owned_shops.clear()
+	for id in d.get("owned_shops", []):
+		GameState.owned_shops.append(StringName(id))
+	GameState.discovered_regions.clear()
+	for id in d.get("discovered_regions", [String(GameState.START_REGION)]):
+		GameState.discovered_regions.append(StringName(id))
+	GameState.current_region = GameState.regions.get(StringName(d.get("region", "")), GameState.current_region)
+	for r in GameState.rods:
+		if String(r.id) == str(d.get("rod", "")):
+			GameState.rod = r
+	for b in GameState.boats:
+		if String(b.id) == str(d.get("boat", "")):
+			GameState.boat = b
+
+	Inventory._last_day = GameState.day
+	for c: Dictionary in d.get("catches", []):
+		var fish := FishDatabase.get_by_id(StringName(c.get("fish", "")))
+		if fish == null:
+			continue  # content removed since this save
+		var rec := CatchRecord.new(fish, int(c.get("day_caught", GameState.day)))
+		rec.days_outside = int(c.get("days_outside", 0))
+		rec.in_good_tank = bool(c.get("in_good_tank", false))
+		Inventory.catches.append(rec)
+	for e in d.get("essence", {}):
+		Inventory.essence[int(e)] = int(d["essence"][e])
+
+	var pos: Array = d.get("player_pos", [])
+	loaded_player_pos = Vector2(float(pos[0]), float(pos[1])) if pos.size() == 2 else Vector2.INF
+	GameState.shops_changed.emit()
+	GameState.equipment_changed.emit()
+	Inventory.tanks_changed.emit()
+	return true
+
+
+func _quarantine() -> void:
+	push_warning("SaveSystem: unreadable save, keeping a copy as save.json.corrupt")
+	DirAccess.rename_absolute(save_path, save_path + ".corrupt")

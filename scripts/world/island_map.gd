@@ -1,8 +1,9 @@
 class_name IslandMap
 extends Node2D
-## Milestone-1 Coral Isles: a small island with a dock, built entirely in code.
-## The tileset is generated at runtime as placeholder art; swap in real 16x16
-## SpriteCook tilesets later without changing the layout/query API.
+## A small island with a dock, built entirely in code from a RegionData (outline
+## from island_seed, colors from the region's palette). The tileset is generated
+## at runtime as placeholder art; swap in real 16x16 SpriteCook tilesets later
+## without changing the layout/query API.
 
 enum Tile { DEEP, SHALLOW, SAND, GRASS, DOCK }
 
@@ -11,16 +12,22 @@ const MAP_SIZE := Vector2i(48, 34)
 const DOCK_X := 24
 const DOCK_LENGTH := 7
 
+## Set before adding to the tree.
+var region: RegionData
 var layer: TileMapLayer
 var spawn_position := Vector2.ZERO
 ## Bottom-centre of the plot where the player can build a shop.
 var shop_position := Vector2.ZERO
+## Where the boat is moored: just past the end of the dock.
+var boat_position := Vector2.ZERO
 var pixel_rect := Rect2(Vector2.ZERO, Vector2(MAP_SIZE * TILE))
 
 var _grid: Dictionary = {}  # Vector2i -> Tile
 
 
 func _ready() -> void:
+	if region == null:
+		region = GameState.current_region
 	add_to_group("island_map")
 	_generate_layout()
 	layer = TileMapLayer.new()
@@ -45,12 +52,14 @@ func depth_at(world_pos: Vector2) -> int:
 
 func _generate_layout() -> void:
 	var center := Vector2(MAP_SIZE) / 2.0
+	var seed_a := float(region.island_seed) * 1.7
+	var seed_b := float(region.island_seed) * 2.3
 	for y in MAP_SIZE.y:
 		for x in MAP_SIZE.x:
 			var off := Vector2(x, y) + Vector2(0.5, 0.5) - center
 			var d := Vector2(off.x / 1.35, off.y).length()
 			var a := off.angle()
-			var radius := 8.0 + 1.4 * sin(3.0 * a) + 0.9 * sin(5.0 * a + 1.0)
+			var radius := 8.0 + 1.4 * sin(3.0 * a + seed_a) + 0.9 * sin(5.0 * a + 1.0 + seed_b)
 			var t := Tile.DEEP
 			if d < radius - 2.5:
 				t = Tile.GRASS
@@ -68,6 +77,7 @@ func _generate_layout() -> void:
 		_grid[Vector2i(DOCK_X - 1, shore_y + i)] = Tile.DOCK
 		_grid[Vector2i(DOCK_X, shore_y + i)] = Tile.DOCK
 	spawn_position = Vector2(DOCK_X * TILE + TILE / 2.0, (shore_y - 1) * TILE + TILE / 2.0)
+	boat_position = Vector2(DOCK_X * TILE, (shore_y + DOCK_LENGTH) * TILE + 10.0)
 	shop_position = Vector2((DOCK_X - 5) * TILE + TILE / 2.0, (shore_y - 3) * TILE + TILE)
 
 
@@ -98,14 +108,15 @@ func _build_tileset() -> TileSet:
 
 func _make_atlas() -> Image:
 	var img := Image.create(TILE * 5, TILE, false, Image.FORMAT_RGBA8)
-	_paint(img, Tile.DEEP, Color("#1f4fa3"), [Color("#2a63c4"), Color("#1a438c")], 0.08)
-	_paint(img, Tile.SHALLOW, Color("#3a78e8"), [Color("#5b97f2"), Color("#3068d0")], 0.08)
-	_paint(img, Tile.SAND, Color("#e8d08a"), [Color("#d4ba70"), Color("#f2e0a8")], 0.1)
-	_paint(img, Tile.GRASS, Color("#4fa34a"), [Color("#6cc060"), Color("#3b8238")], 0.14)
+	var r := region
+	_paint(img, Tile.DEEP, r.deep, [r.deep_accent, r.deep_dark], 0.08)
+	_paint(img, Tile.SHALLOW, r.shallow, [r.shallow_accent, r.shallow_dark], 0.08)
+	_paint(img, Tile.SAND, r.sand, [r.sand_accent, r.sand_light], 0.1)
+	_paint(img, Tile.GRASS, r.ground, [r.ground_light, r.ground_dark], 0.14)
 	_paint(img, Tile.DOCK, Color("#8b5a2b"), [Color("#a8743c")], 0.05)
 	# Wave highlights on water.
 	for t in [Tile.DEEP, Tile.SHALLOW]:
-		var hi := Color("#6aa3f5") if t == Tile.SHALLOW else Color("#3a78e8")
+		var hi := r.shallow_wave if t == Tile.SHALLOW else r.deep_wave
 		for x in TILE:
 			if x % 8 < 3:
 				img.set_pixel(t * TILE + x, 4, hi)

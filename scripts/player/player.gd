@@ -3,6 +3,12 @@ extends CharacterBody2D
 ## Top-down player: 4-direction movement, placeholder sprite (16x24, origin at feet).
 
 const SPEED := 70.0
+const CAMERA_OFFSET := Vector2(0, -12)  # aim at the player's torso, not the feet
+const CAMERA_SPEED := 8.0
+## Longest frame time the camera smoothing will use. Godot's built-in smoothing
+## goes unstable after a frame longer than ~0.25 s (a window drag, a hitch) and
+## can throw the camera off the map for good; this follow can't.
+const CAMERA_MAX_DELTA := 0.1
 
 var facing := Vector2.DOWN
 ## Nearest node in group "interactable" within its interact_range (or null).
@@ -12,6 +18,10 @@ var _moving := false
 
 @onready var fishing: FishingController = $FishingController
 @onready var camera: Camera2D = $Camera2D
+
+
+func _ready() -> void:
+	add_to_group("player")
 
 
 func _physics_process(delta: float) -> void:
@@ -42,6 +52,17 @@ func _update_interactable() -> void:
 		if d <= float(n.get("interact_range")) and d < best:
 			best = d
 			current_interactable = n
+
+
+func _process(delta: float) -> void:
+	var target := global_position + CAMERA_OFFSET
+	var t := 1.0 - exp(-CAMERA_SPEED * minf(delta, CAMERA_MAX_DELTA))
+	camera.global_position = camera.global_position.lerp(target, t)
+
+
+## Jump the camera straight to the player (after a teleport or region change).
+func snap_camera() -> void:
+	camera.global_position = global_position + CAMERA_OFFSET
 
 
 func set_camera_limits(rect: Rect2) -> void:

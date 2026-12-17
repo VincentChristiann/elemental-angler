@@ -18,6 +18,7 @@ func _wait(frames: int) -> void:
 
 
 func _ready() -> void:
+	SaveSystem.enabled = false  # tests must never touch the player's save
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child(main)
 	await _wait(3)
@@ -27,7 +28,7 @@ func _ready() -> void:
 
 	# Data
 	var fish := FishDatabase.for_region(&"coral_isles", Rarity.Type.MYTHIC)
-	_check(fish.size() == 3, "3 Coral Isles fish loaded (got %d)" % fish.size())
+	_check(fish.size() == 4, "4 Coral Isles fish loaded (got %d)" % fish.size())
 	_check(Element.matchup(Element.Type.FIRE, Element.Type.ICE) == 1.5, "Fire rod beats Ice fish 1.5x")
 	_check(Element.matchup(Element.Type.FIRE, Element.Type.WATER) == 0.6, "Fire rod loses to Water fish 0.6x")
 	_check(Element.matchup(Element.NONE, Element.Type.WATER) == 1.0, "No-element rod is neutral")
@@ -38,7 +39,7 @@ func _ready() -> void:
 	for i in 2000:
 		var f := fisher.pick_fish(0)
 		counts[f.id] = int(counts.get(f.id, 0)) + 1
-	_check(counts[&"ripple_guppy"] > counts.get(&"tidecaller_turtle", 0), "shallows favour common fish %s" % str(counts))
+	_check(counts.size() == 1 and counts.has(&"ripple_guppy"), "Wooden rod only hooks Common fish %s" % str(counts))
 
 	# Walking south down the dock into the sea must be stopped at the dock's end or water.
 	Input.action_press("move_down")

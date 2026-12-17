@@ -1,12 +1,21 @@
 class_name ShopMenu
 extends PanelContainer
-## Shop screen. Three views: LIST (pick a fish, set opening price and reserve,
-## move it to the shop tank), AUCTION (live bidding + hype) and RESULT.
+## Shop screen. Tabs: Auction (pick a fish, set opening price and reserve, move
+## it to the shop tank) and Upgrades (rods and boats). Starting an auction
+## switches to the live AUCTION view and then the RESULT view.
 
 var _shop: Shop
 var _mgr: AuctionManager
 var _records: Array[CatchRecord] = []
 var _selected: CatchRecord
+
+# Tabs + Upgrades view
+var _tabs: HBoxContainer
+var _tab_auction: Button
+var _tab_upgrades: Button
+var _upgrades_view: VBoxContainer
+var _gold_label: Label
+var _upgrade_rows: VBoxContainer
 
 # List view
 var _list_view: VBoxContainer
@@ -52,7 +61,9 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", sb)
 	var root := VBoxContainer.new()
 	add_child(root)
+	_build_tabs(root)
 	_build_list_view(root)
+	_build_upgrades_view(root)
 	_build_auction_view(root)
 	_build_result_view(root)
 
@@ -85,7 +96,7 @@ func close() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("ui_cancel") and _list_view.visible:
+	if event.is_action_pressed("ui_cancel") and (_list_view.visible or _upgrades_view.visible):
 		close()
 		get_viewport().set_input_as_handled()
 	elif _auction_view.visible and event is InputEventKey and event.pressed and not event.echo:
@@ -95,9 +106,98 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _show_view(v: Control) -> void:
+	_tabs.visible = v == _list_view or v == _upgrades_view
+	_tab_auction.disabled = v == _list_view
+	_tab_upgrades.disabled = v == _upgrades_view
+	if v == _upgrades_view:
+		_refresh_upgrades()
 	_list_view.visible = v == _list_view
+	_upgrades_view.visible = v == _upgrades_view
 	_auction_view.visible = v == _auction_view
 	_result_view.visible = v == _result_view
+
+
+# --- Tabs + upgrades ---------------------------------------------------------
+
+func _build_tabs(root: Control) -> void:
+	_tabs = HBoxContainer.new()
+	root.add_child(_tabs)
+	_tab_auction = Button.new()
+	_tab_auction.text = "Auction"
+	_tab_auction.pressed.connect(func() -> void:
+		_show_view(_list_view)
+		_refresh())
+	_tabs.add_child(_tab_auction)
+	_tab_upgrades = Button.new()
+	_tab_upgrades.text = "Upgrades"
+	_tab_upgrades.pressed.connect(func() -> void: _show_view(_upgrades_view))
+	_tabs.add_child(_tab_upgrades)
+	var hint := Label.new()
+	hint.text = "   [Esc] close"
+	hint.add_theme_color_override("font_color", Color("#9aa0c0"))
+	_tabs.add_child(hint)
+
+
+func _build_upgrades_view(root: Control) -> void:
+	_upgrades_view = VBoxContainer.new()
+	_upgrades_view.visible = false
+	root.add_child(_upgrades_view)
+	_gold_label = Label.new()
+	_gold_label.add_theme_color_override("font_color", Color("#f5d93a"))
+	_upgrades_view.add_child(_gold_label)
+	_upgrade_rows = VBoxContainer.new()
+	_upgrade_rows.add_theme_constant_override("separation", 6)
+	_upgrades_view.add_child(_upgrade_rows)
+
+
+func _refresh_upgrades() -> void:
+	_gold_label.text = "Gold: %d" % GameState.gold
+	for c in _upgrade_rows.get_children():
+		c.queue_free()
+	var rod := GameState.rod
+	var next_rod := GameState.next_rod()
+	_upgrade_row("Rod: %s (hooks up to %s)" % [rod.display_name, Rarity.name_of(rod.max_rarity)],
+			"" if next_rod == null else "Next: %s - %s" % [next_rod.display_name, next_rod.description],
+			"" if next_rod == null else "Buy %s - %dg" % [next_rod.display_name, next_rod.cost],
+			0 if next_rod == null else next_rod.cost, GameState.buy_next_rod)
+	var boat := GameState.boat
+	var next_boat := GameState.next_boat()
+	_upgrade_row("Boat: %s" % ("none yet" if boat == null else "%s (%d tank slots)" % [boat.display_name, GameState.carry_capacity()]),
+			"" if next_boat == null else "Next: %s - %s" % [next_boat.display_name, next_boat.description],
+			"" if next_boat == null else "Buy %s - %dg" % [next_boat.display_name, next_boat.cost],
+			0 if next_boat == null else next_boat.cost, GameState.buy_next_boat)
+	var shops := Label.new()
+	shops.text = "Shops owned: %d.  Your next shop costs %dg: build it on the\n\"for sale\" plot in another region (sail there from the dock)." % [
+			GameState.owned_shops.size(), GameState.next_shop_cost()]
+	shops.add_theme_color_override("font_color", Color("#8fe3f0"))
+	_upgrade_rows.add_child(shops)
+
+
+func _upgrade_row(title: String, next_text: String, button_text: String, cost: int, buy: Callable) -> void:
+	var box := VBoxContainer.new()
+	_upgrade_rows.add_child(box)
+	var t := Label.new()
+	t.text = title
+	box.add_child(t)
+	if next_text == "":
+		var maxed := Label.new()
+		maxed.text = "Fully upgraded!"
+		maxed.add_theme_color_override("font_color", Color("#6cc060"))
+		box.add_child(maxed)
+		return
+	var n := Label.new()
+	n.text = next_text
+	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	n.custom_minimum_size = Vector2(430, 0)
+	n.add_theme_color_override("font_color", Color("#9aa0c0"))
+	box.add_child(n)
+	var b := Button.new()
+	b.text = button_text
+	b.disabled = GameState.gold < cost
+	b.pressed.connect(func() -> void:
+		buy.call()
+		_refresh_upgrades())
+	box.add_child(b)
 
 
 # --- List view ---------------------------------------------------------------
@@ -105,9 +205,6 @@ func _show_view(v: Control) -> void:
 func _build_list_view(root: Control) -> void:
 	_list_view = VBoxContainer.new()
 	root.add_child(_list_view)
-	var head := Label.new()
-	head.text = "Your shop - choose a fish to auction   ([Esc] close)"
-	_list_view.add_child(head)
 	_tank_label = Label.new()
 	_tank_label.add_theme_color_override("font_color", Color("#8fe3f0"))
 	_list_view.add_child(_tank_label)

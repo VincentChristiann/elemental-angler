@@ -5,8 +5,11 @@ signal catch_added(record: CatchRecord)
 signal tanks_changed
 signal essence_changed(element: int, amount: int)
 
-## Fish you carry with you. Full = you cannot cast until you sell or store.
-var carry_capacity := 6
+## Fish you carry with you (6, plus the boat's tank slots). Full = you cannot
+## cast until you sell or store.
+var carry_capacity: int:
+	get:
+		return GameState.carry_capacity()
 ## Slots in the shop's good tank (only reachable at the shop).
 var good_tank_capacity := 4
 var catches: Array[CatchRecord] = []
@@ -19,6 +22,14 @@ var _last_day := 1
 func _ready() -> void:
 	GameState.fish_caught.connect(_on_fish_caught)
 	GameState.day_changed.connect(_on_day_changed)
+
+
+## Back to an empty tank (new game / before loading a save).
+func reset() -> void:
+	catches.clear()
+	essence.clear()
+	_last_day = 1
+	tanks_changed.emit()
 
 
 func carried_count() -> int:

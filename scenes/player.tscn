@@ -18,6 +18,4 @@ shape = SubResource("RectangleShape2D_feet")
 script = ExtResource("2_fish")
 
 [node name="Camera2D" type="Camera2D" parent="."]
-position = Vector2(0, -12)
-position_smoothing_enabled = true
-position_smoothing_speed = 8.0
+top_level = true

@@ -8,6 +8,8 @@ const POPUP_TIME := 3.5
 var _fisher: FishingController
 var _player: Player
 var _shop_menu: ShopMenu
+var _travel_menu: TravelMenu
+var _pause_menu: PauseMenu
 var _root: Control
 var _top_label: Label
 var _prompt: Label
@@ -57,7 +59,12 @@ func _ready() -> void:
 	_build_list()
 	_shop_menu = ShopMenu.new()
 	_root.add_child(_shop_menu)
+	_travel_menu = TravelMenu.new()
+	_root.add_child(_travel_menu)
+	_pause_menu = PauseMenu.new()
+	_root.add_child(_pause_menu)
 	GameState.notice.connect(show_notice)
+	GameState.travel_opened.connect(func(boat: Node) -> void: _travel_menu.open(boat))
 	GameState.shop_opened.connect(func(shop: Node) -> void: _shop_menu.open(shop as Shop))
 
 	GameState.gold_changed.connect(func(_g: int) -> void: _refresh_top())
@@ -73,6 +80,14 @@ func bind(player: Player) -> void:
 	fisher.notice.connect(show_notice)
 	fisher.fish_lost.connect(show_notice)
 	fisher.fish_landed.connect(_show_catch)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	# Menus handle (and consume) Esc themselves; this opens the pause menu.
+	if event.is_action_pressed("ui_cancel") and not GameState.modal_open and not _list.visible \
+			and _fisher != null and _fisher.state == FishingController.State.IDLE:
+		_pause_menu.open()
+		get_viewport().set_input_as_handled()
 
 
 func show_notice(text: String) -> void:
@@ -118,9 +133,10 @@ func _prompt_text() -> String:
 
 func _refresh_top() -> void:
 	var region := GameState.current_region.display_name if GameState.current_region else ""
+	var region_id := GameState.current_region.id if GameState.current_region else &""
 	_top_label.text = "%s   Gold: %d   Day %d %s   Demand x%.2f   Carried %d/%d" % [
 		region, GameState.gold, GameState.day, GameState.clock_text(),
-		GameState.demand_for(&"coral_isles"), Inventory.carried_count(), Inventory.carry_capacity]
+		GameState.demand_for(region_id), Inventory.carried_count(), Inventory.carry_capacity]
 
 
 # --- Catch popup -------------------------------------------------------------
