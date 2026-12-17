@@ -180,6 +180,11 @@ func _ready() -> void:
 	_check(GameState.rod.id == &"bamboo_rod" and GameState.boat != null and GameState.gold == 3100, "rod + skiff bought (gold %d)" % GameState.gold)
 	await _shot("8_upgrades_bought")
 	for b in _find(menu, "Button"):
+		if (b as Button).text == "Market":
+			(b as Button).pressed.emit()
+	await _frames(3)
+	await _shot("8a_market")
+	for b in _find(menu, "Button"):
 		if (b as Button).text == "Auctioneer":
 			(b as Button).pressed.emit()
 	await _frames(3)

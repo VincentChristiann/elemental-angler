@@ -17,6 +17,8 @@ var in_good_tank: bool:
 			shop_key = ""
 		elif shop_key == "":
 			shop_key = Inventory.default_shop_key()
+## While shipping to another shop: the day (plus time of day) it arrives.
+var arrive := 0.0
 ## In-game days spent outside a good tank.
 var days_outside := 0
 ## Flash-cooked with Steam Cast: Chefs love it, Aquarium Owners don't, and it
@@ -35,6 +37,10 @@ func _init(p_fish: FishData, p_day: int) -> void:
 ## 1.0 at catch, minus 5% per in-game day outside a good tank.
 func freshness() -> float:
 	return maxf(0.0, 1.0 - FRESHNESS_LOSS_PER_DAY * float(days_outside))
+
+
+func is_shipping() -> bool:
+	return shop_key.begins_with("ship:")
 
 
 func variant_data() -> VariantData:

@@ -64,6 +64,7 @@ func save_game() -> bool:
 			"days_outside": r.days_outside,
 			"shop_key": r.shop_key,
 			"cooked": r.cooked,
+			"arrive": r.arrive,
 			"variant": String(r.variant),
 			"extra_element": r.extra_element,
 		})
@@ -88,6 +89,7 @@ func save_game() -> bool:
 			"building_level": st.building_level, "paid": st.paid, "vault": st.vault, "auctioneer": st.auctioneer}),
 		"discovered_regions": GameState.discovered_regions.map(func(s: StringName) -> String: return String(s)),
 		"region": String(GameState.current_region.id),
+		"market": {"entries": Market._entries, "history": Market.history},
 		"rod": String(GameState.rod.id),
 		"boat": String(GameState.boat.id),
 		"fuel": GameState.fuel,
@@ -206,6 +208,12 @@ func load_game() -> bool:
 	if not GameState.owns_rod(GameState.rod.tier, GameState.rod_family):
 		GameState.owned_rods.append({"tier": GameState.rod.tier, "family": GameState.rod_family})
 
+	Market.reset()
+	var mk: Dictionary = d.get("market", {})
+	for k in mk.get("entries", {}):
+		Market._entries[str(k)] = mk["entries"][k]
+	for k in mk.get("history", {}):
+		Market.history[str(k)] = mk["history"][k]
 	GameState.rift_step_day = int(d.get("rift_step_day", -1))
 	GameState.character = Character.sanitize(d["character"]) if d.has("character") else {}
 	GameState.tutorial_step = int(d.get("tutorial_step", -1))  # saves from before the tutorial: no tips
@@ -265,6 +273,7 @@ func load_game() -> bool:
 		if rec.shop_key == "" and bool(c.get("in_good_tank", false)):  # older saves
 			rec.in_good_tank = true
 		rec.cooked = bool(c.get("cooked", false))
+		rec.arrive = float(c.get("arrive", 0.0))
 		rec.variant = StringName(str(c.get("variant", "standard")))
 		rec.extra_element = int(c.get("extra_element", -1))
 		Inventory.catches.append(rec)

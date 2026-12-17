@@ -18,6 +18,15 @@ enum Hype { DESCRIBE, SHOW_OFF, DRAMATIZE }
 
 const HYPE_NAMES: PackedStringArray = ["Describe", "Show off", "Dramatize"]
 const ROUND_TIME := 10.0
+## Auction formats (Addendum 2). Open bidding is the default.
+enum Format { OPEN, SEALED, FALLING, RESERVE_ONLY }
+const FORMAT_NAMES: PackedStringArray = ["Open bidding", "Sealed bid", "Falling price", "Reserve-only"]
+const FORMAT_HINTS: PackedStringArray = [
+	"Rising price in rounds. Good for most fish.",
+	"One hidden bid each; highest wins. Best for rare fish with strong bidders.",
+	"Starts high and drops each round; the first buyer wins. Quick sales.",
+	"A fixed price (your reserve); one buyer takes it. Safe sales.",
+]
 const GATHER_TIME := 3.0
 const MIN_ROUNDS := 6
 const MAX_ROUNDS := 9
@@ -29,6 +38,9 @@ var fish: FishData
 var opening := 0
 var reserve := 0
 var live := false
+var format := Format.OPEN
+var round_time := ROUND_TIME
+var _buy_threshold := 1.0
 var bidders: Array[AuctionBidder] = []
 var leader: AuctionBidder
 var _phantom_used := false
@@ -65,7 +77,9 @@ func _process(delta: float) -> void:
 	advance(delta)
 
 
-func start(rec: CatchRecord, opening_price: int, reserve_price: int, as_live: bool, region_id: StringName, slots: int) -> void:
+func start(rec: CatchRecord, opening_price: int, reserve_price: int, as_live: bool, region_id: StringName, slots: int, fmt := Format.OPEN) -> void:
+	format = fmt
+	round_time = ROUND_TIME if fmt == Format.OPEN or fmt == Format.SEALED else ROUND_TIME * 0.6
 	record = rec
 	fish = rec.fish
 	opening = maxi(1, opening_price)
@@ -75,9 +89,20 @@ func start(rec: CatchRecord, opening_price: int, reserve_price: int, as_live: bo
 	current_price = opening
 	round_index = 0
 	round_count = randi_range(MIN_ROUNDS, MAX_ROUNDS)
-	if GameState.power_active(&"smooth_talker"):
+	match fmt:
+		Format.SEALED:
+			round_count = 2     # round 1: hype the room; round 2: the envelopes open
+		Format.FALLING:
+			round_count = 6
+			opening = maxi(1, opening_price)
+			reserve = clampi(reserve_price, 1, opening)  # the floor may be below the start
+			opening = maxi(opening, reserve)
+		Format.RESERVE_ONLY:
+			round_count = 3
+			opening = reserve
+	if fmt == Format.OPEN and GameState.power_active(&"smooth_talker"):
 		round_count += 1  # bidders stay for one extra round
-	if GameState.origin() == &"merchant" and not GameState.owned_shops.is_empty() and GameState.owned_shops[0] == region_id:
+	if fmt == Format.OPEN and GameState.origin() == &"merchant" and not GameState.owned_shops.is_empty() and GameState.owned_shops[0] == region_id:
 		round_count += 1  # Merchant's heir: bidders linger at your first shop
 	elapsed = 0.0
 	_t = 0.0
@@ -85,7 +110,7 @@ func start(rec: CatchRecord, opening_price: int, reserve_price: int, as_live: bo
 	_hype_used = [false, false, false]
 	_phantom_used = false
 	_region_id = region_id
-	_demand = GameState.demand_for(region_id)
+	_demand = Market.demand_for(region_id, fish.id)
 	_gather(slots)
 	state = State.GATHER
 
@@ -162,15 +187,15 @@ func advance(delta: float) -> void:
 			elapsed += delta
 			while not _events.is_empty() and _events[0].t <= _round_t:
 				_run_event(_events.pop_front())
-			if _round_t >= ROUND_TIME:
-				if round_index >= round_count or _nobody_can_raise():
+			if _round_t >= round_time:
+				if round_index >= round_count or _nobody_can_raise_now():
 					_close()
 				else:
 					_begin_round(round_index + 1)
 
 
 func round_progress() -> float:
-	return clampf(_round_t / ROUND_TIME, 0.0, 1.0) if state == State.ROUNDS else 0.0
+	return clampf(_round_t / round_time, 0.0, 1.0) if state == State.ROUNDS else 0.0
 
 
 func _min_increment() -> int:
@@ -192,11 +217,26 @@ func _nobody_can_raise() -> bool:
 	return true
 
 
+func _nobody_can_raise_now() -> bool:
+	match format:
+		Format.SEALED:
+			return round_index >= 2
+		Format.FALLING, Format.RESERVE_ONLY:
+			for b in bidders:
+				if b.max_bid >= reserve:
+					return false
+			return true
+	return _nobody_can_raise()
+
+
 func _begin_round(i: int) -> void:
 	round_index = i
 	_round_t = 0.0
 	_events.clear()
 	state = State.ROUNDS
+	if format != Format.OPEN:
+		_begin_special_round(i)
+		return
 	var frac := float(i - 1) / float(maxi(round_count - 1, 1))
 	for b in bidders:
 		if b.active and b != leader and b.max_bid < _bid_floor():
@@ -216,6 +256,13 @@ func _begin_round(i: int) -> void:
 
 func _run_event(e: Evt) -> void:
 	var b := e.bidder
+	if format == Format.FALLING or format == Format.RESERVE_ONLY:
+		if state == State.ROUNDS and float(b.max_bid) * _buy_threshold >= float(current_price):  # first buyer takes it
+			leader = b
+			b.last_bid = current_price
+			bid_placed.emit(b, current_price)
+			_close()
+		return
 	if not b.active or b == leader:
 		return
 	var floor_price := _bid_floor()
@@ -235,6 +282,36 @@ func _run_event(e: Evt) -> void:
 	leader = b
 	b.last_bid = amount
 	bid_placed.emit(b, amount)
+
+
+## Sealed, falling and reserve-only rounds.
+func _begin_special_round(i: int) -> void:
+	match format:
+		Format.SEALED:
+			if i == 2:  # envelopes: each bidder shades their top price a little
+				for b in bidders:
+					var bid := roundi(float(b.max_bid) * randf_range(0.82, 0.98))
+					if bid >= opening and bid > current_price and (leader == null or bid > current_price):
+						leader = b
+						current_price = bid
+						b.last_bid = bid
+						bid_placed.emit(b, bid)
+		Format.FALLING:
+			current_price = roundi(lerpf(float(opening), float(reserve), float(i - 1) / float(maxi(round_count - 1, 1))))
+			_schedule_buyers(0.7, 0.85)  # patient buyers wait for a bargain
+		Format.RESERVE_ONLY:
+			current_price = reserve
+			_schedule_buyers(0.55, 1.0)
+	round_started.emit(i, round_count)
+
+
+## Every bidder who can pay today's price may step up at some moment of the round.
+func _schedule_buyers(chance: float, patience: float) -> void:
+	_buy_threshold = patience
+	for b in bidders:
+		if float(b.max_bid) * patience >= float(current_price) and randf() < chance:
+			_events.append(Evt.new(randf_range(0.5, round_time - 0.5), b))
+	_events.sort_custom(func(a: Evt, c: Evt) -> bool: return a.t < c.t)
 
 
 # --- Hype --------------------------------------------------------------------
@@ -286,7 +363,7 @@ func gavel_price() -> int:
 ## Quick Gavel (Lightning power): end the auction now at 90% of the top bid,
 ## as long as that still meets your reserve.
 func gavel_available() -> bool:
-	return state == State.ROUNDS and leader != null and GameState.power_active(&"quick_gavel") \
+	return state == State.ROUNDS and format == Format.OPEN and leader != null and GameState.power_active(&"quick_gavel") \
 			and gavel_price() >= reserve
 
 
@@ -302,7 +379,7 @@ func quick_gavel() -> bool:
 ## Phantom Bidder (Void power): once per auction, place a fake bid that lifts the
 ## price one step. It can never push the price past what the real leader would pay.
 func phantom_available() -> bool:
-	return state == State.ROUNDS and leader != null and not _phantom_used \
+	return state == State.ROUNDS and format == Format.OPEN and leader != null and not _phantom_used \
 			and GameState.power_active(&"phantom_bidder") and leader.max_bid > current_price
 
 
@@ -338,6 +415,7 @@ func _close() -> void:
 		sale.net = sale.price - sale.fee
 		GameState.gold += sale.net
 		GameState.note_sale(record)
+		Market.record_sale(_region_id, fish.id, sale.price)
 		Inventory.remove_catch(record)
 		GameState.reputation += 0.02 + (0.02 if sale.price > record.base_value() else 0.0)
 	auction_finished.emit(sale)

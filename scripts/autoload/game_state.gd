@@ -167,6 +167,9 @@ func reset() -> void:
 	demand = {}
 	current_region = regions[START_REGION]
 	rod = rods[0]
+	var mk := get_node_or_null("/root/Market")
+	if mk != null:
+		mk.reset()
 	boat = boats[0]
 	boat_upgrades = {}
 	fuel = fuel_capacity()

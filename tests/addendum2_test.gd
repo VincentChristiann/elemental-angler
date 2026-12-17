@@ -26,6 +26,7 @@ func _ready() -> void:
 	var E := Element.Type
 	_bait_tests(E)
 	_boat_tests()
+	_market_tests()
 	_finish()
 
 
@@ -227,3 +228,126 @@ func _boat_tests() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a2_test_save.json"))
 	SaveSystem.enabled = false
 	_check(GameState.boat.id == &"skiff" and GameState.boat_upgrade(&"hull") == 1, "boat and upgrades saved")
+
+
+func _auction(rec: CatchRecord, fmt: int, opening: int, reserve: int, region: StringName = &"coral_isles") -> AuctionSale:
+	var mgr := AuctionManager.new()
+	mgr.unattended = true
+	mgr.start(rec, opening, reserve, false, region, 6, fmt)
+	var sale := mgr.run_to_end()
+	mgr.free()
+	return sale
+
+
+func _market_tests() -> void:
+	_reset()
+	GameState.sea_events_enabled = false
+	var rid := &"coral_isles"
+	var sid := &"ripple_guppy"
+	_check(is_equal_approx(Market.species_demand(rid, sid), 1.0), "A2.3 fresh market: species demand 1.0")
+	for i in 5:
+		Market.record_sale(rid, sid, 20)
+	_check(is_equal_approx(Market.species_demand(rid, sid), 1.0), "five sales a day cause no flood penalty")
+	Market.record_sale(rid, sid, 20)
+	Market.record_sale(rid, sid, 20)
+	_check(is_equal_approx(Market.species_demand(rid, sid), 0.9), "each sale above five drops demand 5%% (%.2f)" % Market.species_demand(rid, sid))
+	_check(Market.sales_today(rid, sid) == 7, "sales today counted")
+	GameState.day += 5
+	_check(is_equal_approx(Market.species_demand(rid, sid), 1.1), "unsold species recovers 0.04 a day (%.2f)" % Market.species_demand(rid, sid))
+	_check(Market.species_demand(&"ember_coast", sid) == 1.0, "other regions are unaffected")
+	var d := Market.demand_for(rid, sid)
+	_check(d >= Market.MIN_D and d <= Market.MAX_D, "auction D stays within 0.7-1.5 (%.2f)" % d)
+	for i in 30:
+		GameState.day += 1
+		Market.record_sale(rid, &"reef_wrasse", 50 + i)
+	_check(Market.history_of(rid, &"reef_wrasse").size() == 7 and Market.last_price(rid, &"reef_wrasse") == 79, "7-day price history, last price kept")
+	# flooding really cheapens the auction
+	GameState.day += 1
+	var guppy := FishDatabase.get_by_id(&"ripple_guppy")
+	var rec := CatchRecord.new(guppy, GameState.day)
+	var d_fresh := Market.demand_for(&"mangrove_delta", sid)
+	for i in 14:
+		Market.record_sale(&"mangrove_delta", sid, 20)
+	_check(Market.demand_for(&"mangrove_delta", sid) < d_fresh - 0.25, "flooding Mangrove Delta cuts demand (%.2f -> %.2f)" % [d_fresh, Market.demand_for(&"mangrove_delta", sid)])
+	# --- formats
+	var wins := {}
+	var prices := {}
+	var kraken := FishDatabase.get_by_id(&"cinder_minnow")
+	for fmt in 4:
+		wins[fmt] = 0
+		prices[fmt] = 0
+		for i in 60:
+			var r := CatchRecord.new(kraken, GameState.day)
+			var base := r.base_value()
+			var sale := _auction(r, fmt, roundi(base * (1.5 if fmt == AuctionManager.Format.FALLING else 0.4)), roundi(base * (0.8 if fmt == AuctionManager.Format.RESERVE_ONLY else 0.5)), &"ember_coast")
+			if sale != null and sale.sold:
+				wins[fmt] += 1
+				prices[fmt] += sale.price
+				if fmt == AuctionManager.Format.RESERVE_ONLY:
+					_check(sale.price == sale.reserve, "reserve-only sells exactly at the reserve") if i < 3 else null
+				if fmt == AuctionManager.Format.FALLING:
+					_check(sale.price >= sale.reserve and sale.price <= sale.opening, "falling price sells between the floor and the start") if i < 3 else null
+	for fmt in 4:
+		_check(wins[fmt] > 15, "%s sells fish (%d/60 sold)" % [AuctionManager.FORMAT_NAMES[fmt], wins[fmt]])
+	print("INFO  avg price per sale: open %d sealed %d falling %d reserve-only %d" % [
+			prices[0] / maxi(wins[0], 1), prices[1] / maxi(wins[1], 1), prices[2] / maxi(wins[2], 1), prices[3] / maxi(wins[3], 1)])
+	# falling price closes sooner than open bidding
+	var t_open := 0.0
+	var t_fall := 0.0
+	for i in 20:
+		var r2 := CatchRecord.new(kraken, GameState.day)
+		var m := AuctionManager.new()
+		m.unattended = true
+		m.start(r2, 10, 20, false, &"ember_coast", 6, AuctionManager.Format.OPEN)
+		m.run_to_end()
+		t_open += m.elapsed
+		m.free()
+		var m2 := AuctionManager.new()
+		m2.unattended = true
+		m2.start(r2, 100, 20, false, &"ember_coast", 6, AuctionManager.Format.FALLING)
+		m2.run_to_end()
+		t_fall += m2.elapsed
+		m2.free()
+	_check(t_fall < t_open, "falling price ends faster than open bidding (%.0fs vs %.0fs)" % [t_fall / 20.0, t_open / 20.0])
+	# apprentices only run open and fixed-price sales
+	_reset()
+	GameState.owned_shops.append(&"coral_isles")
+	var st := GameState.shop_state(&"coral_isles", 0)
+	GameState.gold = 5000
+	Auctioneers.hire(st, &"apprentice", "chef")
+	Auctioneers.set_format(st, AuctionManager.Format.SEALED)
+	_check(Auctioneers.format_of(st) == AuctionManager.Format.OPEN, "apprentice cannot run sealed bids")
+	Auctioneers.set_format(st, AuctionManager.Format.RESERVE_ONLY)
+	_check(Auctioneers.format_of(st) == AuctionManager.Format.RESERVE_ONLY, "apprentice runs reserve-only sales")
+	# --- shipping
+	_reset()
+	GameState.owned_shops.append(&"coral_isles")
+	GameState.owned_shops.append(&"ember_coast")
+	GameState.gold = 1000
+	var rec2 := CatchRecord.new(guppy, GameState.day)
+	Inventory.catches.append(rec2)
+	_check(Inventory.move_to_shop_tank(rec2, "coral_isles#0"), "fish stored in the Coral shop tank")
+	var f0 := rec2.freshness()
+	_check(Market.ship_fish(rec2, "ember_coast#0") == "" and rec2.is_shipping(), "shipped to Ember Coast")
+	_check(GameState.gold == 1000 - Market.SHIP_FEE_PER_SLOT * rec2.slots(), "shipping costs coins per slot")
+	_check(rec2.freshness() < f0, "shipping costs freshness")
+	_check(Inventory.tank_used("ember_coast#0") == rec2.slots() and Inventory.records_in("ember_coast#0").is_empty(), "shipment holds its place at the destination")
+	_check(Market.ship_fish(rec2, "ember_coast#0") != "", "cannot ship a fish already in transit")
+	Market.deliver_due()
+	_check(rec2.is_shipping(), "not there yet")
+	GameState.advance_days(2.0)
+	Market.deliver_due()
+	_check(rec2.shop_key == "ember_coast#0" and Inventory.records_in("ember_coast#0").has(rec2), "arrived in the destination tank")
+	_check(Market.ship_fish(rec2, "coral_isles#0") == "" and Market.ship_fish(CatchRecord.new(guppy, 1), "coral_isles#0") != "", "carried fish cannot be shipped")
+	# save keeps market + shipments
+	SaveSystem.enabled = true
+	SaveSystem.save_path = "user://a2_test_save.json"
+	Market.record_sale(&"coral_isles", &"reef_wrasse", 77)
+	SaveSystem.save_game()
+	var sold_before := Market.last_price(&"coral_isles", &"reef_wrasse")
+	GameState.reset()
+	Inventory.reset()
+	SaveSystem.load_game()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a2_test_save.json"))
+	SaveSystem.enabled = false
+	_check(Market.last_price(&"coral_isles", &"reef_wrasse") == sold_before and Inventory.catches.size() == 1 and Inventory.catches[0].is_shipping(), "market history and shipments survive a save")

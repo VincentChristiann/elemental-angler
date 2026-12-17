@@ -16,6 +16,13 @@ var _tab_upgrades: Button
 var _upgrades_view: VBoxContainer
 var _tab_staff: Button
 var _tab_supplies: Button
+var _tab_market: Button
+var _market_view: VBoxContainer
+var _market_rows: VBoxContainer
+var _format_opt: OptionButton
+var _ship_fish_opt: OptionButton
+var _ship_dest_opt: OptionButton
+var _ship_info: Label
 var _supplies_view: VBoxContainer
 var _supplies_rows: VBoxContainer
 var _staff_view: VBoxContainer
@@ -77,6 +84,7 @@ func _ready() -> void:
 	_build_upgrades_view(root)
 	_build_staff_view(root)
 	_build_supplies_view(root)
+	_build_market_view(root)
 	_build_auction_view(root)
 	_build_result_view(root)
 
@@ -113,7 +121,7 @@ func close() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("ui_cancel") and (_list_view.visible or _upgrades_view.visible or _staff_view.visible or _supplies_view.visible):
+	if event.is_action_pressed("ui_cancel") and (_list_view.visible or _upgrades_view.visible or _staff_view.visible or _supplies_view.visible or _market_view.visible):
 		close()
 		get_viewport().set_input_as_handled()
 	elif _auction_view.visible and event is InputEventKey and event.pressed and not event.echo:
@@ -127,7 +135,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _show_view(v: Control) -> void:
-	_tabs.visible = v == _list_view or v == _upgrades_view or v == _staff_view or v == _supplies_view
+	_tabs.visible = v == _list_view or v == _upgrades_view or v == _staff_view or v == _supplies_view or v == _market_view
+	_tab_market.disabled = v == _market_view
+	_market_view.visible = v == _market_view
+	if v == _market_view:
+		_refresh_market()
 	_tab_supplies.disabled = v == _supplies_view
 	_supplies_view.visible = v == _supplies_view
 	if v == _supplies_view:
@@ -165,6 +177,10 @@ func _build_tabs(root: Control) -> void:
 	_tab_supplies.text = "Supplies"
 	_tab_supplies.pressed.connect(func() -> void: _show_view(_supplies_view))
 	_tabs.add_child(_tab_supplies)
+	_tab_market = Button.new()
+	_tab_market.text = "Market"
+	_tab_market.pressed.connect(func() -> void: _show_view(_market_view))
+	_tabs.add_child(_tab_market)
 	_tab_staff = Button.new()
 	_tab_staff.text = "Auctioneer"
 	_tab_staff.pressed.connect(func() -> void: _show_view(_staff_view))
@@ -324,6 +340,16 @@ func _refresh_staff() -> void:
 	wage.step = 1
 	wage.value = roundf(float(a["wage_cut"]) * 100.0)
 	row2.add_child(wage)
+	row2.add_child(_label("Format:", Color.WHITE, 8, 40))
+	var fmt_opt := OptionButton.new()
+	var allowed: Array[int] = [AuctionManager.Format.OPEN, AuctionManager.Format.RESERVE_ONLY]
+	if t.id != &"apprentice":
+		allowed = [AuctionManager.Format.OPEN, AuctionManager.Format.SEALED, AuctionManager.Format.FALLING, AuctionManager.Format.RESERVE_ONLY]
+	for f in allowed:
+		fmt_opt.add_item(AuctionManager.FORMAT_NAMES[f], f)
+	fmt_opt.select(maxi(0, allowed.find(Auctioneers.format_of(st))))
+	fmt_opt.item_selected.connect(func(i: int) -> void: Auctioneers.set_format(st, fmt_opt.get_item_id(i)))
+	row2.add_child(fmt_opt)
 	var apply := Button.new()
 	apply.text = "Apply instructions"
 	apply.pressed.connect(func() -> void:
@@ -559,33 +585,53 @@ func _build_list_view(root: Control) -> void:
 	right.custom_minimum_size = Vector2(230, 0)
 	cols.add_child(right)
 	_detail = Label.new()
-	_detail.custom_minimum_size = Vector2(230, 70)
+	_detail.custom_minimum_size = Vector2(230, 62)
 	right.add_child(_detail)
 	_open_spin = _spin_row(right, "Opening price")
 	_reserve_spin = _spin_row(right, "Reserve (min. you accept)")
 	_open_spin.value_changed.connect(func(v: float) -> void:
+		if _format_opt != null and _format_opt.selected == AuctionManager.Format.FALLING:
+			return  # falling price: the reserve is the floor and may be below the start
 		_reserve_spin.min_value = v
 		if _reserve_spin.value < v:
 			_reserve_spin.value = v)
+	var opt_row := HBoxContainer.new()
+	right.add_child(opt_row)
 	_live_check = CheckBox.new()
-	_live_check.text = "List as live specimen"
-	right.add_child(_live_check)
+	_live_check.text = "Live"
+	_live_check.tooltip_text = "List as a live specimen"
+	opt_row.add_child(_live_check)
+	_format_opt = OptionButton.new()
+	for n in AuctionManager.FORMAT_NAMES:
+		_format_opt.add_item(n)
+	_format_opt.tooltip_text = "Auction format"
+	_format_opt.custom_minimum_size = Vector2(120, 0)
+	_format_opt.item_selected.connect(func(_i: int) -> void:
+		if _selected != null:
+			_select(_records.find(_selected), true)
+		_update_detail())
+	opt_row.add_child(_format_opt)
+	var btn_row := HBoxContainer.new()
+	right.add_child(btn_row)
 	_store_btn = Button.new()
 	_store_btn.pressed.connect(_on_store_pressed)
-	right.add_child(_store_btn)
+	btn_row.add_child(_store_btn)
 	_cook_btn = Button.new()
-	_cook_btn.text = "Flash-cook (Steam Cast)"
+	_cook_btn.text = "Cook"
+	_cook_btn.tooltip_text = "Flash-cook (Steam Cast)"
 	_cook_btn.pressed.connect(_on_cook_pressed)
-	right.add_child(_cook_btn)
+	btn_row.add_child(_cook_btn)
+	var go_row := HBoxContainer.new()
+	right.add_child(go_row)
 	_start_btn = Button.new()
 	_start_btn.text = "Start auction"
 	_start_btn.pressed.connect(_on_start_pressed)
-	right.add_child(_start_btn)
+	go_row.add_child(_start_btn)
 	_sleep_btn = Button.new()
 	_sleep_btn.pressed.connect(func() -> void:
 		TimeManager.sleep_to_next_period()
 		_refresh())
-	right.add_child(_sleep_btn)
+	go_row.add_child(_sleep_btn)
 
 
 func _spin_row(parent: Control, text: String) -> SpinBox:
@@ -632,9 +678,19 @@ func _select(idx: int, reset_prices: bool) -> void:
 	_selected = _records[idx]
 	if reset_prices:
 		var base := _selected.base_value()
-		_open_spin.value = maxi(1, roundi(base * 0.4))
-		_reserve_spin.min_value = _open_spin.value
-		_reserve_spin.value = maxi(int(_open_spin.value), roundi(base * 0.5))
+		match _format_opt.selected:
+			AuctionManager.Format.FALLING:
+				_reserve_spin.min_value = 1
+				_reserve_spin.value = maxi(1, roundi(base * 0.5))
+				_open_spin.value = maxi(1, roundi(base * 1.5))
+			AuctionManager.Format.RESERVE_ONLY:
+				_open_spin.value = maxi(1, roundi(base * 0.4))
+				_reserve_spin.min_value = _open_spin.value
+				_reserve_spin.value = maxi(int(_open_spin.value), roundi(base * 0.8))
+			_:
+				_open_spin.value = maxi(1, roundi(base * 0.4))
+				_reserve_spin.min_value = _open_spin.value
+				_reserve_spin.value = maxi(int(_open_spin.value), roundi(base * 0.5))
 		_live_check.button_pressed = false
 
 
@@ -645,6 +701,7 @@ func _on_item_selected(idx: int) -> void:
 
 func _update_detail() -> void:
 	var has := _selected != null
+	_format_opt.tooltip_text = AuctionManager.FORMAT_HINTS[_format_opt.selected]
 	_start_btn.disabled = not has
 	_store_btn.disabled = not has
 	_open_spin.editable = has
@@ -657,7 +714,7 @@ func _update_detail() -> void:
 		_store_btn.text = "Move to shop tank"
 		return
 	var f := _selected.fish
-	var est := _selected.base_value() * _selected.freshness() * GameState.demand_for(_shop.region_id)
+	var est := _selected.base_value() * _selected.freshness() * Market.demand_for(_shop.region_id, _selected.fish.id)
 	_detail.text = "%s\n%s - %s\nBase %dg   Fresh %d%%\nEst. market value ~%dg" % [
 		_selected.title(), Rarity.name_of(f.rarity), f.element_text() + (" + " + Element.name_of(_selected.extra_element) if _selected.extra_element >= 0 else ""),
 		_selected.base_value(), roundi(_selected.freshness() * 100.0), roundi(est)]
@@ -665,6 +722,111 @@ func _update_detail() -> void:
 	if _selected.cooked:
 		_detail.text += "\nSteamed: Chefs love it. Never goes stale."
 	_store_btn.text = "Take out of shop tank" if _selected.in_good_tank else "Move to shop tank (%d slot%s)" % [_selected.slots(), "" if _selected.slots() == 1 else "s"]
+
+
+# --- Market board and shipping -------------------------------------------------
+
+func _build_market_view(root: Control) -> void:
+	_market_view = VBoxContainer.new()
+	_market_view.visible = false
+	root.add_child(_market_view)
+	var head := Label.new()
+	head.text = "Market board: demand, last price and the 7-day trend per species"
+	head.add_theme_color_override("font_color", Color("#8fe3f0"))
+	_market_view.add_child(head)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(440, 112)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_market_view.add_child(scroll)
+	_market_rows = VBoxContainer.new()
+	_market_rows.add_theme_constant_override("separation", 1)
+	scroll.add_child(_market_rows)
+	var ship_row := HBoxContainer.new()
+	_market_view.add_child(ship_row)
+	_ship_fish_opt = OptionButton.new()
+	_ship_fish_opt.custom_minimum_size = Vector2(150, 0)
+	ship_row.add_child(_ship_fish_opt)
+	_ship_dest_opt = OptionButton.new()
+	_ship_dest_opt.custom_minimum_size = Vector2(170, 0)
+	ship_row.add_child(_ship_dest_opt)
+	var ship := Button.new()
+	ship.text = "Ship"
+	ship.pressed.connect(_on_ship_pressed)
+	ship_row.add_child(ship)
+	_ship_info = Label.new()
+	_ship_info.add_theme_font_size_override("font_size", 8)
+	_ship_info.add_theme_color_override("font_color", Color("#9aa0c0"))
+	_ship_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_ship_info.custom_minimum_size = Vector2(430, 0)
+	_market_view.add_child(_ship_info)
+
+
+func _refresh_market() -> void:
+	for c in _market_rows.get_children():
+		c.queue_free()
+	var rid := _shop.region_id
+	var species := Market.species_sold(rid)
+	if species.is_empty():
+		var l := Label.new()
+		l.text = "Nothing sold here yet. Sales build the price history."
+		l.add_theme_color_override("font_color", Color("#9aa0c0"))
+		_market_rows.add_child(l)
+	for sid in species:
+		var f := FishDatabase.get_by_id(sid)
+		if f == null:
+			continue
+		var row := HBoxContainer.new()
+		_market_rows.add_child(row)
+		var n := Label.new()
+		n.text = f.display_name
+		n.custom_minimum_size = Vector2(130, 0)
+		n.add_theme_color_override("font_color", Rarity.color_of(f.rarity))
+		row.add_child(n)
+		var d := Label.new()
+		var dv := Market.demand_for(rid, sid)
+		d.text = "x%.2f" % dv
+		d.custom_minimum_size = Vector2(44, 0)
+		d.add_theme_color_override("font_color", Color("#6cc060") if dv >= 1.05 else Color("#e8573a") if dv < 0.95 else Color.WHITE)
+		row.add_child(d)
+		var p := Label.new()
+		p.text = "last %dg" % Market.last_price(rid, sid)
+		p.custom_minimum_size = Vector2(70, 0)
+		row.add_child(p)
+		var g := PriceGraph.new()
+		for h: Array in Market.history_of(rid, sid):
+			g.values.append(int(h[1]))
+		row.add_child(g)
+	# Shipping: fish in this shop's tank -> another of your shops.
+	_ship_fish_opt.clear()
+	_ship_dest_opt.clear()
+	var here := _shop.key()
+	for r in Inventory.records_in(here):
+		_ship_fish_opt.add_item("%s %d%%" % [r.title(), roundi(r.freshness() * 100.0)])
+		_ship_fish_opt.set_item_metadata(_ship_fish_opt.item_count - 1, r)
+	for st in GameState.all_shop_states():
+		if st.key() == here:
+			continue
+		var reg: RegionData = GameState.regions[st.region_id]
+		_ship_dest_opt.add_item("%s #%d  (x%.2f, %.1f d)" % [reg.display_name, st.slot + 1, GameState.demand_for(st.region_id),
+				Market.ship_days(st.region_id) if st.region_id != _shop.region_id else 0.1])
+		_ship_dest_opt.set_item_metadata(_ship_dest_opt.item_count - 1, st.key())
+	var transit := 0
+	for r in Inventory.catches:
+		if r.is_shipping():
+			transit += 1
+	_ship_info.text = "Shipping costs %d coins per tank slot and costs freshness. Fish in transit: %d. Sell where demand is highest." % [
+			Market.SHIP_FEE_PER_SLOT, transit]
+
+
+func _on_ship_pressed() -> void:
+	if _ship_fish_opt.item_count == 0 or _ship_dest_opt.item_count == 0:
+		GameState.notice.emit("Put a fish in this shop's tank, and own a second shop, to ship.")
+		return
+	var rec: CatchRecord = _ship_fish_opt.get_item_metadata(_ship_fish_opt.selected)
+	var dest: String = _ship_dest_opt.get_item_metadata(_ship_dest_opt.selected)
+	var err := Market.ship_fish(rec, dest)
+	GameState.notice.emit("Shipping the %s." % rec.fish.display_name if err == "" else err)
+	_refresh_market()
 
 
 func _on_cook_pressed() -> void:
@@ -690,16 +852,24 @@ func _on_store_pressed() -> void:
 func _on_start_pressed() -> void:
 	if _selected == null:
 		return
+	var fmt: int = _format_opt.selected
 	var opening := int(_open_spin.value)
-	var reserve := maxi(int(_reserve_spin.value), opening)
+	var reserve := int(_reserve_spin.value)
+	if fmt == AuctionManager.Format.FALLING:
+		opening = maxi(opening, reserve)
+	else:
+		reserve = maxi(reserve, opening)
 	_clear_cards()
 	_log_lines.clear()
 	_log.text = ""
-	_title.text = "Auction: %s  (opening %dg, reserve %dg)" % [_selected.fish.display_name, opening, reserve]
+	_title.text = "%s: %s  (%s)" % [AuctionManager.FORMAT_NAMES[fmt], _selected.fish.display_name,
+			"fixed price %dg" % reserve if fmt == AuctionManager.Format.RESERVE_ONLY else
+			"start %dg, floor %dg" % [opening, reserve] if fmt == AuctionManager.Format.FALLING else
+			"opening %dg, reserve %dg" % [opening, reserve]]
 	_price.text = "Opening: %dg" % opening
 	_round_label.text = "Bidders are arriving..."
 	_timer_bar.value = 0
-	_mgr.start(_selected, opening, reserve, _live_check.button_pressed, _shop.region_id, _shop.bidder_slots())
+	_mgr.start(_selected, opening, reserve, _live_check.button_pressed, _shop.region_id, _shop.bidder_slots(), fmt)
 	_show_view(_auction_view)
 
 

@@ -63,7 +63,7 @@ func default_shop_key() -> String:
 func tank_used(key: String) -> int:
 	var n := 0
 	for r in catches:
-		if r.shop_key == key:
+		if r.shop_key == key or r.shop_key == "ship:" + key:  # shipments hold their place
 			n += r.slots()
 	return n
 
@@ -98,7 +98,7 @@ func move_to_shop_tank(rec: CatchRecord, key := "") -> bool:
 
 
 func take_from_shop_tank(rec: CatchRecord) -> bool:
-	if not rec.in_good_tank or not can_carry_more():
+	if not rec.in_good_tank or rec.is_shipping() or not can_carry_more():
 		return false
 	rec.shop_key = ""
 	tanks_changed.emit()

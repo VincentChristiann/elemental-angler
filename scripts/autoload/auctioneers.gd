@@ -132,6 +132,21 @@ func eligible(st: ShopState) -> Array[CatchRecord]:
 
 
 ## &"none", &"working", &"sleeping" (nothing they may sell) or &"vault_full".
+## The auction format a shop's auctioneer runs. Apprentices only manage open
+## bidding and fixed-price sales; later tiers handle every format.
+func format_of(st: ShopState) -> int:
+	var f := int(st.auctioneer.get("format", AuctionManager.Format.OPEN))
+	var t := tier_of(st)
+	if t != null and t.id == &"apprentice" and f != AuctionManager.Format.OPEN and f != AuctionManager.Format.RESERVE_ONLY:
+		return AuctionManager.Format.OPEN
+	return f
+
+
+func set_format(st: ShopState, fmt: int) -> void:
+	if has_auctioneer(st):
+		st.auctioneer["format"] = fmt
+
+
 func status(st: ShopState) -> StringName:
 	if not has_auctioneer(st):
 		return &"none"
@@ -164,7 +179,10 @@ func run_cycle(st: ShopState) -> AuctionSale:
 	var base := float(rec.base_value())
 	var opening := maxi(1, roundi(base * 0.4))
 	var reserve := maxi(opening, roundi(base * float(st.auctioneer.get("reserve_pct", 0.6))))
-	mgr.start(rec, opening, reserve, false, st.region_id, st.bidder_slots())
+	var fmt := format_of(st)
+	if fmt == AuctionManager.Format.FALLING:
+		opening = roundi(base * 1.5)
+	mgr.start(rec, opening, reserve, false, st.region_id, st.bidder_slots(), fmt)
 	var sale := mgr.run_to_end()
 	mgr.free()
 	if sale == null:
@@ -179,6 +197,7 @@ func run_cycle(st: ShopState) -> AuctionSale:
 		sale.net = sale.price - wage
 		st.vault = mini(st.vault + sale.net, st.vault_capacity())
 		GameState.note_sale(rec)
+		Market.record_sale(st.region_id, rec.fish.id, sale.price)
 		Inventory.remove_catch(rec)
 		GameState.reputation += 0.01
 		_gain_xp(st, 10 + 5 * rec.fish.rarity)
