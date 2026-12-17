@@ -177,6 +177,9 @@ func reset() -> void:
 	var cr := get_node_or_null("/root/Crafting")
 	if cr != null:
 		cr.reset()
+	var qs := get_node_or_null("/root/Quests")
+	if qs != null:
+		qs.reset()
 	modal_open = false
 	demand = {}
 	current_region = regions[START_REGION]

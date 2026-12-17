@@ -126,6 +126,8 @@ func _gather(slots: int) -> void:
 		if randf() < chance:
 			n += 1
 	n = mini(maxi(n, 1) + (Progress.extra_bidders() if not unattended else 0), slots + 1)
+	if Quests.rival_active_in(_region_id) and n > 1 and randf() < 0.3:
+		n -= 1  # Captain Marlow steals a bidder
 	# Some bidders only bother with rarer fish (Alchemists: Epic and higher).
 	var pool: Array[StringName] = []
 	for id in (GameState.regions[_region_id] as RegionData).bidder_ids:
@@ -133,6 +135,8 @@ func _gather(slots: int) -> void:
 			pool.append(id)
 	if pool.is_empty():
 		pool = (GameState.regions[_region_id] as RegionData).bidder_ids.duplicate()
+	if Quests.alchemists_unlocked and &"alchemist" not in pool and fish.rarity >= Rarity.Type.EPIC:
+		pool.append(&"alchemist")  # the healer's cure: Alchemists attend everywhere
 	if (Progress.famous_bidders(_region_id) or Seasons.nobles_visit(_region_id)) and &"noble" not in pool and fish.rarity >= Rarity.Type.RARE:
 		pool.append(&"noble")  # Famous or winter: nobles turn up
 	elif Seasons.nobles_visit(_region_id) and &"noble" in pool:

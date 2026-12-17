@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BaitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/bait_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"marlow_bait"
+display_name = "Marlow's prize bait"
+cost = 0
+cost_gems = 0
+effect = &"rare"
+element = -1
+rank_req = 1
+buyable = false
+description = "A rival's secret recipe: Rare and above fish weights +30%, any rod."

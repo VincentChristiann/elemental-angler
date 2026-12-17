@@ -71,7 +71,8 @@ func _open_character_creator() -> void:
 		GameState.modal_open = false
 		layer.queue_free()
 		SaveSystem.request_save()
-		GameState.notice.emit("Welcome, %s!" % GameState.player_name()))
+		GameState.notice.emit("Welcome, %s!" % GameState.player_name())
+		Quests.announce_chapter())
 
 
 ## Debug builds only (running from the editor): F9 gives gold and essence so

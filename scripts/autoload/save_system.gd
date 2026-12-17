@@ -95,6 +95,8 @@ func save_game() -> bool:
 		"crafting": {"known": Crafting.known.map(func(k: StringName) -> String: return String(k)),
 				"hinted": Crafting.hinted.map(func(k: StringName) -> String: return String(k)), "job": Crafting.job},
 		"crystals": GameState.crystals, "rod_parts": GameState.rod_parts,
+		"quests": {"chapter": Quests.chapter, "progress": Quests.chapter_progress, "ended": Quests.ended, "announced": Quests.announced, "ng": Quests.ng_plus,
+				"alch": Quests.alchemists_unlocked, "rival": Quests.rival_state, "deadline": Quests.rival_deadline, "rprog": Quests.rival_progress, "side": Quests.side},
 		"market": {"entries": Market._entries, "history": Market.history},
 		"rod": String(GameState.rod.id),
 		"boat": String(GameState.boat.id),
@@ -241,6 +243,19 @@ func load_game() -> bool:
 	for k in d.get("crystals", {}):
 		GameState.crystals[int(k)] = int(d["crystals"][k])
 	GameState.rod_parts = d.get("rod_parts", {})
+	Quests.reset()
+	var qd: Dictionary = d.get("quests", {})
+	Quests.chapter = clampi(int(qd.get("chapter", 0)), 0, Quests.CHAPTERS.size())
+	Quests.chapter_progress = int(qd.get("progress", 0))
+	Quests.ended = bool(qd.get("ended", false))
+	Quests.announced = int(qd.get("announced", -1 if not qd.has("chapter") else Quests.chapter))
+	Quests.ng_plus = int(qd.get("ng", 0))
+	Quests.alchemists_unlocked = bool(qd.get("alch", false))
+	for i in mini((qd.get("rival", []) as Array).size(), 5):
+		Quests.rival_state[i] = str(qd["rival"][i])
+	Quests.rival_deadline = float(qd.get("deadline", 0.0))
+	Quests.rival_progress = int(qd.get("rprog", 0))
+	Quests.side = qd.get("side", {})
 	Market.reset()
 	var mk: Dictionary = d.get("market", {})
 	for k in mk.get("entries", {}):

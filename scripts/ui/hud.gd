@@ -13,6 +13,7 @@ var _pause_menu: PauseMenu
 var _attune_menu: AttunementMenu
 var _collection_menu: CollectionMenu
 var _skill_menu: SkillMenu
+var _quest_menu: QuestMenu
 var _map_menu: WorldMapMenu
 var _world_label: Label
 var _tutorial: Tutorial
@@ -78,6 +79,9 @@ func _ready() -> void:
 	_root.add_child(_collection_menu)
 	_skill_menu = SkillMenu.new()
 	_root.add_child(_skill_menu)
+	_quest_menu = QuestMenu.new()
+	_root.add_child(_quest_menu)
+	_root.add_child(QuestDialog.new())
 	_tutorial = Tutorial.new()
 	_root.add_child(_tutorial)
 	_map_menu = WorldMapMenu.new()
@@ -158,6 +162,9 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("collection") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_collection_menu.open()
+	if Input.is_action_just_pressed("journal") and not GameState.modal_open \
+			and _fisher != null and _fisher.state == FishingController.State.IDLE:
+		_quest_menu.open()
 	if Input.is_action_just_pressed("skills") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_skill_menu.open()

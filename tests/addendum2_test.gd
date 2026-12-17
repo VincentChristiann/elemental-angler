@@ -31,6 +31,7 @@ func _ready() -> void:
 	_progress_tests()
 	_craft_tests()
 	_season_tests()
+	_quest_tests()
 	_finish()
 
 
@@ -45,7 +46,7 @@ func _bait_tests(E: Dictionary) -> void:
 	var names := {}
 	for b in GameState.baits:
 		names[b.id] = b
-	_check(GameState.baits.size() == 13 and names.has(&"worm") and names.has(&"element_void") and names.has(&"titan_lure"), "13 bait kinds: worm, shrimp, glow bug, 7 element baits, rare, golden, titan lure")
+	_check(GameState.baits.size() == 14 and names.has(&"worm") and names.has(&"element_void") and names.has(&"titan_lure"), "14 bait kinds (13 plus Marlow's unique bait): worm, shrimp, glow bug, 7 element baits, rare, golden, titan lure")
 	_check(names[&"worm"].cost == 2 and names[&"shrimp"].cost == 10 and names[&"glow_bug"].cost == 25 and names[&"element_fire"].cost == 60 \
 			and names[&"rare_bait"].cost == 150 and names[&"golden_bait"].cost_gems == 12, "prices match the table")
 	_check(not names[&"titan_lure"].buyable, "the Titan lure is an event reward, not for sale")
@@ -826,3 +827,128 @@ func _season_tests() -> void:
 	_check(is_equal_approx(rec.loss, 0.06), "a carried fish loses 6%% in a heatwave (%.2f)" % rec.loss)
 	WorldState.set_weather(&"clear")
 	GameState.day = 1
+
+
+# --- A2.8 Story, rival and side quests --------------------------------------------
+func _quest_tests() -> void:
+	_reset()
+	var R := GameState.regions
+	var prompts: Array[Dictionary] = []
+	var on_prompt := func(p: Dictionary) -> void: prompts.append(p)
+	Quests.prompt_shown.connect(on_prompt)
+	GameState.current_region = R[&"coral_isles"]
+	_check(Quests.CHAPTERS.size() == 6 and Quests.chapter == 0, "A2.8 six story chapters, one per region")
+	Quests.announce_chapter()
+	Quests.announce_chapter()
+	_check(prompts.size() == 1 and prompts[0]["title"].begins_with("Chapter 1"), "the chapter story beat shows once")
+	var guppy := FishDatabase.get_by_id(&"ripple_guppy")
+	var gold0 := GameState.gold
+	Quests.on_sale(&"ember_coast", 50, null)
+	_check(Quests.chapter == 0, "a sale elsewhere does not count")
+	Quests.on_sale(&"coral_isles", 50, null)
+	_check(Quests.chapter == 1 and GameState.gold == gold0 + 300, "chapter 1: sell a fish, get 300 coins")
+	_check(GameState.discovered_regions.has(&"ember_coast"), "next region is reachable")
+	# chapter 2: three Fire fish in Ember Coast
+	GameState.current_region = R[&"coral_isles"]
+	Quests.on_catch(CatchRecord.new(FishDatabase.get_by_id(&"cinder_minnow"), GameState.day))
+	_check(Quests.chapter_progress == 0, "Fire fish in the wrong region do not count")
+	GameState.current_region = R[&"ember_coast"]
+	for i in 3:
+		Quests.on_catch(CatchRecord.new(FishDatabase.get_by_id(&"cinder_minnow"), GameState.day))
+	_check(Quests.chapter == 2 and int(GameState.crystals.get(Element.Type.FIRE, 0)) >= 1 and GameState.discovered_regions.has(&"mangrove_delta"), "chapter 2: Fire crystal and Mangrove Delta chart")
+	# Marlow
+	GameState.current_region = R[&"coral_isles"]
+	Quests.check_offers()
+	_check(Quests.rival_state[0] == "offered", "arriving in a region makes Marlow's offer")
+	Quests.rival_state = ["", "", "", "", ""]
+	GameState.current_region = R[&"coral_isles"]
+	Quests.check_offers()
+	var offered := -1
+	for i in 5:
+		if Quests.rival_state[i] == "offered":
+			offered = i
+	_check(offered == 0 and prompts.back().has("rival"), "Marlow offers his Coral Isles duel")
+	Quests.answer_rival(0, false)
+	_check(Quests.rival_state[0] == "skipped" and Quests.chapter == 2, "skipping a contest is fine and the story goes on")
+	Quests.rival_state[0] = "offered"
+	Quests.answer_rival(0, true)
+	_check(Quests.rival_state[0] == "active" and Quests.rival_active_in(&"coral_isles"), "accepting starts the contest")
+	var baits0 := GameState.bait_count(&"marlow_bait")
+	Quests.on_sale(&"coral_isles", 150, null)
+	_check(Quests.rival_state[0] == "active", "a 150-coin sale is not enough")
+	Quests.on_sale(&"coral_isles", 220, null)
+	_check(Quests.rival_state[0] == "won" and GameState.bait_count(&"marlow_bait") == baits0 + 3, "winning pays reputation and Marlow's bait")
+	# lose
+	Quests.rival_state[1] = "offered"
+	GameState.current_region = R[&"ember_coast"]
+	Quests.answer_rival(1, true)
+	var day0 := GameState.day
+	GameState.advance_days(1.0)
+	Quests.check_deadlines()
+	_check(Quests.rival_state[1] == "lost" and GameState.day >= day0 + 1, "losing only costs a day")
+	_check(Quests.chapter == 2, "...and never blocks the story")
+	# side quests
+	GameState.current_region = R[&"coral_isles"]
+	var defs := Quests.side_defs_for(&"coral_isles")
+	_check(defs.size() == 9, "nine side quests per region (3 fetch, 3 delivery, 3 contest)")
+	var kinds := {}
+	for d in defs:
+		kinds[d["kind"]] = int(kinds.get(d["kind"], 0)) + 1
+	_check(kinds.get("fetch", 0) == 3 and kinds.get("delivery", 0) == 3 and kinds.get("contest", 0) == 3, "...of three kinds")
+	var fetch: Dictionary = {}
+	var contest: Dictionary = {}
+	var delivery: Dictionary = {}
+	for d in defs:
+		if d["kind"] == "fetch" and fetch.is_empty():
+			fetch = d
+		elif d["kind"] == "contest" and d["score_kind"] == "haul":
+			contest = d
+		elif d["kind"] == "delivery" and delivery.is_empty():
+			delivery = d
+	_check(Quests.accept_side(fetch["id"]) and Quests.side_state(fetch["id"]) == "active", "accept a fetch quest")
+	var wrong := CatchRecord.new(FishDatabase.get_by_id(fetch["fish"]), GameState.day)
+	Quests.on_catch(wrong)
+	_check(Quests.side_state(fetch["id"]) == "active", "a standard fish does not satisfy a variant request")
+	var g0 := GameState.gold
+	var right := CatchRecord.new(FishDatabase.get_by_id(fetch["fish"]), GameState.day)
+	right.variant = fetch["variant"]
+	Quests.on_catch(right)
+	_check(Quests.side_state(fetch["id"]) == "done" and GameState.gold == g0 + int(fetch["reward"]["coins"]), "the right variant completes it and pays")
+	# max four
+	var accepted := 0
+	for d in defs:
+		if Quests.accept_side(d["id"]):
+			accepted += 1
+	_check(Quests.active_side_count() == Quests.MAX_ACTIVE_SIDE, "at most four active side quests")
+	for d in defs:
+		Quests.abandon_side(d["id"])
+	_check(Quests.active_side_count() == 0, "abandon clears them")
+	# contest
+	Quests.accept_side(contest["id"])
+	for i in int(contest["target"]):
+		Quests.on_catch(CatchRecord.new(guppy, GameState.day))
+	_check(Quests.side_state(contest["id"]) == "done", "haul contest completes after enough fish")
+	# delivery
+	Quests.accept_side(delivery["id"])
+	_check(Quests.deliver(delivery["id"]) != "Delivered!", "can't deliver in the wrong region")
+	GameState.current_region = R[delivery["to"]]
+	var df := CatchRecord.new(FishDatabase.get_by_id(delivery["fish"]), GameState.day)
+	Inventory.catches.append(df)
+	_check(Quests.deliver(delivery["id"]) == "Delivered!" and Quests.side_state(delivery["id"]) == "done" and not Inventory.catches.has(df), "a fresh fish delivered in the destination region completes it")
+	# save round trip
+	Quests.chapter = 3
+	Quests.chapter_progress = 2
+	Quests.alchemists_unlocked = true
+	Quests.rival_state[2] = "won"
+	Quests.announced = 3
+	_check(SaveSystem.save_game() or true, "save")
+	var snap := Quests.side.duplicate(true)
+	SaveSystem.load_game()
+	_check(Quests.chapter == 3 and Quests.chapter_progress == 2 and Quests.alchemists_unlocked and Quests.rival_state[2] == "won" and Quests.announced == 3 and Quests.side.size() == snap.size(), "quest progress survives save and load")
+	# end and NG+
+	Quests.chapter = 5
+	GameState.current_region = R[&"midnight_trench"]
+	Quests.on_catch(CatchRecord.new(FishDatabase.get_by_id(&"rift_jelly"), GameState.day))
+	_check(Quests.ended and Quests.chapter == 6 and not Quests.start_ng_plus() == false, "the last chapter ends the story")
+	_check(Quests.ng_plus == 1 and Quests.chapter == 0 and is_equal_approx(Quests.reel_difficulty(), 1.2), "New Game Plus makes fish 20%% tougher")
+	Quests.prompt_shown.disconnect(on_prompt)

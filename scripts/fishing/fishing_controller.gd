@@ -462,7 +462,7 @@ func _tick_reeling(delta: float) -> void:
 	if overpowered:
 		tension = minf(1.0, tension + 3.0 * delta)  # too strong for the rod: the line goes at once
 	if absf(tension - zone_center) <= zone_half():
-		progress += rate * matchup * GameState.reel_speed() * FishDatabase.get_variant(current_variant).reel_mult * (0.8 if debuff_id == &"frostbite" else 1.0)
+		progress += rate / Quests.reel_difficulty() * matchup * GameState.reel_speed() * FishDatabase.get_variant(current_variant).reel_mult * (0.8 if debuff_id == &"frostbite" else 1.0)
 	else:
 		progress -= rate * OFF_ZONE_DRAIN
 

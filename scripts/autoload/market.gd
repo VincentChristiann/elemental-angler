@@ -79,6 +79,7 @@ func record_sale(region_id: StringName, species_id: StringName, price: int) -> v
 		h.pop_front()
 	history[k] = h
 	Progress.on_sale(region_id, price)
+	Quests.on_sale(region_id, price)
 	market_changed.emit()
 
 
