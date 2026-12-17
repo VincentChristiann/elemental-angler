@@ -29,6 +29,7 @@ func _ready() -> void:
 	_market_tests()
 	_care_tests()
 	_progress_tests()
+	_craft_tests()
 	_finish()
 
 
@@ -594,3 +595,121 @@ func _total_xp() -> int:
 	for l in range(1, Progress.level):
 		t += Progress.xp_for_level(l)
 	return t
+
+
+func _craft_tests() -> void:
+	_reset()
+	GameState.sea_events_enabled = false
+	_check(Crafting.recipes.size() == 25, "A2.6 25 recipes (%d)" % Crafting.recipes.size())
+	var ids := {}
+	for r in Crafting.recipes:
+		ids[r["id"]] = true
+	_check(ids.size() == Crafting.recipes.size(), "recipe ids are unique")
+	_check(Crafting.known.is_empty(), "no recipes are known at the start")
+	# materials share the cargo hold
+	_check(Crafting.add_material(&"scales", 150) == 99, "a material stack holds 99")
+	for id in [&"shells", &"rope", &"driftwood", &"pearl"]:
+		Crafting.add_material(id, 3)
+	_check(GameState.cargo_used() == 5 and Crafting.add_material(&"core", 1) == 0, "five stacks fill the Rowboat's hold")
+	GameState.materials.clear()
+	# break down
+	Inventory.reset()
+	var octo := CatchRecord.new(FishDatabase.get_by_id(&"pearl_octopus"), 1)
+	Inventory.catches.append(octo)
+	var txt := Crafting.break_down(octo)
+	_check(Inventory.catches.is_empty() and int(GameState.materials.get(&"scales", 0)) >= 3 and int(GameState.materials.get(&"core", 0)) == 1, "breaking down an Epic fish: scales, shells and a core (%s)" % txt)
+	GameState.materials.clear()
+	# experiments
+	GameState.materials[&"scales"] = 10
+	GameState.materials[&"shells"] = 4
+	var r1 := Crafting.experiment([[&"scales", 5], [&"shells", 3]])
+	_check(not r1["ok"] and int(GameState.materials[&"scales"]) == 7 and int(GameState.materials[&"shells"]) == 2, "a wrong mix wastes half, rounded up (5->3 scales, 3->2 shells)")
+	_check(GameState.gold == GameState.STARTING_GOLD, "experiments never cost Fish Coins")
+	var r2 := Crafting.experiment([[&"scales", 5]])
+	_check(not r2["ok"] and r2["text"].contains("2 to 4"), "needs 2 to 4 materials")
+	var r3 := Crafting.experiment([[&"scales", 5], [&"pearl", 1]])
+	_check(not r3["ok"] and r3["text"].contains("enough"), "cannot use materials you lack")
+	# a real recipe: Fire lure = 5 scales + 1 fire essence, in any order
+	Inventory.essence[Element.Type.FIRE] = 3
+	GameState.materials[&"scales"] = 10
+	var r4 := Crafting.experiment([[&"essence:fire", 1], [&"scales", 5]])
+	_check(r4["ok"] and &"lure_fire" in Crafting.known and not Crafting.job.is_empty(), "a real recipe crafts and is saved to the book")
+	_check(int(GameState.materials[&"scales"]) == 5 and Inventory.essence_of(Element.Type.FIRE) == 2, "ingredients were spent")
+	var left := Crafting.seconds_left()
+	_check(left > 25.0 and left <= 30.0, "a lure takes 30 s (%.0f)" % left)
+	_check(not Crafting.experiment([[&"scales", 1], [&"essence:fire", 1]])["ok"], "one job at a time")
+	_check(Crafting.gem_cost() == 1, "a short craft costs 1 Gem to rush")
+	GameState.gems = 5
+	_check(Crafting.speed_up() and Crafting.job.is_empty() and GameState.gems == 4, "Gems speed a craft up")
+	_check(GameState.lures.size() == 1 and GameState.lures[0]["bait"] == "element_fire", "the Fire lure arrived (20 casts)")
+	# crystals, rod slot
+	GameState.rod = GameState.rods[3]
+	_check(not GameState.can_load_element(Element.Type.ICE), "unattuned element cannot be loaded")
+	Crafting.known.append(&"crystal_ice")
+	Inventory.essence[Element.Type.ICE] = 20
+	GameState.materials[&"pearl"] = 1
+	_check(Crafting.start_craft(&"crystal_ice")["ok"], "craft an Ice crystal (20 essence + 1 pearl)")
+	Crafting.job["finish"] = 0.0
+	Crafting._deliver()
+	_check(int(GameState.crystals.get(Element.Type.ICE, 0)) == 1 and GameState.can_load_element(Element.Type.ICE), "the crystal fills a rod slot")
+	_check(GameState.set_rod_slot(Element.Type.ICE, true) and Element.Type.ICE in GameState.effective_rod_elements(), "rod loaded with the crystal's element")
+	GameState.rod = GameState.rods[1]
+	_check(not GameState.can_load_element(Element.Type.ICE), "crystals need a rank 4+ rod")
+	GameState.rod = GameState.rods[3]
+	# rod parts
+	Crafting.known.append(&"part_line")
+	var line0 := GameState.line_strength()
+	for i in 4:
+		GameState.materials[&"shells"] = 4
+		GameState.materials[&"rope"] = 2
+		Inventory.essence[Element.Type.EARTH] = 10
+		var res := Crafting.start_craft(&"part_line")
+		if i < 3:
+			_check(res["ok"], "rod part %d crafted" % (i + 1)) if i == 2 else null
+			Crafting.job["finish"] = 0.0
+			Crafting._deliver()
+		else:
+			_check(not res["ok"] and res["text"].contains("3 parts"), "a rod takes at most 3 parts")
+	_check(is_equal_approx(GameState.line_strength(), line0 * 1.15), "three parts: +15%% line strength (%.3f vs %.3f)" % [GameState.line_strength(), line0])
+	# tank module
+	GameState.owned_shops.append(&"coral_isles")
+	var st := GameState.shop_state(&"coral_isles", 0)
+	var cap := st.tank_capacity()
+	Crafting.known.append(&"module")
+	GameState.materials[&"driftwood"] = 6
+	GameState.materials[&"rope"] = 4
+	GameState.materials[&"pearl"] = 1
+	Crafting.start_craft(&"module", st.key())
+	_check(is_equal_approx(Crafting.seconds_left(), 180.0) or Crafting.seconds_left() > 175.0, "a tank module takes 3 minutes")
+	Crafting.job["finish"] = 0.0
+	Crafting._deliver()
+	_check(st.tank_capacity() == cap + 2, "a tank module adds 2 slots")
+	# charm
+	Crafting.known.append(&"charm_mask")
+	GameState.materials[&"scales"] = 8
+	Inventory.essence[Element.Type.TOXIC] = 10
+	_check(Crafting.start_craft(&"charm_mask")["ok"], "craft a Respirator Mask charm")
+	Crafting.job["finish"] = 0.0
+	Crafting._deliver()
+	_check(GameState.gear.has(&"mask"), "the charm counts as spot gear")
+	# hints
+	var hid := Crafting.give_hint()
+	_check(hid != &"" and Crafting.hint_text(hid).contains("?"), "a scroll hints at a recipe with one slot hidden (%s)" % Crafting.hint_text(hid))
+	# shop materials
+	GameState.materials.clear()
+	GameState.gold = 100
+	_check(Crafting.buy_material(&"driftwood", 5) and GameState.gold == 50 and not Crafting.buy_material(&"pearl", 1), "driftwood is sold in shops, pearls are not")
+	# save
+	SaveSystem.enabled = true
+	SaveSystem.save_path = "user://a2_test_save.json"
+	Crafting.known.append(&"lure_water")
+	GameState.materials[&"rope"] = 2
+	Crafting.job = {"id": "lure_water", "finish": Time.get_unix_time_from_system() + 500.0, "target": ""}
+	SaveSystem.save_game()
+	GameState.reset()
+	Inventory.reset()
+	SaveSystem.load_game()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a2_test_save.json"))
+	SaveSystem.enabled = false
+	_check(&"lure_water" in Crafting.known and &"crystal_ice" in Crafting.known and Crafting.job["id"] == "lure_water", "recipe book and the running job saved")
+	_check(int(GameState.crystals.get(Element.Type.ICE, 0)) == 1 and GameState.rod_parts.has("3_balanced") and GameState.shop_state(&"coral_isles", 0).module_slots == 2, "crystals, rod parts and modules saved")

@@ -32,6 +32,8 @@ var tank_type := 0
 var tank_element := -1
 ## Fish food in store: an auctioneer feeds the tank automatically while it lasts.
 var food := 0
+## Slots added by crafted tank modules.
+var module_slots := 0
 ## Earnings from unattended auctions waiting to be collected (limited by vault space).
 var vault := 0
 
@@ -50,7 +52,7 @@ static func make_key(rid: StringName, s: int) -> String:
 
 
 func tank_capacity() -> int:
-	return int(TANK_SLOTS[tank_level - 1]) + bonus_slots + building_level * BUILDING_TANK_BONUS
+	return int(TANK_SLOTS[tank_level - 1]) + bonus_slots + building_level * BUILDING_TANK_BONUS + module_slots
 
 
 func bidder_slots() -> int:

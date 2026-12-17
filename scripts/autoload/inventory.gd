@@ -142,6 +142,7 @@ func _on_fish_caught(fish: FishData) -> void:
 	catches.append(record)
 	catch_added.emit(record)
 	Progress.on_catch(record)
+	Crafting.on_catch(record)
 	tanks_changed.emit()
 	for e in record.elements():  # dual-element and Prismatic fish drop essence of both
 		_add_essence(e, float(fish.essence_value()) * TimeManager.essence_mult() * record.variant_data().essence_mult)

@@ -87,11 +87,14 @@ func save_game() -> bool:
 		"owned_shops": GameState.owned_shops.map(func(s: StringName) -> String: return String(s)),
 		"shop_states": GameState.all_shop_states().map(func(st: ShopState) -> Dictionary: return {
 			"region": String(st.region_id), "slot": st.slot, "tank_level": st.tank_level, "bonus_slots": st.bonus_slots,
-			"building_level": st.building_level, "tank_type": st.tank_type, "tank_element": st.tank_element, "food": st.food, "paid": st.paid, "vault": st.vault, "auctioneer": st.auctioneer}),
+			"building_level": st.building_level, "tank_type": st.tank_type, "tank_element": st.tank_element, "food": st.food, "module_slots": st.module_slots, "paid": st.paid, "vault": st.vault, "auctioneer": st.auctioneer}),
 		"discovered_regions": GameState.discovered_regions.map(func(s: StringName) -> String: return String(s)),
 		"region": String(GameState.current_region.id),
 		"progress": {"level": Progress.level, "xp": Progress.xp, "points": Progress.skill_points,
 				"skills": Progress.skills.map(func(k: StringName) -> String: return String(k)), "rep": Progress.reputation},
+		"crafting": {"known": Crafting.known.map(func(k: StringName) -> String: return String(k)),
+				"hinted": Crafting.hinted.map(func(k: StringName) -> String: return String(k)), "job": Crafting.job},
+		"crystals": GameState.crystals, "rod_parts": GameState.rod_parts,
 		"market": {"entries": Market._entries, "history": Market.history},
 		"rod": String(GameState.rod.id),
 		"boat": String(GameState.boat.id),
@@ -184,6 +187,7 @@ func load_game() -> bool:
 		st.tank_type = clampi(int(sd.get("tank_type", 0)), 0, FishCare.TANK_COSTS.size() - 1)
 		st.tank_element = int(sd.get("tank_element", -1))
 		st.food = int(sd.get("food", 0))
+		st.module_slots = int(sd.get("module_slots", 0))
 		st.paid = int(sd.get("paid", 0))
 		st.vault = int(sd.get("vault", 0))
 		st.auctioneer = sd.get("auctioneer", {})
@@ -226,6 +230,17 @@ func load_game() -> bool:
 			Progress.skills.append(StringName(str(k)))
 	for k in pg.get("rep", {}):
 		Progress.reputation[StringName(str(k))] = int(pg["rep"][k])
+	Crafting.reset()
+	var cf: Dictionary = d.get("crafting", {})
+	for k in cf.get("known", []):
+		Crafting.known.append(StringName(str(k)))
+	for k in cf.get("hinted", []):
+		Crafting.hinted.append(StringName(str(k)))
+	Crafting.job = cf.get("job", {})
+	GameState.crystals.clear()
+	for k in d.get("crystals", {}):
+		GameState.crystals[int(k)] = int(d["crystals"][k])
+	GameState.rod_parts = d.get("rod_parts", {})
 	Market.reset()
 	var mk: Dictionary = d.get("market", {})
 	for k in mk.get("entries", {}):

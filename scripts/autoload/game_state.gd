@@ -107,6 +107,10 @@ var next_extra_element := -1
 var collection: Dictionary = {}
 ## Gear that clears spot debuffs: id -> true once bought.
 var gear: Dictionary = {}
+## Crafted essence crystals: element -> count. Owning one lets any rank 4+ rod load that element.
+var crystals: Dictionary = {}
+## Crafted rod parts: rod key -> {line, reel, luck} counts (max 3 parts per rod, +5% each).
+var rod_parts: Dictionary = {}
 ## Bait in the boat hold: id -> count (stacks up to 99; each stack uses one cargo slot).
 var bait: Dictionary = {}
 ## Bait attached to the next cast ("" = none).
@@ -170,6 +174,9 @@ func reset() -> void:
 	var pg := get_node_or_null("/root/Progress")
 	if pg != null:
 		pg.reset()
+	var cr := get_node_or_null("/root/Crafting")
+	if cr != null:
+		cr.reset()
 	modal_open = false
 	demand = {}
 	current_region = regions[START_REGION]
@@ -194,6 +201,8 @@ func reset() -> void:
 	attached_lure = -1
 	character = {}
 	gear.clear()
+	crystals.clear()
+	rod_parts.clear()
 	visited_spots.clear()
 	species_caught.clear()
 	aquarium_unlocked.clear()
@@ -432,16 +441,24 @@ func _family_mod(key: String) -> float:
 
 
 ## Line strength / reel speed / luck of the equipped rod, with its family.
+func rod_key() -> String:
+	return "%d_%s" % [rod.tier, rod_family]
+
+
+func _part_mult(stat: String) -> float:
+	return 1.0 + Crafting.PART_BONUS * float((rod_parts.get(rod_key(), {}) as Dictionary).get(stat, 0))
+
+
 func line_strength() -> float:
-	return rod.line_strength * _family_mod("line")
+	return rod.line_strength * _family_mod("line") * _part_mult("line")
 
 
 func reel_speed() -> float:
-	return rod.reel_speed * _family_mod("reel")
+	return rod.reel_speed * _family_mod("reel") * _part_mult("reel")
 
 
 func luck() -> float:
-	return rod.luck
+	return rod.luck * _part_mult("luck")
 
 
 func rod_for_tier(tier: int) -> RodData:
@@ -745,14 +762,17 @@ func _apply_sea_event(id: StringName, option: int) -> String:
 			if option == 1:
 				return "You leave the crate."
 			var roll := randf()
-			if roll < 0.4:
+			if randf() < 0.12 and Crafting.add_material(&"pearl", 1) > 0:
+				return "The crate holds a pearl!"
+			if roll < 0.35:
 				var c := randi_range(30, 120)
 				gold += c
 				return "The crate holds %d coins!" % c
-			if roll < 0.7 and add_bait(&"shrimp", 3):
+			if roll < 0.6 and add_bait(&"shrimp", 3):
 				return "The crate holds 3 shrimp bait."
-			if add_material(&"driftwood", 2):
-				return "The crate holds 2 driftwood."
+			if Crafting.add_material(&"driftwood", 2) > 0:
+				Crafting.add_material(&"rope", 1)
+				return "The crate holds driftwood and rope."
 			return "The crate is empty."
 		&"fish_run":
 			if option == 1:
@@ -779,15 +799,6 @@ func _apply_sea_event(id: StringName, option: int) -> String:
 				return "You win the race and a %d coin purse!" % prize
 			return "You lose the race."
 	return ""
-
-
-## Materials are added to the boat hold (crafting arrives with their own stacks).
-func add_material(id: StringName, n := 1) -> bool:
-	if int(materials.get(id, 0)) == 0 and cargo_free() <= 0:
-		return false
-	materials[id] = int(materials.get(id, 0)) + n
-	equipment_changed.emit()
-	return true
 
 
 func _finish_trip() -> void:
@@ -899,9 +910,14 @@ func set_rod_element(element: int) -> bool:
 	return true
 
 
+## An element can go in a rod slot when you are attuned to it, or own a crystal of it (rank 4+ rods).
+func can_load_element(element: int) -> bool:
+	return attuned(element) or (int(crystals.get(element, 0)) > 0 and rod.rank() >= 4)
+
+
 ## Load or unload one element from the rod's slots (the UI's Rod checkbox).
 func set_rod_slot(element: int, on: bool) -> bool:
-	if rod.element_slots <= 0 or (on and not attuned(element)):
+	if rod.element_slots <= 0 or (on and not can_load_element(element)):
 		return false
 	if on:
 		if element in rod_elements:

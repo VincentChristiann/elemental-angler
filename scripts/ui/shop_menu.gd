@@ -17,6 +17,14 @@ var _upgrades_view: VBoxContainer
 var _tab_staff: Button
 var _tab_supplies: Button
 var _tab_market: Button
+var _tab_craft: Button
+var _craft_view: VBoxContainer
+var _craft_rows: VBoxContainer
+var _craft_status: Label
+var _craft_result: Label
+var _slot_kind: Array[OptionButton] = []
+var _slot_amt: Array[SpinBox] = []
+var _break_btn: Button
 var _market_view: VBoxContainer
 var _market_rows: VBoxContainer
 var _format_opt: OptionButton
@@ -85,6 +93,7 @@ func _ready() -> void:
 	_build_staff_view(root)
 	_build_supplies_view(root)
 	_build_market_view(root)
+	_build_craft_view(root)
 	_build_auction_view(root)
 	_build_result_view(root)
 
@@ -121,7 +130,7 @@ func close() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("ui_cancel") and (_list_view.visible or _upgrades_view.visible or _staff_view.visible or _supplies_view.visible or _market_view.visible):
+	if event.is_action_pressed("ui_cancel") and (_list_view.visible or _upgrades_view.visible or _staff_view.visible or _supplies_view.visible or _market_view.visible or _craft_view.visible):
 		close()
 		get_viewport().set_input_as_handled()
 	elif _auction_view.visible and event is InputEventKey and event.pressed and not event.echo:
@@ -135,7 +144,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _show_view(v: Control) -> void:
-	_tabs.visible = v == _list_view or v == _upgrades_view or v == _staff_view or v == _supplies_view or v == _market_view
+	_tabs.visible = v == _list_view or v == _upgrades_view or v == _staff_view or v == _supplies_view or v == _market_view or v == _craft_view
+	_tab_craft.disabled = v == _craft_view
+	_craft_view.visible = v == _craft_view
+	if v == _craft_view:
+		_refresh_craft()
 	_tab_market.disabled = v == _market_view
 	_market_view.visible = v == _market_view
 	if v == _market_view:
@@ -177,6 +190,10 @@ func _build_tabs(root: Control) -> void:
 	_tab_supplies.text = "Supplies"
 	_tab_supplies.pressed.connect(func() -> void: _show_view(_supplies_view))
 	_tabs.add_child(_tab_supplies)
+	_tab_craft = Button.new()
+	_tab_craft.text = "Workbench"
+	_tab_craft.pressed.connect(func() -> void: _show_view(_craft_view))
+	_tabs.add_child(_tab_craft)
 	_tab_market = Button.new()
 	_tab_market.text = "Market"
 	_tab_market.pressed.connect(func() -> void: _show_view(_market_view))
@@ -656,6 +673,14 @@ func _build_list_view(root: Control) -> void:
 	_store_btn = Button.new()
 	_store_btn.pressed.connect(_on_store_pressed)
 	btn_row.add_child(_store_btn)
+	_break_btn = Button.new()
+	_break_btn.text = "Break down"
+	_break_btn.tooltip_text = "Break the fish into scales, shells and more (forfeits its sale)"
+	_break_btn.pressed.connect(func() -> void:
+		if _selected != null:
+			GameState.notice.emit(Crafting.break_down(_selected))
+			_refresh())
+	btn_row.add_child(_break_btn)
 	_cook_btn = Button.new()
 	_cook_btn.text = "Cook"
 	_cook_btn.tooltip_text = "Flash-cook (Steam Cast)"
@@ -743,6 +768,7 @@ func _update_detail() -> void:
 	var has := _selected != null
 	_format_opt.tooltip_text = AuctionManager.FORMAT_HINTS[_format_opt.selected]
 	_start_btn.disabled = not has
+	_break_btn.disabled = not has or _selected.is_shipping()
 	_store_btn.disabled = not has
 	_open_spin.editable = has
 	_reserve_spin.editable = has
@@ -762,6 +788,143 @@ func _update_detail() -> void:
 	if _selected.cooked:
 		_detail.text += "\nSteamed: Chefs love it. Never goes stale."
 	_store_btn.text = "Take out of shop tank" if _selected.in_good_tank else "Move to shop tank (%d slot%s)" % [_selected.slots(), "" if _selected.slots() == 1 else "s"]
+
+
+# --- Workbench ---------------------------------------------------------------------
+
+func _build_craft_view(root: Control) -> void:
+	_craft_view = VBoxContainer.new()
+	_craft_view.visible = false
+	root.add_child(_craft_view)
+	_craft_status = Label.new()
+	_craft_status.add_theme_color_override("font_color", Color("#8fe3f0"))
+	_craft_status.add_theme_font_size_override("font_size", 8)
+	_craft_view.add_child(_craft_status)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(440, 84)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_craft_view.add_child(scroll)
+	_craft_rows = VBoxContainer.new()
+	_craft_rows.add_theme_constant_override("separation", 1)
+	scroll.add_child(_craft_rows)
+	var exp := Label.new()
+	exp.text = "Experiment: drop 2-4 materials in the slots. A real recipe works; a wrong mix wastes half."
+	exp.add_theme_font_size_override("font_size", 8)
+	exp.add_theme_color_override("font_color", Color("#f5d93a"))
+	_craft_view.add_child(exp)
+	_slot_kind.clear()
+	_slot_amt.clear()
+	for r in 2:
+		var row := HBoxContainer.new()
+		_craft_view.add_child(row)
+		for c in 2:
+			var kind := OptionButton.new()
+			kind.custom_minimum_size = Vector2(120, 0)
+			kind.add_theme_font_size_override("font_size", 8)
+			row.add_child(kind)
+			var amt := SpinBox.new()
+			amt.min_value = 1
+			amt.max_value = 40
+			amt.value = 1
+			amt.custom_minimum_size = Vector2(60, 0)
+			row.add_child(amt)
+			_slot_kind.append(kind)
+			_slot_amt.append(amt)
+	var go := HBoxContainer.new()
+	_craft_view.add_child(go)
+	var try := Button.new()
+	try.text = "Experiment"
+	try.pressed.connect(_on_experiment)
+	go.add_child(try)
+	var buy_row := HBoxContainer.new()
+	go.add_child(buy_row)
+	for id: StringName in Crafting.SHOP_PRICES:
+		var b := Button.new()
+		b.add_theme_font_size_override("font_size", 8)
+		b.text = "+5 %s (%dg)" % [Crafting.MATERIALS[id].to_lower(), 5 * int(Crafting.SHOP_PRICES[id])]
+		b.pressed.connect(func() -> void:
+			Crafting.buy_material(id, 5)
+			_refresh_craft())
+		buy_row.add_child(b)
+	_craft_result = Label.new()
+	_craft_result.add_theme_font_size_override("font_size", 8)
+	_craft_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_craft_result.custom_minimum_size = Vector2(430, 0)
+	_craft_view.add_child(_craft_result)
+
+
+func _craft_target(rec: Dictionary) -> String:
+	return _shop.key() if rec.get("category") == &"module" else ""
+
+
+func _refresh_craft() -> void:
+	if Crafting.job.is_empty():
+		_craft_status.text = "Workbench idle.   Hold %d/%d slots   Known recipes: %d/%d" % [GameState.cargo_used(), GameState.cargo_capacity(),
+				Crafting.known.size(), Crafting.recipes.size()]
+	else:
+		_craft_status.text = "Crafting %s... %d s left (speed up: %d Gems)" % [Crafting.recipe(StringName(Crafting.job["id"]))["name"],
+				int(Crafting.seconds_left()), Crafting.gem_cost()]
+	for c in _craft_rows.get_children():
+		c.queue_free()
+	if not Crafting.job.is_empty():
+		var sp := Button.new()
+		sp.add_theme_font_size_override("font_size", 8)
+		sp.text = "Speed up (%d Gems)" % Crafting.gem_cost()
+		sp.disabled = GameState.gems < Crafting.gem_cost()
+		sp.pressed.connect(func() -> void:
+			Crafting.speed_up()
+			_refresh_craft())
+		_craft_rows.add_child(sp)
+	for r in Crafting.recipes:
+		var rid: StringName = r["id"]
+		var row := HBoxContainer.new()
+		_craft_rows.add_child(row)
+		var l := Label.new()
+		l.add_theme_font_size_override("font_size", 8)
+		l.custom_minimum_size = Vector2(330, 0)
+		if rid in Crafting.known:
+			l.text = "%s: %s" % [r["name"], Crafting.ingredient_text(rid)]
+			var b := Button.new()
+			b.add_theme_font_size_override("font_size", 8)
+			b.text = "Craft"
+			b.disabled = not Crafting.job.is_empty() or not Crafting.can_afford(rid)
+			b.pressed.connect(func() -> void:
+				var res := Crafting.start_craft(rid, _craft_target(r))
+				_craft_result.text = res["text"]
+				_refresh_craft())
+			row.add_child(l)
+			row.add_child(b)
+		else:
+			l.text = "??? (%s)%s" % [Crafting.CATEGORY_NAMES[r["category"]], "   hint: " + Crafting.hint_text(rid) if rid in Crafting.hinted else ""]
+			l.add_theme_color_override("font_color", Color("#6a6f8c"))
+			row.add_child(l)
+	var keys: Array[String] = []
+	for id: StringName in Crafting.MATERIALS:
+		if Crafting.count_of(String(id)) > 0:
+			keys.append(String(id))
+	for e in Element.NAMES:
+		if Crafting.count_of("essence:" + e.to_lower()) > 0:
+			keys.append("essence:" + e.to_lower())
+	for k in _slot_kind.size():
+		var kind := _slot_kind[k]
+		kind.clear()
+		kind.add_item("(empty)")
+		kind.set_item_metadata(0, "")
+		for key in keys:
+			kind.add_item("%s (%d)" % [Crafting.name_of(key), Crafting.count_of(key)])
+			kind.set_item_metadata(kind.item_count - 1, key)
+
+
+func _on_experiment() -> void:
+	var slots: Array = []
+	for k in _slot_kind.size():
+		var key: String = _slot_kind[k].get_item_metadata(_slot_kind[k].selected) if _slot_kind[k].item_count > 0 else ""
+		if key != "":
+			slots.append([key, int(_slot_amt[k].value)])
+	var res := Crafting.experiment(slots, _shop.key())
+	_craft_result.text = res["text"]
+	_craft_result.add_theme_color_override("font_color", Color("#6cc060") if res["ok"] else Color("#e8573a"))
+	_refresh_craft()
 
 
 # --- Market board and shipping -------------------------------------------------

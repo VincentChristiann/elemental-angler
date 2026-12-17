@@ -184,6 +184,19 @@ func _ready() -> void:
 			(b as Button).pressed.emit()
 	await _frames(3)
 	await _shot("8a_market")
+	GameState.materials[&"scales"] = 12
+	GameState.materials[&"shells"] = 3
+	Inventory.essence[Element.Type.FIRE] = 4
+	Crafting.known.append(&"lure_fire")
+	Crafting.give_hint()
+	for b in _find(menu, "Button"):
+		if (b as Button).text == "Workbench":
+			(b as Button).pressed.emit()
+	await _frames(3)
+	await _shot("8a2_workbench")
+	GameState.materials.clear()
+	Crafting.reset()
+	Inventory.essence.clear()
 	for b in _find(menu, "Button"):
 		if (b as Button).text == "Auctioneer":
 			(b as Button).pressed.emit()

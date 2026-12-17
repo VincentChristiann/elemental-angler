@@ -148,7 +148,7 @@ func _column(element: int) -> Control:
 	var rod_cb := CheckBox.new()
 	rod_cb.text = "Rod"
 	rod_cb.focus_mode = Control.FOCUS_NONE
-	rod_cb.disabled = not GameState.rod.element_slot or not GameState.attuned(element)
+	rod_cb.disabled = not GameState.rod.element_slot or not GameState.can_load_element(element)
 	rod_cb.button_pressed = element in GameState.effective_rod_elements()
 	rod_cb.toggled.connect(func(on: bool) -> void: GameState.set_rod_slot(element, on))
 	row.add_child(rod_cb)
