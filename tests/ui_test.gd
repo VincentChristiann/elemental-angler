@@ -36,6 +36,7 @@ func _find(node: Node, type: String) -> Array[Node]:
 
 func _ready() -> void:
 	SaveSystem.enabled = false  # tests must never touch the player's save
+	WorldState.discovery_enabled = false  # no random bottles or rumors mid-test
 	seed(7)
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child(main)
@@ -209,7 +210,7 @@ func _ready() -> void:
 	_check(att.visible and GameState.modal_open, "T opens the attunement menu")
 	var unlock_btns: Array = []
 	for b in _find(att, "Button"):
-		if not (b as Button).disabled and (b as Button).text.ends_with(")") and not (b as Button).text.begins_with("["):
+		if not (b as Button).disabled and (b as Button).text.ends_with(")") and not (b as Button).text.begins_with("[") and not (b as Button).text.begins_with("More"):
 			unlock_btns.append(b)
 	_check(unlock_btns.size() >= 3, "attunement menu offers unlock buttons (%d)" % unlock_btns.size())
 	if unlock_btns.size() > 0:
@@ -231,6 +232,55 @@ func _ready() -> void:
 	fc.set_process(false)
 	fc.state = FishingController.State.IDLE
 	await _frames(2)
+
+	# --- World map, fog, weather, events (Milestone 5)
+	WorldState.discovery_enabled = false
+	for id in [&"mangrove_delta", &"glacier_shelf"]:
+		GameState.discover_region(id)
+	WorldState.set_weather(&"snow", 6.0)
+	WorldState.start_event(&"ember_coast", &"magma_run")
+	WorldState.start_event(&"glacier_shelf", &"frost_festival")
+	await _frames(4)
+	var m_key := InputEventKey.new()
+	m_key.keycode = KEY_M
+	m_key.physical_keycode = KEY_M
+	m_key.pressed = true
+	Input.parse_input_event(m_key)
+	await _frames(3)
+	var wmap := _find(main, "WorldMapMenu")[0] as WorldMapMenu
+	_check(wmap.visible and GameState.modal_open, "M opens the world map")
+	wmap.select(&"glacier_shelf")
+	await _frames(2)
+	await _shot("15_world_map")
+	wmap.select(&"midnight_trench")
+	await _frames(2)
+	_check(wmap._info.text.begins_with("Unknown waters"), "undiscovered regions stay foggy on the map")
+	wmap.close()
+	await _frames(2)
+	GameState.travel_opened.emit(null)
+	await _frames(3)
+	var tm := _find(main, "TravelMenu")[0] as TravelMenu
+	_check(tm.visible, "travel menu opens with discovered regions")
+	await _shot("16_travel_fog")
+	tm.close()
+	att.open()
+	await _frames(2)
+	(att._page_btn as Button).pressed.emit()
+	await _frames(2)
+	_check(att._page == 1, "attunement menu pages to Water/Void")
+	await _shot("17_attunement_page2")
+	att.close()
+	await _frames(2)
+	WorldState.set_weather(&"storm", 6.0)
+	await _frames(20)
+	await _shot("18_storm")
+	WorldState.set_weather(&"fog", 6.0)
+	await _frames(20)
+	await _shot("19_fog")
+	WorldState.set_weather(&"snow", 6.0)
+	await _frames(20)
+	await _shot("20_snow")
+	WorldState.set_weather(&"clear", 6.0)
 
 	# --- Pause menu
 	var esc := InputEventKey.new()

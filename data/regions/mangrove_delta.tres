@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="RegionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/region_data.gd" id="1_region"]
+
+[resource]
+script = ExtResource("1_region")
+id = &"mangrove_delta"
+display_name = "Mangrove Delta"
+main_element = 2
+description = "Swamp rivers. Alchemists pay well for toxic fish."
+unlock_boat_tier = 1
+travel_fuel = 15
+travel_days = 0.75
+bidder_ids = Array[StringName]([&"alchemist", &"alchemist", &"chef", &"collector", &"aquarium_owner"])
+weather = Array[StringName]([&"fog", &"fog", &"rain", &"rain", &"clear"])
+island_seed = 5
+required_rod_tier = 0
+required_discovered = 0
+map_pos = Vector2(160, 55)
+deep = Color(0.1137, 0.2275, 0.1804, 1)
+deep_accent = Color(0.3353, 0.4206, 0.3853, 1)
+deep_dark = Color(0.0910, 0.1820, 0.1443, 1)
+deep_wave = Color(0.7341, 0.7682, 0.7541, 1)
+shallow = Color(0.2314, 0.4784, 0.3529, 1)
+shallow_accent = Color(0.3467, 0.5567, 0.4500, 1)
+shallow_dark = Color(0.1967, 0.4067, 0.3000, 1)
+shallow_wave = Color(0.5773, 0.7131, 0.6441, 1)
+sand = Color(0.4196, 0.3529, 0.2275, 1)
+sand_accent = Color(0.3567, 0.3000, 0.1933, 1)
+sand_light = Color(0.5067, 0.4500, 0.3433, 1)
+ground = Color(0.2471, 0.3529, 0.1725, 1)
+ground_light = Color(0.4353, 0.6039, 0.2353, 1)
+ground_dark = Color(0.1725, 0.2510, 0.1255, 1)

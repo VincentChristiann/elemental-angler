@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"rift_step"
+element = 6
+tier = 2
+display_name = "Rift Step"
+description = "Travel: teleport to any of your shops, once a day."
+cost = 40
+cost_element = -1
+effect = &"rift_step"
+implemented = true

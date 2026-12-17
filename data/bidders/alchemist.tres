@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="BidderData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/bidder_data.gd" id="1_bidder"]
+
+[resource]
+script = ExtResource("1_bidder")
+id = &"alchemist"
+display_name = "Alchemist"
+kind = 3
+color = Color(0.35, 0.8, 0.45, 1)
+budget_min = 500
+budget_max = 4000
+lateness = 0.6
+aggression = 0.7
+min_rarity = 3
+description = "Pays 1.4x for Toxic and Void. Only attends Epic and higher."

@@ -12,3 +12,5 @@ unlock_boat_tier = 0
 travel_fuel = 10
 travel_days = 0.5
 bidder_ids = Array[StringName]([&"chef", &"chef", &"aquarium_owner", &"aquarium_owner", &"collector"])
+weather = Array[StringName]([&"clear", &"clear", &"clear", &"rain", &"rain", &"storm"])
+map_pos = Vector2(70, 140)

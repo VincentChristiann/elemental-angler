@@ -11,6 +11,7 @@ var _region_nodes: Array[Node] = []
 var _tint: CanvasModulate
 var _tint_gradient := Gradient.new()
 var _fade: ColorRect
+var _weather_tint := Color.WHITE
 
 
 func _ready() -> void:
@@ -35,6 +36,7 @@ func _ready() -> void:
 		Color.WHITE, Color(1.0, 0.76, 0.6), Color(0.5, 0.5, 0.75), Color(0.45, 0.5, 0.78)])
 	_tint = CanvasModulate.new()
 	add_child(_tint)
+	add_child(WeatherOverlay.new())
 
 	# Screen fade used while sailing.
 	var fade_layer := CanvasLayer.new()
@@ -50,8 +52,7 @@ func _ready() -> void:
 
 
 ## Debug builds only (running from the editor): F9 gives gold and essence so
-## you can try the elements without hours of play. (Lightning essence can't be
-## earned until the Storm Archipelago exists.)
+## you can try the elements without hours of play.
 func _unhandled_key_input(event: InputEvent) -> void:
 	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo \
 			and (event as InputEventKey).keycode == KEY_F9:
@@ -63,7 +64,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _process(_delta: float) -> void:
-	_tint.color = _tint_gradient.sample(GameState.time_of_day)
+	_weather_tint = _weather_tint.lerp(WorldState.weather_tint(), clampf(_delta * 0.8, 0.0, 1.0))
+	_tint.color = _tint_gradient.sample(GameState.time_of_day) * _weather_tint
 
 
 ## (Re)builds map, shop and boat for GameState.current_region. `pos` is where to

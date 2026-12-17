@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BidderData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/bidder_data.gd" id="1_bidder"]
+
+[resource]
+script = ExtResource("1_bidder")
+id = &"noble"
+display_name = "Noble"
+kind = 4
+color = Color(0.95, 0.75, 0.2, 1)
+budget_min = 2500
+budget_max = 30000
+lateness = 0.25
+aggression = 1.0
+description = "Rare visitor with deep pockets. Impulse bids. 2x for Legendary, 0.5x otherwise."

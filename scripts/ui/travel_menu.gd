@@ -8,9 +8,9 @@ var _gold: Label
 
 func _ready() -> void:
 	visible = false
-	custom_minimum_size = Vector2(320, 170)
-	size = Vector2(320, 170)
-	position = Vector2(80, 50)
+	custom_minimum_size = Vector2(400, 230)
+	size = Vector2(400, 230)
+	position = Vector2(40, 20)
 	clip_contents = true
 	var sb := StyleBoxFlat.new()
 	sb.bg_color = Color("#14162b")
@@ -27,9 +27,13 @@ func _ready() -> void:
 	_gold = Label.new()
 	_gold.add_theme_color_override("font_color", Color("#f5d93a"))
 	col.add_child(_gold)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(380, 170)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	col.add_child(scroll)
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 6)
-	col.add_child(_rows)
+	scroll.add_child(_rows)
 
 
 func open(_boat: Node) -> void:
@@ -56,13 +60,15 @@ func _refresh() -> void:
 	var dests := GameState.destinations()
 	if dests.is_empty():
 		var l := Label.new()
-		l.text = "Nowhere reachable yet. A better boat opens more of the map."
+		l.text = "No other waters charted yet. Fish, sell and listen for rumors."
 		_rows.add_child(l)
 	for r in dests:
+		var lock := GameState.region_lock_reason(r)
 		var row := HBoxContainer.new()
 		_rows.add_child(row)
 		var info := VBoxContainer.new()
-		info.custom_minimum_size = Vector2(210, 0)
+		info.custom_minimum_size = Vector2(290, 0)
+		info.add_theme_constant_override("separation", 0)
 		row.add_child(info)
 		var name_l := Label.new()
 		name_l.text = r.display_name
@@ -70,17 +76,38 @@ func _refresh() -> void:
 		info.add_child(name_l)
 		var d := Label.new()
 		var days := GameState.travel_time(r)
-		d.text = "%s\nFuel %dg, %s day%s%s" % [r.description, GameState.travel_fuel(r), _days(days),
+		d.text = "Fuel %dg, %s day%s%s" % [GameState.travel_fuel(r), _days(days),
 				"" if days == 1.0 else "s", "   (shop built)" if r.id in GameState.owned_shops else ""]
+		d.add_theme_font_size_override("font_size", 8)
 		d.add_theme_color_override("font_color", Color("#9aa0c0"))
 		info.add_child(d)
+		var ev := WorldState.active_event(r.id)
+		if ev != null:
+			var e := Label.new()
+			e.text = "Event: %s (%s), %.1f days left" % [ev.display_name, ev.summary(), WorldState.event_days_left(r.id)]
+			e.add_theme_font_size_override("font_size", 8)
+			e.add_theme_color_override("font_color", Color("#f5d93a"))
+			info.add_child(e)
+		if lock != "":
+			var k := Label.new()
+			k.text = lock
+			k.add_theme_font_size_override("font_size", 8)
+			k.add_theme_color_override("font_color", Color("#e8573a"))
+			info.add_child(k)
 		var b := Button.new()
-		b.text = "Sail"
-		b.disabled = GameState.gold < GameState.travel_fuel(r)
+		b.text = "Rift Step" if GameState.rift_step_ready(r) else "Sail"
+		b.disabled = lock != "" or GameState.gold < GameState.travel_fuel(r)
 		b.pressed.connect(func() -> void:
 			close()  # release the modal first: the region swap re-locks it for the fade
 			GameState.travel_to(r.id))
 		row.add_child(b)
+	var unknown := GameState.undiscovered_regions().size()
+	if unknown > 0:
+		var u := Label.new()
+		u.text = "%d more region%s lie in the fog. Rumors and bottles will point the way." % [unknown, "" if unknown == 1 else "s"]
+		u.add_theme_font_size_override("font_size", 8)
+		u.add_theme_color_override("font_color", Color("#6a6f94"))
+		_rows.add_child(u)
 
 
 func _days(d: float) -> String:

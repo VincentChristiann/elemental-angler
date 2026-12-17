@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"cold_read"
+element = 1
+tier = 3
+display_name = "Cold Read"
+description = "Auction: reveals each bidder's budget range."
+cost = 80
+cost_element = -1
+effect = &"cold_read"
+implemented = true

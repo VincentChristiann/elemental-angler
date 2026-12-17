@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"rift_cast"
+element = 6
+tier = 1
+display_name = "Rift Cast"
+description = "Void fish bite twice as often while Void is your rod element."
+cost = 15
+cost_element = 5
+effect = &"rift_cast"
+implemented = true

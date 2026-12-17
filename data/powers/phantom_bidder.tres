@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"phantom_bidder"
+element = 6
+tier = 3
+display_name = "Phantom Bidder"
+description = "Auction: place one fake bid per auction (key 5)."
+cost = 100
+cost_element = -1
+effect = &"phantom_bidder"
+implemented = true

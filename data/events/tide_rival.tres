@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="EventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/event_data.gd" id="1_event"]
+
+[resource]
+script = ExtResource("1_event")
+id = &"tide_rival"
+region_id = &"coral_isles"
+display_name = "Rival Auction"
+kind = 2
+element = -1
+odds_mult = 1.0
+demand_mult = 0.8
+days = 1.0
+description = "A rival auctioneer draws bidders away: demand is down."

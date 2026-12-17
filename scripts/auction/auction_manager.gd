@@ -10,6 +10,7 @@ signal bid_placed(bidder: AuctionBidder, amount: int)
 signal bidder_dropped(bidder: AuctionBidder)
 signal hype_used(kind: int, text: String)
 signal gavel_struck
+signal phantom_placed(amount: int)
 signal auction_finished(sale: AuctionSale)
 
 enum State { IDLE, GATHER, ROUNDS, DONE }
@@ -30,6 +31,7 @@ var reserve := 0
 var live := false
 var bidders: Array[AuctionBidder] = []
 var leader: AuctionBidder
+var _phantom_used := false
 var current_price := 0
 var round_index := 0
 var round_count := 0
@@ -73,6 +75,7 @@ func start(rec: CatchRecord, opening_price: int, reserve_price: int, as_live: bo
 	_t = 0.0
 	_events.clear()
 	_hype_used = [false, false, false]
+	_phantom_used = false
 	_region_id = region_id
 	_demand = GameState.demand_for(region_id)
 	_gather(slots)
@@ -88,7 +91,13 @@ func _gather(slots: int) -> void:
 		if randf() < chance:
 			n += 1
 	n = maxi(n, 1)
-	var pool := (GameState.regions[_region_id] as RegionData).bidder_ids
+	# Some bidders only bother with rarer fish (Alchemists: Epic and higher).
+	var pool: Array[StringName] = []
+	for id in (GameState.regions[_region_id] as RegionData).bidder_ids:
+		if BidderDatabase.get_by_id(id).min_rarity <= fish.rarity:
+			pool.append(id)
+	if pool.is_empty():
+		pool = (GameState.regions[_region_id] as RegionData).bidder_ids.duplicate()
 	for i in n:
 		var data := BidderDatabase.get_by_id(pool.pick_random())
 		var b := AuctionBidder.new()
@@ -256,6 +265,22 @@ func quick_gavel() -> bool:
 	current_price = gavel_price()
 	gavel_struck.emit()
 	_close()
+	return true
+
+
+## Phantom Bidder (Void power): once per auction, place a fake bid that lifts the
+## price one step. It can never push the price past what the real leader would pay.
+func phantom_available() -> bool:
+	return state == State.ROUNDS and leader != null and not _phantom_used \
+			and GameState.power_active(&"phantom_bidder") and leader.max_bid > current_price
+
+
+func phantom_bid() -> bool:
+	if not phantom_available():
+		return false
+	_phantom_used = true
+	current_price = mini(leader.max_bid, current_price + maxi(_min_increment(), roundi(current_price * 0.1)))
+	phantom_placed.emit(current_price)
 	return true
 
 

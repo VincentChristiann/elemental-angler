@@ -11,6 +11,8 @@ var _shop_menu: ShopMenu
 var _travel_menu: TravelMenu
 var _pause_menu: PauseMenu
 var _attune_menu: AttunementMenu
+var _map_menu: WorldMapMenu
+var _world_label: Label
 var _root: Control
 var _top_label: Label
 var _prompt: Label
@@ -45,6 +47,8 @@ func _ready() -> void:
 	_root.add_child(_meters)
 
 	_top_label = _label(Vector2(6, 4))
+	_world_label = _label(Vector2(6, 14))
+	_world_label.add_theme_font_size_override("font_size", 8)
 	# Full-width labels with centred text: robust at the fixed 480x270 viewport.
 	_prompt = _label(Vector2(0, 244))
 	_prompt.custom_minimum_size = Vector2(VIEW.x, 14)
@@ -66,6 +70,8 @@ func _ready() -> void:
 	_root.add_child(_pause_menu)
 	_attune_menu = AttunementMenu.new()
 	_root.add_child(_attune_menu)
+	_map_menu = WorldMapMenu.new()
+	_root.add_child(_map_menu)
 	var badges := ElementBadges.new()
 	badges.set_anchors_preset(Control.PRESET_FULL_RECT)
 	badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -108,6 +114,9 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("attunement") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_attune_menu.open()
+	if Input.is_action_just_pressed("world_map") and not GameState.modal_open \
+			and _fisher != null and _fisher.state == FishingController.State.IDLE:
+		_map_menu.open()
 	if Input.is_action_just_pressed("toggle_catches") and not GameState.modal_open:
 		_toggle_list()
 	if _notice_t > 0.0:
@@ -126,8 +135,8 @@ func _prompt_text() -> String:
 	match _fisher.state:
 		FishingController.State.IDLE:
 			if _player != null and _player.current_interactable != null:
-				return "[F] %s  |  [Space] cast  |  [Tab] catches  |  [T] powers" % _player.current_interactable.call("prompt_text")
-			return "Face the water and hold [Space] to cast  |  [Tab] catches  |  [T] powers"
+				return "[F] %s  |  [Space] cast  |  [Tab] catches  |  [T] powers  |  [M] map" % _player.current_interactable.call("prompt_text")
+			return "Face the water and hold [Space] to cast  |  [Tab] catches  |  [T] powers  |  [M] map"
 		FishingController.State.CHARGING:
 			return "Release to cast!"
 		FishingController.State.WAITING:
@@ -147,6 +156,9 @@ func _refresh_top() -> void:
 	_top_label.text = "%s   Gold: %d   Day %d %s   Demand x%.2f   Carried %d/%d" % [
 		region, GameState.gold, GameState.day, GameState.clock_text(),
 		GameState.demand_for(region_id), Inventory.carried_count(), Inventory.carry_capacity]
+	var ev := WorldState.active_event(region_id)
+	_world_label.text = WorldState.weather_name() + (
+			"   |   %s: %s, %.1f days left" % [ev.display_name, ev.summary(), WorldState.event_days_left(region_id)] if ev != null else "")
 
 
 # --- Catch popup -------------------------------------------------------------

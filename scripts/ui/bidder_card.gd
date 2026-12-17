@@ -32,6 +32,8 @@ func _ready() -> void:
 	add_child(_name)
 	_hint = Label.new()
 	_hint.text = bidder.interest()
+	if GameState.power_active(&"cold_read"):  # Ice power: see each bidder's budget range
+		_hint.text += " %s" % _budget_text()
 	_hint.position = Vector2(0, 89)
 	_hint.size = Vector2(100, 14)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -39,6 +41,16 @@ func _ready() -> void:
 	add_child(_hint)
 	resized.connect(func() -> void: pivot_offset = size / 2.0)
 	pivot_offset = size / 2.0
+
+
+func _budget_text() -> String:
+	var lo := int(bidder.budget * 0.8)
+	var hi := int(bidder.budget * 1.2)
+	return "(%s-%s)" % [_short(lo), _short(hi)]
+
+
+static func _short(n: int) -> String:
+	return "%.1fk" % (n / 1000.0) if n >= 1000 else str(n)
 
 
 func set_bid(amount: int) -> void:

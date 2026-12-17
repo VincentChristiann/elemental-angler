@@ -4,7 +4,7 @@ extends Resource
 ## res://data/bidders/ and listing its id in a region's bidder_ids.
 
 ## Which taste rule (GDD "Auction system" table) this archetype uses.
-enum Kind { COLLECTOR, CHEF, AQUARIUM_OWNER }
+enum Kind { COLLECTOR, CHEF, AQUARIUM_OWNER, ALCHEMIST, NOBLE }
 
 @export var id: StringName
 @export var display_name: String
@@ -16,4 +16,6 @@ enum Kind { COLLECTOR, CHEF, AQUARIUM_OWNER }
 @export_range(0.0, 1.0) var lateness: float = 0.5
 ## 0 = small raises, 1 = big raises.
 @export_range(0.0, 1.0) var aggression: float = 0.5
+## Lowest rarity this bidder bothers to attend (Alchemists: Epic and higher).
+@export var min_rarity := 0
 @export var description: String

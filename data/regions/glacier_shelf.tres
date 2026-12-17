@@ -1,0 +1,34 @@
+[gd_resource type="Resource" script_class="RegionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/region_data.gd" id="1_region"]
+
+[resource]
+script = ExtResource("1_region")
+id = &"glacier_shelf"
+display_name = "Glacier Shelf"
+main_element = 1
+description = "Polar ice sheets. Collectors prize frozen fish."
+unlock_boat_tier = 2
+travel_fuel = 35
+travel_days = 2.0
+bidder_ids = Array[StringName]([&"collector", &"collector", &"collector", &"chef", &"aquarium_owner"])
+weather = Array[StringName]([&"snow", &"snow", &"clear", &"fog"])
+island_seed = 11
+required_rod_tier = 0
+required_discovered = 0
+map_pos = Vector2(410, 140)
+required_power = &"frost_line"
+deep = Color(0.1216, 0.2902, 0.4784, 1)
+deep_accent = Color(0.3412, 0.4676, 0.6088, 1)
+deep_dark = Color(0.0973, 0.2322, 0.3827, 1)
+deep_wave = Color(0.7365, 0.7871, 0.8435, 1)
+shallow = Color(0.4784, 0.7216, 0.8784, 1)
+shallow_accent = Color(0.5567, 0.7633, 0.8967, 1)
+shallow_dark = Color(0.4067, 0.6133, 0.7467, 1)
+shallow_wave = Color(0.7131, 0.8469, 0.9331, 1)
+sand = Color(0.8745, 0.9333, 0.9804, 1)
+sand_accent = Color(0.7433, 0.7933, 0.8333, 1)
+sand_light = Color(0.8933, 0.9433, 0.9833, 1)
+ground = Color(0.7686, 0.8784, 0.9412, 1)
+ground_light = Color(1.0000, 1.0000, 1.0000, 1)
+ground_dark = Color(0.6039, 0.7529, 0.8471, 1)

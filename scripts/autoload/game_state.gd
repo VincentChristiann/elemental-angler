@@ -9,6 +9,7 @@ signal shops_changed
 signal equipment_changed
 signal powers_changed
 signal region_changed(region: RegionData)
+signal region_discovered(region: RegionData)
 signal shop_opened(shop: Node)
 signal travel_opened(boat: Node)
 signal auction_finished(sale: AuctionSale)
@@ -58,6 +59,8 @@ var unlocked_powers: Array[StringName] = []
 var active_elements: Array[int] = []
 ## Element chosen for the rod's attunement slot (only used by rods with a slot).
 var rod_element: int = Element.NONE
+## Day of the last Rift Step (it works once per in-game day).
+var rift_step_day := -1
 
 ## Highest rarity the equipped rod can hook.
 var rod_max_rarity: int:
@@ -97,6 +100,7 @@ func reset() -> void:
 	unlocked_powers = []
 	active_elements = []
 	rod_element = Element.NONE
+	rift_step_day = -1
 	shops_changed.emit()
 	equipment_changed.emit()
 	powers_changed.emit()
@@ -127,13 +131,23 @@ func clock_text() -> String:
 	return "%02d:%02d" % [h, int((hour() - h) * 60.0)]
 
 
+## Regional demand (0.7 to 1.5), including any running event there.
 func demand_for(region_id: StringName) -> float:
+	var d := float(demand.get(region_id, 1.0))
+	var ws := get_node_or_null("/root/WorldState")
+	if ws != null:
+		d *= ws.event_demand_mult(region_id)
+	return d
+
+
+## The drifting base demand without events.
+func base_demand_for(region_id: StringName) -> float:
 	return float(demand.get(region_id, 1.0))
 
 
 func _roll_demand() -> void:
 	for id in discovered_regions:
-		demand[id] = clampf(demand_for(id) + randf_range(-0.2, 0.2), 0.7, 1.5)
+		demand[id] = clampf(base_demand_for(id) + randf_range(-0.2, 0.2), 0.7, 1.5)
 
 
 ## Hook window added by the rod, Static Snap and the Plasma Line fusion.
@@ -144,6 +158,16 @@ func hook_window_bonus() -> float:
 	if fusion_active(&"plasma_line"):
 		b += 0.15
 	return b
+
+
+## Multiplier on tension spikes (heat pulses): Frost Line -30%, Plasma Line -50%.
+func spike_mult() -> float:
+	var m := 1.0
+	if power_active(&"frost_line"):
+		m *= 0.7
+	if fusion_active(&"plasma_line"):
+		m *= 0.5
+	return m
 
 
 func carry_capacity() -> int:
@@ -213,6 +237,8 @@ func buy_next_boat() -> bool:
 		return false
 	gold -= b.cost
 	boat = b
+	if b.tier == 1:
+		discover_region(&"ember_coast")  # the Skiff comes with a chart of the nearest coast
 	equipment_changed.emit()
 	notice.emit("You bought the %s! Find it at the end of the dock." % b.display_name)
 	return true
@@ -224,14 +250,55 @@ func boat_tier() -> int:
 	return boat.tier if boat != null else 0
 
 
-## Regions the current boat can sail to from here.
+## Mark a region as found (fog of war lifts on the world map and boat menu).
+func discover_region(region_id: StringName) -> bool:
+	if region_id in discovered_regions or not regions.has(region_id):
+		return false
+	discovered_regions.append(region_id)
+	region_discovered.emit(regions[region_id])
+	return true
+
+
+func undiscovered_regions() -> Array[RegionData]:
+	var out: Array[RegionData] = []
+	for id: StringName in regions:
+		if id not in discovered_regions:
+			out.append(regions[id])
+	return out
+
+
+## Why you can't sail to `r` yet ("" = you can). Checks boat, rod, power and
+## how much of the map you have discovered.
+func region_lock_reason(r: RegionData) -> String:
+	var tier := boat.tier if boat != null else 0
+	if tier < r.unlock_boat_tier:
+		var b: BoatData = null
+		for x in boats:
+			if x.tier == r.unlock_boat_tier:
+				b = x
+		return "Needs the %s" % (b.display_name if b != null else "a better boat")
+	if rod.tier < r.required_rod_tier:
+		var need: RodData = null
+		for x in rods:
+			if x.tier == r.required_rod_tier:
+				need = x
+		return "Needs the %s" % (need.display_name if need != null else "a better rod")
+	if r.required_power != &"" and not is_unlocked(r.required_power):
+		var pw: PowerData = powers.get(r.required_power)
+		return "Needs the %s power" % (pw.display_name if pw != null else String(r.required_power))
+	if discovered_regions.size() < r.required_discovered:
+		return "Discover %d regions first (%d found)" % [r.required_discovered, discovered_regions.size()]
+	return ""
+
+
+## Discovered regions other than the current one, nearest first.
 func destinations() -> Array[RegionData]:
 	var out: Array[RegionData] = []
 	if boat == null:
 		return out
-	for id: StringName in regions:
+	for id in discovered_regions:
 		var r: RegionData = regions[id]
-		if r != current_region and r.unlock_boat_tier <= boat.tier:
+		if r != current_region:
 			out.append(r)
 	out.sort_custom(func(a: RegionData, b: RegionData) -> bool: return a.travel_fuel < b.travel_fuel)
 	return out
@@ -242,12 +309,19 @@ func _dashing_to(r: RegionData) -> bool:
 	return power_active(&"surge_dash") and r.id in owned_shops
 
 
+## Rift Step (Void): once per in-game day, teleport to any region you own a shop in.
+func rift_step_ready(r: RegionData) -> bool:
+	return power_active(&"rift_step") and r.id in owned_shops and rift_step_day != day
+
+
 func travel_fuel(r: RegionData) -> int:
-	return 0 if _dashing_to(r) else r.travel_fuel
+	return 0 if _dashing_to(r) or rift_step_ready(r) else r.travel_fuel
 
 
 ## In-game days a trip takes (Current Rider: 30% faster; Surge Dash: a hop).
 func travel_time(r: RegionData) -> float:
+	if rift_step_ready(r):
+		return 0.02
 	if _dashing_to(r):
 		return 0.1
 	return r.travel_days / 1.3 if power_active(&"current_rider") else r.travel_days
@@ -255,13 +329,17 @@ func travel_time(r: RegionData) -> float:
 
 func travel_to(region_id: StringName) -> bool:
 	var r: RegionData = regions.get(region_id)
-	if r == null or boat == null or r.unlock_boat_tier > boat.tier or r == current_region:
+	if r == null or boat == null or r == current_region or region_lock_reason(r) != "":
+		return false
+	if r.id not in discovered_regions:
 		return false
 	var fuel := travel_fuel(r)
 	if gold < fuel:
 		notice.emit("Not enough gold for fuel (%d)." % fuel)
 		return false
 	gold -= fuel
+	if rift_step_ready(r):
+		rift_step_day = day
 	advance_days(travel_time(r))
 	current_region = r
 	if region_id not in discovered_regions:
@@ -316,8 +394,9 @@ func unlock_power(id: StringName) -> bool:
 	var p: PowerData = powers.get(id)
 	if p == null or not can_unlock(p):
 		return false
-	if not Inventory.spend_essence(p.element, p.cost):
-		notice.emit("Not enough %s essence (%d needed)." % [Element.name_of(p.element), p.cost])
+	var pay := p.cost_element_type()
+	if not Inventory.spend_essence(pay, p.cost):
+		notice.emit("Not enough %s essence (%d needed)." % [Element.name_of(pay), p.cost])
 		return false
 	unlocked_powers.append(id)
 	if p.tier == 1 and active_elements.size() < MAX_ACTIVE:

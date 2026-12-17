@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"ice_path"
+element = 1
+tier = 2
+display_name = "Ice Path"
+description = "Travel: freeze water to walk on it for 10 seconds."
+cost = 30
+cost_element = -1
+effect = &"ice_path"
+implemented = false

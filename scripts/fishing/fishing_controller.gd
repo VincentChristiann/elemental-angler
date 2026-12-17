@@ -171,13 +171,23 @@ func _tick_flight(delta: float) -> void:
 		return
 	current_fish = pick_fish(depth)
 	if current_fish == null:
-		notice.emit("Nothing bites here.")
+		if _void_waters_need_rod():
+			notice.emit("Something huge stirs far below... you need a Void rod.")
+		else:
+			notice.emit("Nothing bites here.")
 		_set_state(State.IDLE)
 		return
 	_wait_t = randf_range(WAIT_MIN, WAIT_MAX)
 	if GameState.fusion_active(&"storm_surge"):
 		_wait_t *= 0.5  # Storm Surge: fish bite in half the time
 	_set_state(State.WAITING)
+
+
+func _void_waters_need_rod() -> bool:
+	for f in FishDatabase.for_region(GameState.current_region.id, GameState.rod_max_rarity):
+		if f.element == Element.Type.VOID:
+			return true
+	return false
 
 
 ## Weighted draw: each rarity keeps its GDD drop weight (split between the
@@ -198,6 +208,9 @@ func pick_fish(water_depth: int) -> FishData:
 	for f in pool:
 		var w: float = Rarity.DROP_WEIGHTS[f.rarity] / float(per_rarity[f.rarity])
 		w *= Rarity.depth_weight(f.rarity, water_depth)
+		w *= WorldState.fish_odds_mult(f)  # weather and events
+		if f.element == Element.Type.VOID and GameState.power_active(&"rift_cast"):
+			w *= 2.0
 		weights.append(w)
 		total += w
 	var roll := randf() * total
@@ -325,8 +338,7 @@ func _heat_pulse(delta: float) -> float:
 	pulse_warning = cycle > HEAT_PERIOD - HEAT_WARNING or cycle < HEAT_PULSE_TIME
 	if _reel_t >= HEAT_PERIOD and cycle < HEAT_PULSE_TIME:
 		var kick := 0.5 + 0.2 * current_fish.stamina
-		if GameState.fusion_active(&"plasma_line"):
-			kick *= 0.5
+		kick *= GameState.spike_mult()  # Frost Line, Plasma Line
 		return kick * delta / HEAT_PULSE_TIME
 	return 0.0
 

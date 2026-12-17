@@ -14,6 +14,7 @@ GameState="*res://scripts/autoload/game_state.gd"
 FishDatabase="*res://scripts/autoload/fish_database.gd"
 Inventory="*res://scripts/autoload/inventory.gd"
 BidderDatabase="*res://scripts/autoload/bidder_database.gd"
+WorldState="*res://scripts/autoload/world_state.gd"
 SaveSystem="*res://scripts/autoload/save_system.gd"
 
 [display]
@@ -64,6 +65,10 @@ interact={
 attunement={
 "deadzone": 0.2,
 "events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":84,"key_label":0,"unicode":116,"location":0,"echo":false,"script":null)]
+}
+world_map={
+"deadzone": 0.2,
+"events": [Object(InputEventKey,"resource_local_to_scene":false,"resource_name":"","device":-1,"window_id":0,"alt_pressed":false,"shift_pressed":false,"ctrl_pressed":false,"meta_pressed":false,"pressed":false,"keycode":0,"physical_keycode":77,"key_label":0,"unicode":109,"location":0,"echo":false,"script":null)]
 }
 
 [rendering]

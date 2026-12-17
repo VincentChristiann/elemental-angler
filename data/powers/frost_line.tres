@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"frost_line"
+element = 1
+tier = 1
+display_name = "Frost Line"
+description = "Tension spikes are 30% weaker. Needed to sail to Glacier Shelf."
+cost = 15
+cost_element = 4
+effect = &"frost_line"
+implemented = true

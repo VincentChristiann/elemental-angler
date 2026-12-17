@@ -75,5 +75,6 @@ func _on_new_pressed() -> void:
 	SaveSystem.loaded_player_pos = Vector2.INF
 	GameState.reset()
 	Inventory.reset()
+	WorldState.reset()
 	close()
 	get_tree().reload_current_scene()

@@ -16,8 +16,9 @@ Open the folder in Godot 4.8 and press **F5**. (Project targets 4.8; tested head
 | Space / E / left click | Hold to charge a cast, release to throw. Press inside the hook window on a bite. Hold to raise line tension while reeling |
 | F | Interact (build / open the shop) |
 | Tab / I | Open the tank (catch list + essence) |
+| M | World map: discovered regions, shops, events and what each region needs |
 | T | Attunement menu: spend essence on powers, pick active elements and the rod element |
-| 4 | Quick Gavel during an auction (Lightning power) |
+| 4 / 5 | Quick Gavel (Lightning power) / Phantom Bid (Void power) during an auction |
 | F9 | Debug builds only: +20000 gold and +100 essence of each tree element |
 | Esc | Pause menu (save, new game, quit); closes any open menu |
 | 1 / 2 / 3 | Hype during an auction: Describe, Show off, Dramatize |
@@ -58,7 +59,19 @@ elements unlock a fusion: Steam Cast (Fire+Water, flash-cook at the shop), Storm
 (Water+Lightning, shorter waits) and Plasma Line (Fire+Lightning, easier hooks, softer
 heat pulses). The rod element needs the Elemental Rod.
 
-Next: Milestone 5 (more regions, weather, dual-element fish).
+**Milestone 5: World** (done): all six regions (Coral Isles, Ember Coast, Mangrove Delta,
+Storm Archipelago, Glacier Shelf, Midnight Trench), each with its own palette, fish, bidder
+pool and a shop plot. Regions start in fog: the Skiff charts Ember Coast, and the rest are
+found through messages in bottles (10% per catch) and rumors from winning bidders (30% per
+sale). Access rules follow the GDD: Sloop for Storm Archipelago, Sloop + Frost Line for
+Glacier Shelf, Relic Rod + 3 regions found for Midnight Trench. Each region rolls weather
+(rain, thunderstorm, fog, snow, heat wave; shown as a tint, particles and a HUD line) that
+shifts fish odds (storms double Lightning fish) and has 2-3 events (fish run, festival,
+rival auction) that start at midnight and change fish odds or demand. The Ice and Void
+attunement trees arrive (Frost Line, Ice Path, Cold Read; Rift Cast, Rift Step, Phantom
+Bidder) along with Alchemist and Noble bidders and the remaining 11 roster fish.
+
+Next: Milestone 6 (audio, juice, tutorial, balance pass, Mythic Prism Kraken).
 
 ## Layout
 
@@ -87,6 +100,7 @@ godot --headless --fixed-fps 60 res://tests/smoke_test.tscn   # fishing loop, ~1
 godot --headless res://tests/auction_test.tscn                # auction/economy logic
 godot --headless res://tests/progression_test.tscn            # rods, boats, travel, save/load
 godot --headless res://tests/elements_test.tscn               # chart, attunement, fusions, behaviors
+godot --headless res://tests/world_test.tscn                  # regions, fog, weather, events, new bidders
 godot --headless --fixed-fps 60 res://tests/ui_test.tscn      # shop menu, auction UI, sailing
 ```
 `ui_test` saves screenshots when `UI_TEST_SHOTS=<dir>` is set and a display is available
@@ -148,3 +162,12 @@ placeholders with SpriteCook sprites as each scene needs them.
 - Heat of Bidding = +8 points on round-1 raises; Smooth Talker = +1 auction round; Quick Gavel = end early at 90% of the top bid (never below reserve); Surge Dash = free, 0.1-day trip to a region where you own a shop.
 - Storm Surge and Plasma Line are my own fusion designs; Steam Cast is a flash-cook button at the shop (cooked fish do not age; Chefs pay x1.6, Aquarium Owners x0.4).
 - All seven pull behaviors are implemented, but only Fire and Water fish exist so far, so the others are covered by synthetic fish in tests.
+
+### Milestone 5 assumptions
+- Frost Line (Ice) and Rift Cast (Void) are bought with 15 Water / 15 Toxic essence, because Ice and Void essence can't be earned before you can reach their waters. Other powers use their own element's essence.
+- Void fish still need a Void rod element; Rift Cast doubles their bite odds. The trench shows a hint when you lack one.
+- Ice Path is data-only ([later]). Earth and Toxic have no attunement trees yet. The attunement menu pages through the five trees.
+- Cold Read shows each bidder's budget as a range of +/-20%. Phantom Bid lifts the price 10% (never past what the real leader would pay), once per auction. Rift Step is free and near-instant, once per in-game day, to a region with your shop.
+- Alchemists skip fish below Epic. Nobles pay 2x for Legendary and 0.5x otherwise.
+- Weather is rolled for the region you are in (every 4-10 in-game hours); events run in all discovered regions. A rival-auction event is modelled as lower demand rather than a separate bidder.
+- Not done: fish migration trails as a discovery method, choosing the shop tile, dual-element fish and the Mythic Prism Kraken (Milestone 6), a second shop per region.

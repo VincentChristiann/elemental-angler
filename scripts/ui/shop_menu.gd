@@ -39,6 +39,7 @@ var _cards_row: HBoxContainer
 var _cards: Dictionary = {}  # AuctionBidder -> BidderCard
 var _hype_btns: Array[Button] = []
 var _gavel_btn: Button
+var _phantom_btn: Button
 var _log: Label
 var _log_lines: Array[String] = []
 
@@ -107,6 +108,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_mgr.use_hype(k - KEY_1)
 		elif k == KEY_4:
 			_mgr.quick_gavel()
+		elif k == KEY_5:
+			_mgr.phantom_bid()
 
 
 func _show_view(v: Control) -> void:
@@ -400,6 +403,11 @@ func _build_auction_view(root: Control) -> void:
 	_gavel_btn.focus_mode = Control.FOCUS_NONE
 	_gavel_btn.pressed.connect(func() -> void: _mgr.quick_gavel())
 	hype_row.add_child(_gavel_btn)
+	_phantom_btn = Button.new()
+	_phantom_btn.text = "[5] Phantom Bid"
+	_phantom_btn.focus_mode = Control.FOCUS_NONE
+	_phantom_btn.pressed.connect(func() -> void: _mgr.phantom_bid())
+	hype_row.add_child(_phantom_btn)
 	_log = Label.new()
 	_log.custom_minimum_size = Vector2(0, 40)
 	_log.add_theme_color_override("font_color", Color("#9aa0c0"))
@@ -427,6 +435,8 @@ func _process(_delta: float) -> void:
 		_hype_btns[k].disabled = not _mgr.hype_available(k)
 	_gavel_btn.visible = GameState.power_active(&"quick_gavel")
 	_gavel_btn.disabled = not _mgr.gavel_available()
+	_phantom_btn.visible = GameState.power_active(&"phantom_bidder")
+	_phantom_btn.disabled = not _mgr.phantom_available()
 	_gavel_btn.text = "[4] Quick Gavel (%dg)" % _mgr.gavel_price() if _mgr.leader != null else "[4] Quick Gavel"
 
 

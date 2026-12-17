@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FishData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/fish_data.gd" id="1_fish"]
+
+[resource]
+script = ExtResource("1_fish")
+id = &"gloomscale_lionfish"
+display_name = "Gloomscale Lionfish"
+element = 5
+rarity = 1
+base_price = 70
+region_ids = Array[StringName]([&"mangrove_delta"])
+stamina = 0.5
+pull_pattern = &"poison"

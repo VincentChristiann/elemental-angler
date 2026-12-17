@@ -14,6 +14,18 @@ extends Resource
 @export var travel_days := 0.5
 ## Bidders that show up at auctions here; repeat an id to make it more common.
 @export var bidder_ids: Array[StringName]
+## Weather this region can roll; repeat an id to make it more common.
+@export var weather: Array[StringName] = [&"clear"]
+@export_group("Access")
+## Rod tier (RodData.tier) needed to fish and sail here (GDD: Midnight Trench needs the Relic rod).
+@export var required_rod_tier := 0
+## Power id that must be unlocked (GDD: Glacier Shelf needs Frost Line).
+@export var required_power: StringName
+## Regions you must already have discovered (GDD: Midnight Trench needs 3).
+@export var required_discovered := 0
+@export_group("World map")
+## Where this region sits on the world map panel (456x190 area).
+@export var map_pos := Vector2(200, 100)
 
 @export_group("Map")
 ## Changes the island's outline.

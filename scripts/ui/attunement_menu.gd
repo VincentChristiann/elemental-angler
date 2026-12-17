@@ -8,6 +8,9 @@ var _root: VBoxContainer
 var _header: Label
 var _cols: HBoxContainer
 var _fusion: Label
+var _page := 0
+var _page_btn: Button
+const PER_PAGE := 3
 
 
 func _ready() -> void:
@@ -25,8 +28,17 @@ func _ready() -> void:
 	_root = VBoxContainer.new()
 	_root.add_theme_constant_override("separation", 3)
 	add_child(_root)
+	var head := HBoxContainer.new()
+	_root.add_child(head)
 	_header = Label.new()
-	_root.add_child(_header)
+	_header.custom_minimum_size = Vector2(330, 0)
+	head.add_child(_header)
+	_page_btn = Button.new()
+	_page_btn.focus_mode = Control.FOCUS_NONE
+	_page_btn.pressed.connect(func() -> void:
+		_page = (_page + 1) % _pages()
+		_refresh())
+	head.add_child(_page_btn)
 	_cols = HBoxContainer.new()
 	_cols.add_theme_constant_override("separation", 6)
 	_root.add_child(_cols)
@@ -60,19 +72,27 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 
+func _pages() -> int:
+	return maxi(1, ceili(GameState.tree_elements().size() / float(PER_PAGE)))
+
+
 func _refresh() -> void:
 	var rod := GameState.rod
 	var rod_text := "Rod: %s" % rod.display_name
 	if rod.element_slot:
 		rod_text += " (element: %s)" % Element.name_of(GameState.rod_element)
 	else:
-		rod_text += " (no element slot: needs the Elemental Rod)"
-	_header.text = "Attunement  ([T] close)    %s" % rod_text
+		rod_text += " (needs Elemental Rod for an element)"
+	_header.text = "Attunement ([T] close)  %s" % rod_text
 
 	for c in _cols.get_children():
 		c.queue_free()
-	for e in GameState.tree_elements():
-		_cols.add_child(_column(e))
+	var trees := GameState.tree_elements()
+	_page = clampi(_page, 0, _pages() - 1)
+	for i in range(_page * PER_PAGE, mini(trees.size(), (_page + 1) * PER_PAGE)):
+		_cols.add_child(_column(trees[i]))
+	_page_btn.visible = _pages() > 1
+	_page_btn.text = "More (%d/%d)" % [_page + 1, _pages()]
 
 	var f := GameState.active_fusion()
 	if f != null:
@@ -101,8 +121,9 @@ func _column(element: int) -> Control:
 			b.text = "[x] %s" % p.display_name
 			b.disabled = true
 		else:
-			b.text = "%s (%d)" % [p.display_name, p.cost]
-			b.disabled = not GameState.can_unlock(p) or Inventory.essence_of(element) < p.cost
+			b.text = "%s (%d)" % [p.display_name, p.cost] if p.cost_element < 0 \
+					else "%s (%d %s)" % [p.display_name, p.cost, Element.name_of(p.cost_element)]
+			b.disabled = not GameState.can_unlock(p) or Inventory.essence_of(p.cost_element_type()) < p.cost
 			b.pressed.connect(func() -> void: GameState.unlock_power(p.id))
 		col.add_child(b)
 		var d := Label.new()

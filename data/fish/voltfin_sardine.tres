@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="FishData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/fish_data.gd" id="1_fish"]
+
+[resource]
+script = ExtResource("1_fish")
+id = &"voltfin_sardine"
+display_name = "Voltfin Sardine"
+element = 3
+rarity = 0
+base_price = 22
+region_ids = Array[StringName]([&"storm_archipelago"])
+stamina = 0.3
+pull_pattern = &"erratic"

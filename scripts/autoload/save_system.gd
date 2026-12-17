@@ -84,6 +84,12 @@ func save_game() -> bool:
 		"unlocked_powers": GameState.unlocked_powers.map(func(s: StringName) -> String: return String(s)),
 		"active_elements": GameState.active_elements,
 		"rod_element": GameState.rod_element,
+		"rift_step_day": GameState.rift_step_day,
+		"weather": String(WorldState.weather),
+		"weather_until": WorldState.weather_until,
+		"events": WorldState.events.keys().reduce(func(acc: Dictionary, k: StringName) -> Dictionary:
+			acc[String(k)] = {"id": String(WorldState.events[k]["id"]), "until": WorldState.events[k]["until"]}
+			return acc, {}),
 		"catches": catches,
 		"essence": essence,
 	}
@@ -147,6 +153,20 @@ func load_game() -> bool:
 		if GameState.attuned(int(e)) and GameState.active_elements.size() < GameState.MAX_ACTIVE:
 			GameState.active_elements.append(int(e))
 	GameState.rod_element = int(d.get("rod_element", Element.NONE))
+
+	GameState.rift_step_day = int(d.get("rift_step_day", -1))
+	if GameState.boat != null:
+		GameState.discover_region(&"ember_coast")  # saves from before the world map existed
+	WorldState.reset()
+	var w := StringName(str(d.get("weather", "")))
+	if WorldState.WEATHER.has(w):
+		WorldState.weather = w
+		WorldState.weather_until = float(d.get("weather_until", WorldState.weather_until))
+	var evs: Dictionary = d.get("events", {})
+	for rid in evs:
+		var e: Dictionary = evs[rid]
+		if GameState.regions.has(StringName(rid)):
+			WorldState.events[StringName(rid)] = {"id": StringName(str(e.get("id", ""))), "until": float(e.get("until", 0.0))}
 
 	Inventory._last_day = GameState.day
 	for c: Dictionary in d.get("catches", []):

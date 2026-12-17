@@ -43,6 +43,10 @@ static func taste_for(kind: BidderData.Kind, fish: FishData, collection_elements
 		BidderData.Kind.AQUARIUM_OWNER:
 			var t := 1.3 if fish.rarity >= Rarity.Type.RARE else 1.0
 			return t * (1.15 if live else 1.0) * (0.4 if cooked else 1.0)
+		BidderData.Kind.ALCHEMIST:
+			return 1.4 if fish.element in [Element.Type.TOXIC, Element.Type.VOID] else 1.0
+		BidderData.Kind.NOBLE:
+			return 2.0 if fish.rarity >= Rarity.Type.LEGENDARY else 0.5
 	return 1.0
 
 
