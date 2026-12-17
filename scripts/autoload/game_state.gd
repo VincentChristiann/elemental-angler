@@ -13,6 +13,8 @@ signal region_changed(region: RegionData)
 signal region_discovered(region: RegionData)
 signal shop_opened(shop: Node)
 signal travel_opened(boat: Node)
+## A sea event needs an answer: the UI shows it and calls resolve_sea_event.
+signal sea_event_started(event: SeaEventData)
 signal auction_finished(sale: AuctionSale)
 signal collection_changed
 
@@ -23,7 +25,16 @@ const START_REGION := &"coral_isles"
 const SHOP_COSTS: Array[int] = [300, 800, 2000]
 ## Real seconds per in-game day: one real minute is one in-game hour (Addendum 1).
 const DAY_LENGTH := 1440.0
-const BASE_CARRY := 6
+const TOW_COST_PER_UNIT := 2   # coins per missing fuel unit when you run dry
+const TOW_TIME_MULT := 1.5
+const SEA_EVENT_SKIP_FEE := 25
+const BOAT_UPGRADES := {
+	&"speed": {"name": "Engine", "per_level": "+15% speed"},
+	&"hull": {"name": "Fuel tank", "per_level": "+25% fuel capacity"},
+	&"cargo": {"name": "Cargo hold", "per_level": "+3 cargo slots"},
+	&"tanks": {"name": "Fish tanks", "per_level": "+2 fish slots"},
+}
+const BOAT_UPGRADE_COSTS := [600, 2400, 9600]
 ## Elements that can be active (and so power you up) at the same time.
 const MAX_ACTIVE := 2
 
@@ -54,13 +65,23 @@ var demand: Dictionary = {}
 var regions: Dictionary = {}  # StringName -> RegionData
 var rods: Array[RodData] = []
 var boats: Array[BoatData] = []
+var sea_events: Array[SeaEventData] = []
 var baits: Array[BaitData] = []
 ## Crafting materials in the hold: id -> count (see Crafting). Each stack uses a cargo slot.
 var materials: Dictionary = {}
 var current_region: RegionData
 var rod: RodData
-## null until the Skiff is bought.
+## You always have a boat: the Rowboat until you buy the Skiff.
 var boat: BoatData
+var fuel := 20
+## Boat upgrade levels (0-3): speed, hull, cargo, tanks.
+var boat_upgrades: Dictionary = {}
+## Tests turn this off so trips never stop on an event.
+var sea_events_enabled := true
+var pending_event: SeaEventData
+var _pending_dest: StringName = &""
+var _pending_extra_days := 0.0
+var _pending_extra_fuel := 0
 
 var powers: Dictionary = {}  # StringName -> PowerData
 var fusions: Array[FusionData] = []
@@ -122,6 +143,9 @@ func _ready() -> void:
 	for b in ResLoader.load_dir("res://data/boats"):
 		boats.append(b as BoatData)
 	boats.sort_custom(func(a: BoatData, b: BoatData) -> bool: return a.tier < b.tier)
+	for e in ResLoader.load_dir("res://data/sea_events"):
+		sea_events.append(e as SeaEventData)
+	sea_events.sort_custom(func(a: SeaEventData, b: SeaEventData) -> bool: return String(a.id) < String(b.id))
 	for p in ResLoader.load_dir("res://data/powers"):
 		powers[(p as PowerData).id] = p
 	for f in ResLoader.load_dir("res://data/fusions"):
@@ -143,7 +167,10 @@ func reset() -> void:
 	demand = {}
 	current_region = regions[START_REGION]
 	rod = rods[0]
-	boat = null
+	boat = boats[0]
+	boat_upgrades = {}
+	fuel = fuel_capacity()
+	pending_event = null
 	unlocked_powers = []
 	active_elements = []
 	rod_elements.clear()
@@ -235,7 +262,7 @@ func spike_mult() -> float:
 
 
 func carry_capacity() -> int:
-	return BASE_CARRY + (boat.carry_bonus if boat != null else 0)
+	return (boat.fish_slots if boat != null else 5) + 2 * boat_upgrade(&"tanks")
 
 
 # --- Shops -------------------------------------------------------------------
@@ -485,11 +512,56 @@ func buy_next_boat() -> bool:
 		return false
 	gold -= b.cost
 	boat = b
+	boat_upgrades = {}
+	fuel = fuel_capacity()
 	if b.tier == 1:
 		discover_region(&"ember_coast")  # the Skiff comes with a chart of the nearest coast
 	equipment_changed.emit()
 	notice.emit("You bought the %s! Find it at the end of the dock." % b.display_name)
 	return true
+
+
+# --- Boat upgrades and fuel ----------------------------------------------------
+
+func boat_upgrade(kind: StringName) -> int:
+	return int(boat_upgrades.get(kind, 0))
+
+
+func boat_speed() -> float:
+	return (boat.speed if boat != null else 1.0) * (1.0 + 0.15 * boat_upgrade(&"speed"))
+
+
+func fuel_capacity() -> int:
+	var base := boat.fuel_capacity if boat != null else 20
+	return roundi(base * (1.0 + 0.25 * boat_upgrade(&"hull")))
+
+
+func boat_upgrade_cost(kind: StringName) -> int:
+	var lv := boat_upgrade(kind)
+	return -1 if lv >= BOAT_UPGRADE_COSTS.size() else int(BOAT_UPGRADE_COSTS[lv])
+
+
+func buy_boat_upgrade(kind: StringName) -> bool:
+	var c := boat_upgrade_cost(kind)
+	if c < 0 or gold < c:
+		return false
+	gold -= c
+	boat_upgrades[kind] = boat_upgrade(kind) + 1
+	equipment_changed.emit()
+	notice.emit("%s upgraded to level %d." % [BOAT_UPGRADES[kind]["name"], boat_upgrade(kind)])
+	return true
+
+
+## Buy fuel at the dock (1 coin per unit); amount -1 = fill the tank. Returns units bought.
+func buy_fuel(amount := -1) -> int:
+	var want := fuel_capacity() - fuel if amount < 0 else mini(amount, fuel_capacity() - fuel)
+	want = mini(want, gold)
+	if want <= 0:
+		return 0
+	gold -= want
+	fuel += want
+	equipment_changed.emit()
+	return want
 
 
 # --- Travel ------------------------------------------------------------------
@@ -542,8 +614,6 @@ func region_lock_reason(r: RegionData) -> String:
 ## Discovered regions other than the current one, nearest first.
 func destinations() -> Array[RegionData]:
 	var out: Array[RegionData] = []
-	if boat == null:
-		return out
 	for id in discovered_regions:
 		var r: RegionData = regions[id]
 		if r != current_region:
@@ -574,28 +644,150 @@ func travel_time(r: RegionData) -> float:
 		return 0.02
 	if _dashing_to(r):
 		return 0.1
-	return r.travel_days / 1.3 if power_active(&"current_rider") else r.travel_days
+	var t := r.travel_days / boat_speed()
+	return t / 1.3 if power_active(&"current_rider") else t
 
 
+## Starts a trip. Spends fuel (running dry means a costly tow and a slower trip).
+## One sea event may interrupt it: with no UI listening it resolves by itself.
 func travel_to(region_id: StringName) -> bool:
 	var r: RegionData = regions.get(region_id)
 	if r == null or boat == null or r == current_region or region_lock_reason(r) != "":
 		return false
-	if r.id not in discovered_regions:
+	if r.id not in discovered_regions or pending_event != null:
 		return false
-	var fuel := travel_fuel(r)
-	if gold < fuel:
-		notice.emit("Not enough Fish Coins for fuel (%d)." % fuel)
+	_pending_dest = region_id
+	_pending_extra_days = 0.0
+	_pending_extra_fuel = 0
+	var ev := _roll_sea_event(r)
+	if ev != null:
+		pending_event = ev
+		if sea_event_started.get_connections().is_empty():
+			resolve_sea_event(0)
+		else:
+			sea_event_started.emit(ev)
+		return true
+	_finish_trip()
+	return true
+
+
+func _roll_sea_event(dest: RegionData) -> SeaEventData:
+	if not sea_events_enabled or rift_step_ready(dest) or _dashing_to(dest):
+		return null
+	var roll := randf()
+	var acc := 0.0
+	for e in sea_events:
+		var c := e.chance
+		if WorldState.weather in e.weather:
+			c *= 2.0
+		if dest.id in e.regions or current_region.id in e.regions:
+			c *= 2.0
+		acc += c
+		if roll < acc:
+			return e
+	return null
+
+
+## Answer the pending event: 0 = option A, 1 = option B, 2 = skip (costs a fee).
+func resolve_sea_event(option: int) -> void:
+	var e := pending_event
+	if e == null:
+		return
+	pending_event = null
+	if option == 2:
+		var fee := mini(SEA_EVENT_SKIP_FEE, gold)
+		gold -= fee
+		notice.emit("You steer clear of the %s (%d coins)." % [e.display_name.to_lower(), fee])
+	else:
+		notice.emit(_apply_sea_event(e.id, option))
+	_finish_trip()
+
+
+func _apply_sea_event(id: StringName, option: int) -> String:
+	match id:
+		&"storm":
+			if option == 0:
+				_pending_extra_days += 0.5
+				return "You ride out the squall. It costs half a day."
+			_pending_extra_fuel += ceili(travel_fuel(regions[_pending_dest]) * 0.3)
+			return "You go around the storm, burning extra fuel."
+		&"pirates":
+			if option == 0:
+				var toll := maxi(20, ceili(gold * 0.05)) if gold > 0 else 0
+				toll = mini(toll, gold)
+				gold -= toll
+				return "You pay the pirates %d coins." % toll
+			_pending_extra_fuel += ceili(travel_fuel(regions[_pending_dest]) * 0.5)
+			return "You outrun the pirates, burning extra fuel."
+		&"crate":
+			if option == 1:
+				return "You leave the crate."
+			var roll := randf()
+			if roll < 0.4:
+				var c := randi_range(30, 120)
+				gold += c
+				return "The crate holds %d coins!" % c
+			if roll < 0.7 and add_bait(&"shrimp", 3):
+				return "The crate holds 3 shrimp bait."
+			if add_material(&"driftwood", 2):
+				return "The crate holds 2 driftwood."
+			return "The crate is empty."
+		&"fish_run":
+			if option == 1:
+				return "You keep sailing."
+			var pool := FishDatabase.for_region(current_region.id, Rarity.Type.UNCOMMON)
+			if pool.is_empty() or not Inventory.can_carry_more():
+				return "The fish run passes. You have no room for a catch."
+			var f: FishData = pool[randi() % pool.size()]
+			fish_caught.emit(f)
+			return "You haul in a %s from the run!" % f.display_name
+		&"fog":
+			if option == 0:
+				_pending_extra_days += 0.25
+				return "You wait out the fog (a quarter day)."
+			_pending_extra_fuel += ceili(travel_fuel(regions[_pending_dest]) * 0.2)
+			return "You feel your way through the fog, burning extra fuel."
+		&"rival":
+			if option == 1:
+				return "You wave the rival past."
+			_pending_extra_fuel += ceili(travel_fuel(regions[_pending_dest]) * 0.2)
+			if randf() < 0.6:
+				var prize := randi_range(60, 200)
+				gold += prize
+				return "You win the race and a %d coin purse!" % prize
+			return "You lose the race."
+	return ""
+
+
+## Materials are added to the boat hold (crafting arrives with their own stacks).
+func add_material(id: StringName, n := 1) -> bool:
+	if int(materials.get(id, 0)) == 0 and cargo_free() <= 0:
 		return false
-	gold -= fuel
+	materials[id] = int(materials.get(id, 0)) + n
+	equipment_changed.emit()
+	return true
+
+
+func _finish_trip() -> void:
+	var r: RegionData = regions[_pending_dest]
+	var need := travel_fuel(r) + _pending_extra_fuel
+	var days := travel_time(r) + _pending_extra_days
+	if fuel >= need:
+		fuel -= need
+	else:
+		var missing := need - fuel
+		var fee := mini(missing * TOW_COST_PER_UNIT, gold)
+		fuel = 0
+		gold -= fee
+		days *= TOW_TIME_MULT
+		notice.emit("Out of fuel! You are towed in for %d coins." % fee)
 	if rift_step_ready(r):
 		rift_step_day = day
-	advance_days(travel_time(r))
+	advance_days(days)
 	current_region = r
-	if region_id not in discovered_regions:
-		discovered_regions.append(region_id)
+	if r.id not in discovered_regions:
+		discovered_regions.append(r.id)
 	region_changed.emit(r)
-	return true
 
 
 # --- Elements, powers and fusions -----------------------------------------------
@@ -879,7 +1071,7 @@ func bait_data(id: StringName) -> BaitData:
 
 ## Cargo slots the boat hold offers (bait stacks, lures and crafting materials share it).
 func cargo_capacity() -> int:
-	return boat.cargo_slots if boat != null else 5
+	return (boat.cargo_slots if boat != null else 5) + 3 * boat_upgrade(&"cargo")
 
 
 func cargo_used() -> int:

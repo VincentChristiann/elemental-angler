@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SeaEventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/sea_event_data.gd" id="1_ev"]
+
+[resource]
+script = ExtResource("1_ev")
+id = &"fish_run"
+display_name = "Fish run"
+description = "The water boils with fish!"
+chance = 0.07
+weather = Array[StringName]([])
+regions = Array[StringName]([&"coral_isles", &"ember_coast"])
+option_a = "Cast some lines (a free catch)"
+option_b = "Keep sailing"

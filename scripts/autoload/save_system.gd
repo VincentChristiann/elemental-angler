@@ -89,7 +89,9 @@ func save_game() -> bool:
 		"discovered_regions": GameState.discovered_regions.map(func(s: StringName) -> String: return String(s)),
 		"region": String(GameState.current_region.id),
 		"rod": String(GameState.rod.id),
-		"boat": String(GameState.boat.id) if GameState.boat != null else "",
+		"boat": String(GameState.boat.id),
+		"fuel": GameState.fuel,
+		"boat_upgrades": GameState.boat_upgrades.duplicate(),
 		"unlocked_powers": GameState.unlocked_powers.map(func(s: StringName) -> String: return String(s)),
 		"active_elements": GameState.active_elements,
 		"rod_elements": GameState.rod_elements,
@@ -207,7 +209,11 @@ func load_game() -> bool:
 	GameState.rift_step_day = int(d.get("rift_step_day", -1))
 	GameState.character = Character.sanitize(d["character"]) if d.has("character") else {}
 	GameState.tutorial_step = int(d.get("tutorial_step", -1))  # saves from before the tutorial: no tips
-	if GameState.boat != null:
+	GameState.boat_upgrades = {}
+	for k in d.get("boat_upgrades", {}):
+		GameState.boat_upgrades[StringName(k)] = int(d["boat_upgrades"][k])
+	GameState.fuel = clampi(int(d.get("fuel", GameState.fuel_capacity())), 0, GameState.fuel_capacity())
+	if GameState.boat.tier >= 1:
 		GameState.discover_region(&"ember_coast")  # saves from before the world map existed
 	WorldState.reset()
 	WorldState.prism_tide_until = float(d.get("prism_tide_until", 0.0))

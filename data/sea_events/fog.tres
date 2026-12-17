@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SeaEventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/sea_event_data.gd" id="1_ev"]
+
+[resource]
+script = ExtResource("1_ev")
+id = &"fog"
+display_name = "Fog bank"
+description = "A thick fog swallows the horizon."
+chance = 0.06
+weather = Array[StringName]([])
+regions = Array[StringName]([&"glacier_shelf"])
+option_a = "Wait it out (+0.25 day)"
+option_b = "Feel your way (+20% fuel)"

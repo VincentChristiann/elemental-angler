@@ -20,6 +20,7 @@ func _reset() -> void:
 
 func _ready() -> void:
 	SaveSystem.enabled = false
+	GameState.sea_events_enabled = false
 	SaveSystem.save_path = "user://test_save.json"
 	seed(1001)
 	var E := Element.Type
@@ -373,6 +374,7 @@ func _ready() -> void:
 			back += 1
 	_check(back == 3, "tank placement survives a save (%d)" % back)
 	SaveSystem.enabled = false
+	GameState.sea_events_enabled = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a1_test_save.json"))
 
 	# --- A1.6 Hired auctioneers
@@ -477,6 +479,7 @@ func _ready() -> void:
 	var sh2 := GameState.shop_state(&"coral_isles", 0)
 	_check(sh2 != null and str(sh2.auctioneer.get("tier", "")) == "master" and int(sh2.auctioneer["xp"]) == 33 and sh2.vault == 123, "the auctioneer and vault survive a save")
 	SaveSystem.enabled = false
+	GameState.sea_events_enabled = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a1_test_save2.json"))
 
 	# --- A1.7 Character creation
@@ -551,6 +554,7 @@ func _ready() -> void:
 	SaveSystem.load_game()
 	_check(GameState.player_name() == "Quill" and GameState.origin() == &"scholar" and GameState.character["skin"] == 5 and GameState.character["hair"] == 7, "the character survives a save")
 	SaveSystem.enabled = false
+	GameState.sea_events_enabled = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a1_test_save3.json"))
 
 	print("RESULT: %s" % ("OK" if _fails == 0 else "%d FAILED" % _fails))

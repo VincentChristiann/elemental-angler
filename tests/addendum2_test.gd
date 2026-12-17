@@ -20,10 +20,12 @@ func _reset() -> void:
 
 func _ready() -> void:
 	SaveSystem.enabled = false
+	GameState.sea_events_enabled = false
 	SaveSystem.save_path = "user://test_save2.json"
 	seed(2002)
 	var E := Element.Type
 	_bait_tests(E)
+	_boat_tests()
 	_finish()
 
 
@@ -133,4 +135,95 @@ func _bait_tests(E: Dictionary) -> void:
 	SaveSystem.load_game()
 	_check(GameState.bait_count(&"shrimp") == shrimp and GameState.attached_bait == &"shrimp" and GameState.lures.size() == 1, "bait, lures and the attached bait survive a save")
 	SaveSystem.enabled = false
+	GameState.sea_events_enabled = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a2_test_save.json"))
+
+
+func _boat_tests() -> void:
+	GameState.reset()
+	GameState.sea_events_enabled = false
+	_check(GameState.boat.id == &"rowboat" and GameState.fuel == 20 and GameState.fuel_capacity() == 20, "A2.2 start: Rowboat, 20 fuel")
+	_check(GameState.carry_capacity() == 5 and GameState.cargo_capacity() == 5, "Rowboat: 5 fish slots, 5 cargo")
+	var R := GameState.regions
+	_check(R[&"ember_coast"].unlock_boat_tier == 1 and R[&"mangrove_delta"].unlock_boat_tier == 1, "Skiff regions: Ember, Mangrove")
+	_check(R[&"storm_archipelago"].unlock_boat_tier == 2 and R[&"glacier_shelf"].unlock_boat_tier == 2, "Sloop regions: Storm, Glacier")
+	_check(R[&"midnight_trench"].unlock_boat_tier == 3, "Galleon region: Trench")
+	GameState.gold = 60000
+	GameState.buy_next_boat()
+	_check(GameState.boat.id == &"skiff" and GameState.carry_capacity() == 10 and GameState.cargo_capacity() == 15 and GameState.fuel_capacity() == 40, "Skiff stats")
+	GameState.buy_next_boat()
+	GameState.buy_next_boat()
+	_check(GameState.boat.id == &"galleon" and GameState.carry_capacity() == 40 and GameState.cargo_capacity() == 60, "Galleon stats")
+	_check(GameState.boat_speed() > 1.8, "Galleon is fastest")
+	# Fuel
+	GameState.reset()
+	GameState.sea_events_enabled = false
+	GameState.gold = 5000
+	GameState.buy_next_boat()
+	GameState.discover_region(&"ember_coast")
+	var t_skiff := GameState.travel_time(R[&"ember_coast"])
+	_check(is_equal_approx(t_skiff, 0.5 / 1.2), "trip time divided by boat speed (%.3f)" % t_skiff)
+	GameState.fuel = 5
+	var g := GameState.gold
+	_check(GameState.travel_to(&"ember_coast") and GameState.fuel == 0, "short on fuel: still arrives, tank empty")
+	_check(g - GameState.gold == (12 - 5) * GameState.TOW_COST_PER_UNIT, "tow fee is 2 coins per missing unit")
+	GameState.gold = 100
+	_check(GameState.buy_fuel() == 40 and GameState.fuel == 40 and GameState.gold == 60, "refuel costs 1 coin per unit")
+	_check(GameState.buy_fuel() == 0, "full tank buys nothing")
+	# Upgrades
+	GameState.gold = 100000
+	_check(GameState.buy_boat_upgrade(&"hull") and GameState.fuel_capacity() == 50, "hull lv1 adds 25% fuel")
+	_check(GameState.buy_boat_upgrade(&"tanks") and GameState.carry_capacity() == 12, "tanks lv1 adds 2 fish slots")
+	_check(GameState.buy_boat_upgrade(&"cargo") and GameState.cargo_capacity() == 18, "cargo lv1 adds 3 slots")
+	var sp := GameState.boat_speed()
+	_check(GameState.buy_boat_upgrade(&"speed") and GameState.boat_speed() > sp, "speed upgrade")
+	GameState.buy_boat_upgrade(&"speed")
+	GameState.buy_boat_upgrade(&"speed")
+	_check(not GameState.buy_boat_upgrade(&"speed") and GameState.boat_upgrade(&"speed") == 3, "upgrades cap at level 3")
+	# Sea events
+	GameState.sea_events_enabled = true
+	_check(GameState.sea_events.size() == 6, "six sea events")
+	GameState.current_region = R[&"coral_isles"]
+	GameState.fuel = GameState.fuel_capacity()
+	var seen := {}
+	var on_event := func(e: SeaEventData) -> void:
+		seen[e.id] = true
+		GameState.resolve_sea_event(randi() % 3)
+	GameState.sea_event_started.connect(on_event)
+	for i in 400:
+		GameState.current_region = R[&"coral_isles"]
+		GameState.fuel = GameState.fuel_capacity()
+		GameState.gold = 1000
+		var ok := GameState.travel_to(&"ember_coast")
+		if not ok:
+			continue
+	GameState.sea_event_started.disconnect(on_event)
+	_check(seen.size() >= 4 and GameState.pending_event == null, "events fire during trips and resolve (%s)" % str(seen.keys()))
+	# Pirates toll and skip fee
+	GameState.sea_events_enabled = false
+	GameState.current_region = R[&"coral_isles"]
+	GameState.pending_event = null
+	for e in GameState.sea_events:
+		if e.id == &"pirates":
+			GameState.pending_event = e
+	GameState._pending_dest = &"ember_coast"
+	GameState.gold = 1000
+	GameState.resolve_sea_event(0)
+	_check(GameState.gold == 950, "pirate toll is 5%% (gold %d)" % GameState.gold)
+	GameState.current_region = R[&"coral_isles"]
+	for e in GameState.sea_events:
+		if e.id == &"storm":
+			GameState.pending_event = e
+	GameState._pending_dest = &"ember_coast"
+	GameState.gold = 1000
+	GameState.resolve_sea_event(2)
+	_check(GameState.gold == 1000 - GameState.SEA_EVENT_SKIP_FEE, "skipping an event costs the fee")
+	# Save round trip
+	SaveSystem.enabled = true
+	SaveSystem.save_path = "user://a2_test_save.json"
+	SaveSystem.save_game()
+	GameState.reset()
+	SaveSystem.load_game()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a2_test_save.json"))
+	SaveSystem.enabled = false
+	_check(GameState.boat.id == &"skiff" and GameState.boat_upgrade(&"hull") == 1, "boat and upgrades saved")

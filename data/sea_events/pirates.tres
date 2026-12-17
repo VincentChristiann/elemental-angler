@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SeaEventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/sea_event_data.gd" id="1_ev"]
+
+[resource]
+script = ExtResource("1_ev")
+id = &"pirates"
+display_name = "Pirates"
+description = "A raider hails you and demands a toll."
+chance = 0.07
+weather = Array[StringName]([])
+regions = Array[StringName]([&"mangrove_delta", &"midnight_trench"])
+option_a = "Pay the toll (5% of your coins)"
+option_b = "Outrun them (+50% fuel)"

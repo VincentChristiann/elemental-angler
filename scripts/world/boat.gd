@@ -13,7 +13,7 @@ func _ready() -> void:
 
 
 func _refresh() -> void:
-	visible = GameState.boat != null
+	visible = true
 	queue_redraw()
 
 
@@ -22,8 +22,7 @@ func prompt_text() -> String:
 
 
 func interact(_player: Node) -> void:
-	if GameState.boat != null:
-		GameState.travel_opened.emit(self)
+	GameState.travel_opened.emit(self)
 
 
 func _process(_delta: float) -> void:
@@ -32,12 +31,22 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	if GameState.boat == null:
-		return
 	var bob := sin(Time.get_ticks_msec() / 400.0) * 1.0
 	var outline := Color("#1b1b2f")
 	var hull := Color("#a8743c")
-	if GameState.boat.tier >= 2:  # Sloop: longer hull, mast and sail
+	if GameState.boat.tier >= 3:  # Galleon: big hull, two masts
+		draw_colored_polygon(PackedVector2Array([Vector2(-26, -8 + bob), Vector2(26, -8 + bob),
+				Vector2(18, 8 + bob), Vector2(-18, 8 + bob)]), Color("#6b4423"))
+		for mx in [-9.0, 9.0]:
+			draw_rect(Rect2(mx - 1, -38 + bob, 2, 31), Color("#4a2f18"))
+			draw_colored_polygon(PackedVector2Array([Vector2(mx + 1, -38 + bob), Vector2(mx + 15, -12 + bob), Vector2(mx + 1, -12 + bob)]), Color("#f4f4f8"))
+		draw_polyline(PackedVector2Array([Vector2(-26, -8 + bob), Vector2(-18, 8 + bob), Vector2(18, 8 + bob), Vector2(26, -8 + bob)]), outline, 1.0)
+	elif GameState.boat.tier == 0:  # Rowboat: tiny
+		draw_colored_polygon(PackedVector2Array([Vector2(-9, -3 + bob), Vector2(9, -3 + bob),
+				Vector2(6, 4 + bob), Vector2(-6, 4 + bob)]), Color("#b98a52"))
+		draw_polyline(PackedVector2Array([Vector2(-9, -3 + bob), Vector2(-6, 4 + bob), Vector2(6, 4 + bob), Vector2(9, -3 + bob)]), outline, 1.0)
+		draw_line(Vector2(-3, -2 + bob), Vector2(8, 5 + bob), Color("#6b4423"), 1.0)
+	elif GameState.boat.tier >= 2:  # Sloop: longer hull, mast and sail
 		draw_colored_polygon(PackedVector2Array([Vector2(-20, -6 + bob), Vector2(20, -6 + bob),
 				Vector2(14, 6 + bob), Vector2(-14, 6 + bob)]), Color("#8b5a2b"))
 		draw_rect(Rect2(-1, -30 + bob, 2, 25), Color("#6b4423"))

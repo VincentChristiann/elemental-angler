@@ -47,6 +47,7 @@ func _reset(essence := 0) -> void:
 
 func _ready() -> void:
 	SaveSystem.enabled = false
+	GameState.sea_events_enabled = false
 	SaveSystem.save_path = "user://test_save.json"
 	seed(2024)
 	_fisher = FishingController.new()  # not in the tree: reel maths only
@@ -259,10 +260,10 @@ func _ready() -> void:
 	GameState.gold = 5000
 	GameState.buy_next_boat()
 	var ember: RegionData = GameState.regions[&"ember_coast"]
-	_check(GameState.travel_fuel(ember) == 12 and GameState.travel_time(ember) == 0.5, "baseline trip: 12 gold, half a day")
+	_check(GameState.travel_fuel(ember) == 12 and is_equal_approx(GameState.travel_time(ember), 0.5 / 1.2), "baseline trip: 12 fuel, half a day / Skiff speed")
 	GameState.unlock_power(&"tidepull")
 	GameState.unlock_power(&"current_rider")
-	_check(is_equal_approx(GameState.travel_time(ember), 0.5 / 1.3), "Current Rider: trips take 30% less time")
+	_check(is_equal_approx(GameState.travel_time(ember), 0.5 / 1.2 / 1.3), "Current Rider: trips take 30% less time")
 	_reset(500)
 	GameState.gold = 5000
 	GameState.buy_next_boat()

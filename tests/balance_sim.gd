@@ -10,6 +10,7 @@ const AUCTIONS_PER_FISH := 60
 
 func _ready() -> void:
 	SaveSystem.enabled = false
+	GameState.sea_events_enabled = false
 	WorldState.discovery_enabled = false
 	seed(77)
 	var mgr := AuctionManager.new()

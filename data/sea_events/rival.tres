@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SeaEventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/sea_event_data.gd" id="1_ev"]
+
+[resource]
+script = ExtResource("1_ev")
+id = &"rival"
+display_name = "Rival ship"
+description = "A rival angler races you for the best water."
+chance = 0.05
+weather = Array[StringName]([])
+regions = Array[StringName]([])
+option_a = "Race them (+20% fuel, may win coins)"
+option_b = "Wave and let them pass"

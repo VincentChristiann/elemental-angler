@@ -68,6 +68,7 @@ func _ready() -> void:
 	_root.add_child(_shop_menu)
 	_travel_menu = TravelMenu.new()
 	_root.add_child(_travel_menu)
+	_root.add_child(SeaEventDialog.new())
 	_pause_menu = PauseMenu.new()
 	_root.add_child(_pause_menu)
 	_attune_menu = AttunementMenu.new()

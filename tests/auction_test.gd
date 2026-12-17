@@ -32,6 +32,7 @@ func _run_auction(mgr: AuctionManager, rec: CatchRecord, opening: int, reserve: 
 
 func _ready() -> void:
 	SaveSystem.enabled = false  # tests must never touch the player's save
+	GameState.sea_events_enabled = false
 	seed(4242)
 	# --- Shop purchase
 	_check(GameState.gold == 300, "start with 300 gold")

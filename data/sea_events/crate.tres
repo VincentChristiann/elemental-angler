@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SeaEventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/sea_event_data.gd" id="1_ev"]
+
+[resource]
+script = ExtResource("1_ev")
+id = &"crate"
+display_name = "Drifting crate"
+description = "A crate bobs on the waves."
+chance = 0.08
+weather = Array[StringName]([])
+regions = Array[StringName]([])
+option_a = "Haul it aboard"
+option_b = "Leave it"

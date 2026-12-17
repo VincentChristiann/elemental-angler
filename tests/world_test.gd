@@ -30,6 +30,7 @@ func _gear(rod_tier: int, boat_tier: int) -> void:
 
 func _ready() -> void:
 	SaveSystem.enabled = false
+	GameState.sea_events_enabled = false
 	SaveSystem.save_path = "user://test_save.json"
 	seed(55)
 	_fisher = FishingController.new()
@@ -65,7 +66,7 @@ func _ready() -> void:
 	_check(GameState.region_lock_reason(R[&"ember_coast"]).contains("Skiff"), "Ember Coast needs the Skiff")
 	_check(GameState.region_lock_reason(R[&"storm_archipelago"]).contains("Sloop"), "Storm Archipelago needs the Sloop")
 	GameState.gold = 10000
-	GameState.boat = null
+	GameState.boat = GameState.boats[0]
 	GameState.buy_next_boat()
 	_check(&"ember_coast" in GameState.discovered_regions, "buying the Skiff charts Ember Coast")
 	_check(GameState.destinations().size() == 1 and GameState.destinations()[0].id == &"ember_coast", "boat menu lists only discovered regions")
@@ -81,8 +82,10 @@ func _ready() -> void:
 	_check(not GameState.travel_to(&"glacier_shelf"), "locked Glacier refuses the trip")
 	_check(GameState.travel_to(&"storm_archipelago"), "Sloop reaches Storm Archipelago")
 	GameState.discover_region(&"midnight_trench")
+	_check(GameState.region_lock_reason(R[&"midnight_trench"]).contains("Galleon"), "Midnight Trench needs the Galleon")
+	GameState.boat = GameState.boats[3]
 	_check(GameState.region_lock_reason(R[&"midnight_trench"]).contains("Relic"), "Midnight Trench needs the Relic Rod")
-	_gear(4, 2)
+	_gear(4, 3)
 	GameState.discovered_regions = [&"coral_isles", &"midnight_trench"]
 	_check(GameState.region_lock_reason(R[&"midnight_trench"]).contains("Discover 3"), "Midnight Trench needs 3 regions found")
 	GameState.discover_region(&"ember_coast")

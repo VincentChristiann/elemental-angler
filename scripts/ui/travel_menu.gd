@@ -61,9 +61,18 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _refresh() -> void:
 	_sleep.text = "Sleep on the boat until %s" % TimeManager.next_period_name().to_lower()
-	_gold.text = "Coins: %d   (you are at %s)" % [GameState.gold, GameState.current_region.display_name]
+	_gold.text = "Coins: %d   Fuel: %d/%d   (you are at %s)" % [GameState.gold, GameState.fuel,
+			GameState.fuel_capacity(), GameState.current_region.display_name]
 	for c in _rows.get_children():
 		c.queue_free()
+	var refuel := Button.new()
+	var need_fuel := GameState.fuel_capacity() - GameState.fuel
+	refuel.text = "Refuel at the dock (%d coins)" % mini(need_fuel, GameState.gold) if need_fuel > 0 else "Tank is full"
+	refuel.disabled = need_fuel <= 0 or GameState.gold <= 0
+	refuel.pressed.connect(func() -> void:
+		GameState.buy_fuel()
+		_refresh())
+	_rows.add_child(refuel)
 	var dests := GameState.destinations()
 	if dests.is_empty():
 		var l := Label.new()
@@ -83,7 +92,7 @@ func _refresh() -> void:
 		info.add_child(name_l)
 		var d := Label.new()
 		var days := GameState.travel_time(r)
-		d.text = "Fuel %dg, %s day%s%s" % [GameState.travel_fuel(r), _days(days),
+		d.text = "Fuel %d, %s day%s%s" % [GameState.travel_fuel(r), _days(days),
 				"" if days == 1.0 else "s", "   (shop built)" if r.id in GameState.owned_shops else ""]
 		d.add_theme_font_size_override("font_size", 8)
 		d.add_theme_color_override("font_color", Color("#9aa0c0"))
@@ -102,8 +111,8 @@ func _refresh() -> void:
 			k.add_theme_color_override("font_color", Color("#e8573a"))
 			info.add_child(k)
 		var b := Button.new()
-		b.text = "Rift Step" if GameState.rift_step_ready(r) else "Sail"
-		b.disabled = lock != "" or GameState.gold < GameState.travel_fuel(r)
+		b.text = "Rift Step" if GameState.rift_step_ready(r) else ("Sail" if GameState.fuel >= GameState.travel_fuel(r) else "Sail (tow)")
+		b.disabled = lock != ""
 		b.pressed.connect(func() -> void:
 			close()  # release the modal first: the region swap re-locks it for the fade
 			GameState.travel_to(r.id))

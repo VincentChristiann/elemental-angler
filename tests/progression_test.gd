@@ -22,6 +22,7 @@ func _rarities(fisher: FishingController, depth: int, n: int) -> Array[int]:
 
 func _ready() -> void:
 	SaveSystem.enabled = false
+	GameState.sea_events_enabled = false
 	SaveSystem.save_path = "user://test_save.json"
 	seed(31337)
 	GameState.reset()
@@ -45,12 +46,12 @@ func _ready() -> void:
 
 	# --- Boats
 	GameState.reset()
-	_check(GameState.destinations().is_empty() and GameState.carry_capacity() == 6, "no boat: nowhere to sail, 6 slots")
+	_check(GameState.destinations().is_empty() and GameState.carry_capacity() == 5 and GameState.boat.id == &"rowboat", "start in the Rowboat: nowhere to sail, 5 slots")
 	GameState.gold = 10000
 	_check(GameState.buy_next_boat() and GameState.boat.id == &"skiff" and GameState.gold == 8500, "buy Skiff for 1500")
 	var dests := GameState.destinations()
 	_check(dests.size() == 1 and dests[0].id == &"ember_coast", "Skiff can reach Ember Coast")
-	_check(GameState.buy_next_boat() and GameState.carry_capacity() == 10, "Sloop adds 4 tank slots")
+	_check(GameState.buy_next_boat() and GameState.carry_capacity() == 20 and GameState.fuel_capacity() == 80, "Sloop: 20 fish slots, 80 fuel")
 
 	# --- Travel: fuel, time, fish aging, region fish
 	GameState.reset()
@@ -65,8 +66,8 @@ func _ready() -> void:
 	var arrived: Array = []
 	GameState.region_changed.connect(func(r: RegionData) -> void: arrived.append(r.id))
 	_check(GameState.travel_to(&"ember_coast"), "sail to Ember Coast")
-	_check(GameState.gold == gold - 12, "fuel costs 12 gold")
-	_check(GameState.day == day + 1 and is_equal_approx(GameState.time_of_day, 0.4), "half a day crossing midnight rolls the day (%d, %.2f)" % [GameState.day, GameState.time_of_day])
+	_check(GameState.gold == gold and GameState.fuel == GameState.fuel_capacity() - 12, "trip burns 12 fuel, no coins")
+	_check(GameState.day == day + 1 and is_equal_approx(GameState.time_of_day, 0.9 + 0.5 / 1.2 - 1.0), "a Skiff crossing (half a day / 1.2 speed) crossing midnight rolls the day (%d, %.2f)" % [GameState.day, GameState.time_of_day])
 	_check(is_equal_approx(rec.freshness(), 0.95), "carried fish aged by the trip")
 	_check(arrived == [&"ember_coast"] and &"ember_coast" in GameState.discovered_regions, "region_changed fired, region discovered")
 	_check(not GameState.travel_to(&"ember_coast"), "cannot sail to where you already are")

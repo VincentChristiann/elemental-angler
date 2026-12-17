@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BoatData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/boat_data.gd" id="1_boat"]
+
+[resource]
+script = ExtResource("1_boat")
+id = &"galleon"
+display_name = "Galleon"
+tier = 3
+cost = 40000
+speed = 1.9
+fuel_capacity = 150
+cargo_slots = 60
+fish_slots = 40
+description = "Reaches the deepest waters. 60 cargo slots, 40 fish slots."

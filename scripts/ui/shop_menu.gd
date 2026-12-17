@@ -364,10 +364,18 @@ func _refresh_upgrades() -> void:
 	_upgrade_rows.add_child(_rod_panel())
 	var boat := GameState.boat
 	var next_boat := GameState.next_boat()
-	_upgrade_row("Boat: %s" % ("none yet" if boat == null else "%s (%d tank slots)" % [boat.display_name, GameState.carry_capacity()]),
+	_upgrade_row("Boat: %s (%d fish slots, %d cargo, fuel %d)" % [boat.display_name, GameState.carry_capacity(),
+			GameState.cargo_capacity(), GameState.fuel_capacity()],
 			"" if next_boat == null else "Next: %s - %s" % [next_boat.display_name, next_boat.description],
 			"" if next_boat == null else "Buy %s - %dg" % [next_boat.display_name, next_boat.cost],
 			0 if next_boat == null else next_boat.cost, GameState.buy_next_boat)
+	for kind: StringName in GameState.BOAT_UPGRADES:
+		var info: Dictionary = GameState.BOAT_UPGRADES[kind]
+		var c := GameState.boat_upgrade_cost(kind)
+		_upgrade_row("%s lv %d/3" % [info["name"], GameState.boat_upgrade(kind)],
+				"" if c < 0 else "Next level: %s" % info["per_level"],
+				"" if c < 0 else "Upgrade %s - %dg" % [info["name"], c], maxi(c, 0),
+				func() -> void: GameState.buy_boat_upgrade(kind))
 	_upgrade_rows.add_child(_gear_panel())
 	var shops := Label.new()
 	shops.text = "Shops owned: %d.  Your next shop costs %dg: build it on the\n\"for sale\" plot in another region (sail there from the dock)." % [

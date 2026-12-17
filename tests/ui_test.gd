@@ -36,6 +36,7 @@ func _find(node: Node, type: String) -> Array[Node]:
 
 func _ready() -> void:
 	SaveSystem.enabled = false  # tests must never touch the player's save
+	GameState.sea_events_enabled = false
 	WorldState.discovery_enabled = false  # no random bottles or rumors mid-test
 	seed(7)
 	# Character creator on its own (the main scene skips it while saving is off)

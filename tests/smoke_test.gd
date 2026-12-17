@@ -19,6 +19,7 @@ func _wait(frames: int) -> void:
 
 func _ready() -> void:
 	SaveSystem.enabled = false  # tests must never touch the player's save
+	GameState.sea_events_enabled = false
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child(main)
 	await _wait(3)

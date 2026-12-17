@@ -25,6 +25,7 @@ func _peak(s: AudioStreamWAV) -> float:
 
 func _ready() -> void:
 	SaveSystem.enabled = false
+	GameState.sea_events_enabled = false
 	SaveSystem.save_path = "user://test_save.json"
 	WorldState.discovery_enabled = false
 	seed(606)

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SeaEventData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/sea_event_data.gd" id="1_ev"]
+
+[resource]
+script = ExtResource("1_ev")
+id = &"storm"
+display_name = "Storm squall"
+description = "Black clouds roll in. Ride it out, or burn fuel to go around?"
+chance = 0.08
+weather = Array[StringName]([&"storm"])
+regions = Array[StringName]([&"storm_archipelago"])
+option_a = "Ride it out (+0.5 day)"
+option_b = "Go around (+30% fuel)"
