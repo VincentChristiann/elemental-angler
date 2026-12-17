@@ -30,6 +30,7 @@ func _ready() -> void:
 	_care_tests()
 	_progress_tests()
 	_craft_tests()
+	_season_tests()
 	_finish()
 
 
@@ -713,3 +714,115 @@ func _craft_tests() -> void:
 	SaveSystem.enabled = false
 	_check(&"lure_water" in Crafting.known and &"crystal_ice" in Crafting.known and Crafting.job["id"] == "lure_water", "recipe book and the running job saved")
 	_check(int(GameState.crystals.get(Element.Type.ICE, 0)) == 1 and GameState.rod_parts.has("3_balanced") and GameState.shop_state(&"coral_isles", 0).module_slots == 2, "crystals, rod parts and modules saved")
+
+
+func _season_tests() -> void:
+	_reset()
+	GameState.sea_events_enabled = false
+	_check(Seasons.season_of_day(1) == Seasons.Season.SPRING and Seasons.season_of_day(7) == Seasons.Season.SPRING and Seasons.season_of_day(8) == Seasons.Season.SUMMER, "A2.7 seven days a season")
+	_check(Seasons.season_of_day(15) == Seasons.Season.AUTUMN and Seasons.season_of_day(22) == Seasons.Season.WINTER and Seasons.season_of_day(28) == Seasons.Season.WINTER and Seasons.season_of_day(29) == Seasons.Season.SPRING, "a 28-day year, then spring again")
+	var water := FishDatabase.get_by_id(&"ripple_guppy")
+	var fire := FishDatabase.get_by_id(&"cinder_minnow")
+	var ice := FishDatabase.get_by_id(&"frostfin_cod")
+	GameState.day = 1
+	_check(is_equal_approx(Seasons.fish_mult(water, &"ember_coast"), 1.15), "spring: Water fish +15%% (%.3f)" % Seasons.fish_mult(water, &"ember_coast"))
+	_check(is_equal_approx(Seasons.fish_mult(water, &"coral_isles"), 1.075), "tropical regions swing half as much")
+	_check(is_equal_approx(Seasons.fish_mult(water, &"storm_archipelago"), 1.225), "storm regions swing more")
+	_check(Seasons.fish_mult(fire, &"ember_coast") == 1.0, "spring does nothing for Fire fish")
+	GameState.day = 8
+	_check(is_equal_approx(Seasons.fish_mult(fire, &"ember_coast"), 1.15), "summer: Fire fish +15%")
+	GameState.day = 22
+	_check(is_equal_approx(Seasons.fish_mult(ice, &"ember_coast"), 1.15), "winter: Ice fish +15%")
+	GameState.day = 15
+	_check(Seasons.giant_mult(&"ember_coast") == 1.5 and Seasons.giant_mult(&"coral_isles") == 1.25, "autumn: Giants are likelier")
+	GameState.day = 1
+	_check(Seasons.giant_mult(&"ember_coast") == 1.0, "...only in autumn")
+	# bidders
+	_check(is_equal_approx(Seasons.bidder_mult(BidderData.Kind.CHEF, &"ember_coast"), 1.1) and Seasons.bidder_mult(BidderData.Kind.COLLECTOR, &"ember_coast") == 1.0, "spring: Chefs +10%")
+	GameState.day = 8
+	_check(is_equal_approx(Seasons.bidder_mult(BidderData.Kind.COLLECTOR, &"ember_coast"), 1.1), "summer: Collectors +10%")
+	GameState.day = 15
+	_check(is_equal_approx(Seasons.bidder_mult(BidderData.Kind.ALCHEMIST, &"ember_coast"), 1.1), "autumn: Alchemists +10%")
+	GameState.day = 22
+	_check(Seasons.nobles_visit(&"ember_coast"), "winter: Nobles visit more often")
+	# events
+	GameState.day = 4
+	_check(Seasons.spawning_run() and Seasons.event_today() == &"spawning_run", "spring day 4: spawning run")
+	GameState.day = 5
+	_check(not Seasons.spawning_run(), "...only on that one day")
+	GameState.day = 11
+	var base := float(GameState.base_demand_for(&"ember_coast"))
+	_check(Seasons.event_today() == &"summer_festival" and is_equal_approx(GameState.demand_for(&"ember_coast"), base * 1.2), "summer festival: demand +20%% on one day")
+	GameState.day = 18
+	_check(Seasons.extra_bidder_slots() == 2, "harvest market: extra bidder slots")
+	GameState.day = 25
+	GameState.gold = 1000
+	GameState.gems = 0
+	_check(Seasons.frost_fair() and GameState.buy_bait(&"rare_bait", 1), "frost fair: rare bait is on sale")
+	GameState.day = 26
+	_check(not GameState.buy_bait(&"rare_bait", 1) and GameState.bait_count(&"rare_bait") == 1, "...and not the day after")
+	# weather
+	GameState.day = 3
+	GameState.time_of_day = 0.5
+	var r := &"coral_isles"
+	var f1 := Seasons.forecast(r)
+	var f2 := Seasons.forecast(r)
+	_check(f1.size() == 6 and f1 == f2, "the forecast covers 6 hours and is deterministic")
+	var ok := true
+	var h0 := Seasons.abs_hour()
+	for i in 6:
+		GameState.time_of_day = 0.5 + float(i) / 24.0
+		GameState.current_region = GameState.regions[r]
+		WorldState.roll_weather()
+		if WorldState.weather != f1[i]:
+			ok = false
+	_check(ok, "the forecast is accurate for the next 6 hours")
+	var heat_summer := 0
+	var heat_winter := 0
+	var snow_winter := 0
+	var snow_summer := 0
+	for yr in 8:  # a season is 168 hours: sample the same season in eight years
+		for i in 168:
+			if Seasons.weather_at(&"ember_coast", 24 * (7 + 28 * yr) + i) == &"heat":
+				heat_summer += 1
+			if Seasons.weather_at(&"ember_coast", 24 * (21 + 28 * yr) + i) == &"heat":
+				heat_winter += 1
+			if Seasons.weather_at(&"glacier_shelf", 24 * (21 + 28 * yr) + i) == &"snow":
+				snow_winter += 1
+			if Seasons.weather_at(&"glacier_shelf", 24 * (7 + 28 * yr) + i) == &"snow":
+				snow_summer += 1
+	_check(heat_summer > heat_winter, "heatwaves are likelier in summer (%d vs %d)" % [heat_summer, heat_winter])
+	_check(snow_winter > snow_summer, "snow is likelier in winter (%d vs %d)" % [snow_winter, snow_summer])
+	var changes := 0
+	var prev := Seasons.weather_at(&"coral_isles", 0)
+	for i in range(1, 300):
+		var w := Seasons.weather_at(&"coral_isles", i)
+		if w != prev:
+			changes += 1
+		prev = w
+	_check(changes > 20, "weather changes through the day (%d changes in 300 hours)" % changes)
+	# weather effects
+	GameState.day = 1
+	WorldState.set_weather(&"rain")
+	_check(is_equal_approx(WorldState.fish_odds_mult(water), 1.2), "rain: Water fish +20%")
+	WorldState.set_weather(&"storm")
+	var thunder := FishDatabase.get_by_id(&"stormray")
+	_check(is_equal_approx(WorldState.fish_odds_mult(thunder), 2.0), "storm: Lightning fish x2")
+	GameState.rod = GameState.rods[0]
+	GameState.boat = GameState.boats[1]
+	var sp := GameState.boat_speed()
+	WorldState.set_weather(&"clear")
+	_check(is_equal_approx(sp, GameState.boat_speed() * 0.8), "storm: boat speed -20%")
+	var reel := GameState.reel_speed()
+	WorldState.set_weather(&"snow")
+	_check(is_equal_approx(GameState.reel_speed(), reel * 0.9) and is_equal_approx(WorldState.fish_odds_mult(ice), 1.2), "snow: Ice +20%, reel speed -10%")
+	WorldState.set_weather(&"heat")
+	_check(is_equal_approx(WorldState.fish_odds_mult(fire), 1.2) and is_equal_approx(WorldState.fish_odds_mult(ice), 0.8), "heatwave: Fire +20%, Ice -20%")
+	_check(is_equal_approx(GameState.extra_decay(), 0.01), "heatwave: freshness loss +1%% a day")
+	Inventory.reset()
+	var rec := CatchRecord.new(water, GameState.day)
+	Inventory.catches.append(rec)
+	GameState.day += 1
+	_check(is_equal_approx(rec.loss, 0.06), "a carried fish loses 6%% in a heatwave (%.2f)" % rec.loss)
+	WorldState.set_weather(&"clear")
+	GameState.day = 1

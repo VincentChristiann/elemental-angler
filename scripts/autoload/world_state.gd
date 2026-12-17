@@ -12,16 +12,16 @@ signal prism_tide_started
 ## element (GDD: "storms raise Lightning fish odds by 2x").
 const WEATHER := {
 	&"clear": {"name": "Clear", "tint": Color(1.0, 1.0, 1.0), "odds": {}},
-	&"rain": {"name": "Rain", "tint": Color(0.82, 0.87, 0.95),
-			"odds": {Element.Type.WATER: 1.5, Element.Type.LIGHTNING: 1.2}},
+	&"rain": {"name": "Rain", "tint": Color(0.78, 0.83, 0.92),
+			"odds": {Element.Type.WATER: 1.2}},
 	&"storm": {"name": "Thunderstorm", "tint": Color(0.62, 0.66, 0.82),
-			"odds": {Element.Type.LIGHTNING: 2.0, Element.Type.WATER: 1.3}},
+			"odds": {Element.Type.LIGHTNING: 2.0}},
 	&"fog": {"name": "Fog", "tint": Color(0.86, 0.88, 0.92),
-			"odds": {Element.Type.VOID: 1.5, Element.Type.ICE: 1.2}},
+			"odds": {}},
 	&"snow": {"name": "Snowfall", "tint": Color(0.9, 0.95, 1.0),
-			"odds": {Element.Type.ICE: 1.5}},
-	&"heat": {"name": "Heat wave", "tint": Color(1.0, 0.9, 0.78),
-			"odds": {Element.Type.FIRE: 1.5}},
+			"odds": {Element.Type.ICE: 1.2}},
+	&"heat": {"name": "Heatwave", "tint": Color(1.0, 0.9, 0.78),
+			"odds": {Element.Type.FIRE: 1.2, Element.Type.ICE: 0.8}},
 }
 ## In-game hours a weather spell lasts.
 const WEATHER_HOURS_MIN := 4.0
@@ -85,12 +85,12 @@ func _process(_delta: float) -> void:
 
 # --- Weather -----------------------------------------------------------------
 
+## Weather follows the region's seasonal hourly table (see Seasons), so the forecast is exact.
 func roll_weather() -> void:
-	var table: Array[StringName] = GameState.current_region.weather
-	var next: StringName = table.pick_random() if not table.is_empty() else &"clear"
+	var next := Seasons.weather_at(GameState.current_region.id, Seasons.abs_hour())
 	var changed := next != weather
 	weather = next
-	weather_until = now() + randf_range(WEATHER_HOURS_MIN, WEATHER_HOURS_MAX) / 24.0
+	weather_until = now() + (1.0 - fmod(GameState.hour(), 1.0)) / 24.0
 	if changed:
 		weather_changed.emit(weather)
 
@@ -178,6 +178,8 @@ func _midnight() -> void:
 ## Fish odds in the current region: weather, then a running fish run.
 func fish_odds_mult(fish: FishData) -> float:
 	var m := weather_odds(fish.element)
+	if fish.element2 >= 0 and fish.element2 != fish.element:
+		m = maxf(m, weather_odds(fish.element2))  # a dual-element fish takes the better of its two
 	var ev := active_event(GameState.current_region.id)
 	if ev != null and ev.element == fish.element:
 		m *= ev.odds_mult

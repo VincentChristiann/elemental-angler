@@ -244,6 +244,9 @@ func clock_text() -> String:
 ## Regional demand (0.7 to 1.5), including any running event there.
 func demand_for(region_id: StringName) -> float:
 	var d := float(demand.get(region_id, 1.0))
+	var sn := get_node_or_null("/root/Seasons")
+	if sn != null:
+		d *= sn.demand_mult()
 	var ws := get_node_or_null("/root/WorldState")
 	if ws != null:
 		d *= ws.event_demand_mult(region_id)
@@ -454,7 +457,8 @@ func line_strength() -> float:
 
 
 func reel_speed() -> float:
-	return rod.reel_speed * _family_mod("reel") * _part_mult("reel")
+	var snow := 0.9 if WorldState.weather == &"snow" else 1.0  # snow slows the reel 10%
+	return rod.reel_speed * _family_mod("reel") * _part_mult("reel") * snow
 
 
 func luck() -> float:
@@ -564,7 +568,8 @@ func boat_upgrade(kind: StringName) -> int:
 
 
 func boat_speed() -> float:
-	return (boat.speed if boat != null else 1.0) * (1.0 + 0.15 * boat_upgrade(&"speed")) * Progress.speed_mult()
+	var storm := 0.8 if WorldState.weather == &"storm" else 1.0  # storms slow the boat 20%
+	return (boat.speed if boat != null else 1.0) * (1.0 + 0.15 * boat_upgrade(&"speed")) * Progress.speed_mult() * storm
 
 
 func fuel_capacity() -> int:
@@ -1073,7 +1078,7 @@ func aquarium_progress(region_id: StringName) -> Vector2i:
 ## Extra freshness lost per day everywhere (a heatwave adds 1%).
 func extra_decay() -> float:
 	var ws := get_node_or_null("/root/WorldState")
-	return 0.01 if ws != null and ws.weather == &"heatwave" else 0.0
+	return 0.01 if ws != null and ws.weather == &"heat" else 0.0
 
 
 ## Tank upgrade: aerated -> temperature-controlled -> element (pick the element).
@@ -1220,9 +1225,17 @@ func bait_count(id: StringName) -> int:
 
 
 ## Buys `n` of a bait: Fish Coins or Gems, stack limit 99, and a free cargo slot for a new stack.
+## Rare bait is only sold on the winter Frost fair day.
+func bait_for_sale(id: StringName) -> bool:
+	return id != &"rare_bait" or Seasons.frost_fair()
+
+
 func buy_bait(id: StringName, n := 1) -> bool:
 	var b := bait_data(id)
 	if b == null or not b.buyable or n <= 0:
+		return false
+	if not bait_for_sale(id):
+		notice.emit("The %s is only sold at the winter Frost fair." % b.display_name.to_lower())
 		return false
 	if bait_count(id) + n > b.stack_max or (bait_count(id) == 0 and cargo_free() <= 0):
 		notice.emit("No room in the hold for that bait.")

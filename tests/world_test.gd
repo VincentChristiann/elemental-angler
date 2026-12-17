@@ -133,12 +133,15 @@ func _ready() -> void:
 	WorldState.roll_weather()
 	_check(WorldState.WEATHER.has(WorldState.weather), "rolled weather is valid (%s)" % WorldState.weather)
 	GameState.current_region = R[&"storm_archipelago"]
-	var storms := 0
-	for i in 200:
-		WorldState.roll_weather()
-		if WorldState.weather == &"storm":
-			storms += 1
-	_check(storms > 100, "Storm Archipelago is mostly thunderstorms (%d/200)" % storms)
+	var counts := {}
+	for i in 400:
+		var w := Seasons.weather_at(&"storm_archipelago", i * 3)
+		counts[w] = int(counts.get(w, 0)) + 1
+	var top: StringName = &"clear"
+	for w in counts:
+		if int(counts[w]) > int(counts.get(top, 0)):
+			top = w
+	_check(top == &"storm" and int(counts[&"storm"]) > 120, "Storm Archipelago is mostly thunderstorms %s" % str(counts))
 
 	# --- Events
 	_reset()

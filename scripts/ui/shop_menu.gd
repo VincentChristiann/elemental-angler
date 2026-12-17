@@ -251,7 +251,7 @@ func _refresh_supplies() -> void:
 		_refresh_supplies())
 	fed.add_child(food_btn)
 	for b in GameState.baits:
-		if not b.buyable:
+		if not b.buyable or not GameState.bait_for_sale(b.id):
 			continue
 		var row := HBoxContainer.new()
 		_supplies_rows.add_child(row)

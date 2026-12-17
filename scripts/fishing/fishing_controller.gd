@@ -179,7 +179,10 @@ func _tick_idle() -> void:
 
 
 func _cast_target() -> Vector2:
-	return Vector2(0, -4) + _player.facing * lerpf(MIN_CAST, MAX_CAST + GameState.rod.cast_bonus, power)
+	var reach := lerpf(MIN_CAST, MAX_CAST + GameState.rod.cast_bonus, power)
+	if WorldState.weather == &"storm":
+		reach *= 0.85  # storms make casting harder
+	return Vector2(0, -4) + _player.facing * reach
 
 
 func _tick_charging(delta: float) -> void:
@@ -224,6 +227,8 @@ func _release_cast() -> void:
 		s = spot_at_target(_target)
 	current_spot = s
 	debuff_id = _spot_debuff(s)
+	if debuff_id == &"" and WorldState.weather == &"fog" and not GameState.debuff_countered(&"thick_fog"):
+		debuff_id = &"thick_fog"  # fog weather acts like the fog debuff at any spot
 	_cast_bait = GameState.current_bait_effect()
 	_line_saved = false
 	if debuff_id == &"dark_water" and bait_effect() == &"glow" and bait_strength() >= 1.0:
@@ -257,6 +262,8 @@ func _tick_flight(delta: float) -> void:
 	_wait_t = randf_range(WAIT_MIN, WAIT_MAX)
 	if GameState.fusion_active(&"storm_surge"):
 		_wait_t *= 0.5  # Storm Surge: fish bite in half the time
+	if Seasons.spawning_run():
+		_wait_t *= 0.5  # the spring spawning run
 	if debuff_id == &"thick_fog":
 		_wait_t *= 1.1  # fish bite 10% less often in fog
 	_set_state(State.WAITING)
@@ -304,7 +311,7 @@ func pick_fish(water_depth: int) -> FishData:
 		if f.rarity >= Rarity.Type.RARE:
 			w *= 1.0 + GameState.luck()  # rod luck
 		# Weather, events and time of day stack, capped at +100% on any fish weight.
-		w *= minf(WorldState.fish_odds_mult(f) * TimeManager.fish_weight_mult(f), TimeManager.WEIGHT_CAP)
+		w *= minf(WorldState.fish_odds_mult(f) * TimeManager.fish_weight_mult(f) * Seasons.fish_mult(f, GameState.current_region.id, TimeManager.is_night()), TimeManager.WEIGHT_CAP)
 		if f.element == Element.Type.VOID and GameState.power_active(&"rift_cast"):
 			w *= 2.0
 		w *= origin_bite_mult(f) * bait_weight_mult(f)
@@ -410,7 +417,7 @@ func begin_reel() -> void:
 	_static_t = 0.0
 	matchup = GameState.reel_multiplier(current_fish)
 	overpowered = current_fish.rarity > GameState.rod.max_rarity
-	var vd := FishDatabase.roll_variant(current_fish, GameState.luck(), TimeManager.period() == TimeManager.Period.NIGHT, randf(), (3.0 if debuff_id == &"dark_water" else 1.0) * (1.0 + bait_strength() if bait_effect() == &"glow" else 1.0), 1.0 + 2.0 * bait_strength() if bait_effect() == &"golden" else 1.0)
+	var vd := FishDatabase.roll_variant(current_fish, GameState.luck(), TimeManager.period() == TimeManager.Period.NIGHT, randf(), (3.0 if debuff_id == &"dark_water" else 1.0) * (1.0 + bait_strength() if bait_effect() == &"glow" else 1.0), 1.0 + 2.0 * bait_strength() if bait_effect() == &"golden" else 1.0, Seasons.giant_mult(GameState.current_region.id))
 	if forced_variant != &"":
 		vd = FishDatabase.get_variant(forced_variant)
 	current_variant = vd.id

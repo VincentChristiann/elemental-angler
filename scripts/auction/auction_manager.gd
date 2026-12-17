@@ -118,6 +118,7 @@ func start(rec: CatchRecord, opening_price: int, reserve_price: int, as_live: bo
 func _gather(slots: int) -> void:
 	bidders.clear()
 	_arrivals.clear()
+	slots += Seasons.extra_bidder_slots()  # harvest market
 	var chance := clampf(0.55 + GameState.reputation * 0.5 + _time_bonus() + Progress.crowd_bonus_skill(), 0.3, 1.0)
 	chance = minf(1.0, chance * (1.0 + Progress.crowd_bonus(_region_id)))  # regional reputation draws a crowd
 	var n := 0
@@ -132,12 +133,17 @@ func _gather(slots: int) -> void:
 			pool.append(id)
 	if pool.is_empty():
 		pool = (GameState.regions[_region_id] as RegionData).bidder_ids.duplicate()
-	if Progress.famous_bidders(_region_id) and &"noble" not in pool and fish.rarity >= Rarity.Type.RARE:
-		pool.append(&"noble")  # Famous: rare local bidders turn up
+	if (Progress.famous_bidders(_region_id) or Seasons.nobles_visit(_region_id)) and &"noble" not in pool and fish.rarity >= Rarity.Type.RARE:
+		pool.append(&"noble")  # Famous or winter: nobles turn up
+	elif Seasons.nobles_visit(_region_id) and &"noble" in pool:
+		pool.append(&"noble")  # winter: nobles visit more often
 	for i in n:
 		var data := BidderDatabase.get_by_id(_pick_bidder(pool))
 		var b := AuctionBidder.new()
 		b.setup(data, fish, record.freshness(), _demand, live and not record.cooked, record.cooked, record)
+		var sm := Seasons.bidder_mult(data.kind, _region_id)
+		if sm != 1.0:
+			b.apply_hype(sm)  # seasonal taste: Chefs in spring, Collectors in summer, Alchemists in autumn
 		if not unattended and Progress.price_mult() > 1.0:
 			b.apply_hype(Progress.price_mult())  # Hard bargain: final prices +5%
 		if steady_moods and b.mood < 0.98:
