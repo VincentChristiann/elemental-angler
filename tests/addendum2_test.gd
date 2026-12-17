@@ -28,6 +28,7 @@ func _ready() -> void:
 	_boat_tests()
 	_market_tests()
 	_care_tests()
+	_progress_tests()
 	_finish()
 
 
@@ -454,3 +455,142 @@ func _care_tests() -> void:
 	SaveSystem.enabled = false
 	_check(GameState.shop_state(&"coral_isles", 0).tank_type == 2 and GameState.shop_state(&"coral_isles", 0).food == 7, "tank type and food saved")
 	_check(&"coral_isles" in GameState.aquarium_rewarded and GameState.aquarium_unlocked.has(&"ripple_guppy"), "aquarium book saved")
+
+
+func _progress_tests() -> void:
+	_reset()
+	GameState.sea_events_enabled = false
+	_check(Progress.level == 1 and Progress.skill_points == 1, "A2.5 start: level 1, 1 skill point")
+	var need := Progress.xp_to_next()
+	Progress.gain_xp(need - 1)
+	_check(Progress.level == 1, "one XP short: no level")
+	Progress.gain_xp(1)
+	_check(Progress.level == 2 and Progress.skill_points == 2, "level up gives a skill point")
+	Progress.gain_xp(10000000)
+	_check(Progress.level == Progress.MAX_LEVEL and Progress.skill_points == Progress.MAX_LEVEL, "cap is level 50, 1 point per level")
+	# gates
+	_reset()
+	_check(Progress.why_locked(&"line_1").contains("2 points"), "tier 1 costs 2 points (you start with 1)")
+	Progress.skill_points = 100
+	_check(Progress.why_locked(&"line_2").contains("tier 1") and Progress.why_locked(&"line_1") == "", "tier 2 needs tier 1; tier 1 is open")
+	Progress.learn(&"line_1")
+	_check(Progress.why_locked(&"line_2").contains("15"), "tier 2 needs level 15")
+	Progress.level = 15
+	Progress.learn(&"line_2")
+	_check(Progress.has_skill(&"line_2") and Progress.why_locked(&"line_3").contains("40"), "tier 3 needs level 40")
+	Progress.level = 40
+	_check(Progress.learn(&"line_3") and Progress.skill_points == 100 - 12, "a full tree costs 12 points")
+	# can't max every tree before level 40
+	_reset()
+	Progress.level = 39
+	Progress.skill_points = 200
+	for tree in Progress.TREES:
+		Progress.learn(Progress.skill_id(tree, 1))
+		Progress.learn(Progress.skill_id(tree, 2))
+		Progress.learn(Progress.skill_id(tree, 3))
+	_check(Progress.skills.size() == 10, "no tree is maxed before level 40 (%d skills)" % Progress.skills.size())
+	# total points to max everything exceed the level cap
+	_check(5 * 12 > Progress.MAX_LEVEL, "maxing all five trees needs more points than the cap gives")
+	# respec
+	GameState.gold = 5000
+	var pts := Progress.skill_points
+	_check(Progress.respec() and Progress.skills.is_empty() and GameState.gold == 3000 and Progress.skill_points == pts + 2*5 + 4*5, "respec costs 2,000 and refunds every point")
+	# effects
+	_reset()
+	Progress.skill_points = 100
+	Progress.level = 40
+	_check(Progress.zone_mult() == 1.0 and Progress.price_mult() == 1.0, "no skills, no bonus")
+	for id in Progress.SKILLS:
+		Progress.learn(id)
+	_check(Progress.zone_mult() > 1.1 and Progress.spike_mult() < 0.9 and Progress.hook_bonus() > 0.0, "line and sense skills act")
+	_check(Progress.price_mult() == 1.05 and Progress.hype_mult() == 1.25 and Progress.extra_bidders() == 1, "haggling and showmanship skills act")
+	_check(Progress.speed_mult() == 1.1 and Progress.fuel_mult() == 0.85 and Progress.bad_event_mult() == 0.5, "seamanship skills act")
+	var r: RegionData = GameState.regions[&"ember_coast"]
+	_check(GameState.travel_fuel(r) == roundi(12.0 * 0.85), "Thrifty cuts fuel (%d)" % GameState.travel_fuel(r))
+	_check(GameState.boat_speed() > 1.09, "Fair winds speeds the boat")
+	var fisher := FishingController.new()
+	var zone_plain := FishingController.ZONE_HALF + GameState.rod.zone_bonus
+	_check(is_equal_approx(fisher.zone_half(), zone_plain * 1.12), "Wide zone widens the reel zone")
+	fisher.free()
+	# Closer: a near-miss still sells
+	_reset()
+	Progress.reset()
+	var guppy := FishDatabase.get_by_id(&"ripple_guppy")
+	var sold_plain := 0
+	var sold_closer := 0
+	for pass_i in 2:
+		seed(4242)
+		Market.reset()
+		GameState.reputation = 0.0
+		Progress.reputation = {}
+		if pass_i == 1:
+			Progress.skills.append(&"haggling_3")
+		for i in 80:
+			GameState.reputation = 0.0
+			Progress.reputation = {}
+			Market.reset()
+			var rec := CatchRecord.new(guppy, 1)
+			Inventory.catches.append(rec)
+			var m := AuctionManager.new()
+			m.start(rec, 8, roundi(rec.base_value() * 1.0), false, &"coral_isles", 5)
+			var sale := m.run_to_end()
+			m.free()
+			if sale.sold:
+				if pass_i == 0:
+					sold_plain += 1
+				else:
+					sold_closer += 1
+			Inventory.remove_catch(rec)
+	_check(sold_closer >= sold_plain and sold_closer > 0, "Closer rescues near-miss sales (%d -> %d)" % [sold_plain, sold_closer])
+	# regional reputation
+	_reset()
+	var rid := &"coral_isles"
+	_check(Progress.rank(rid) == 0 and Progress.rank_name(rid) == "Stranger", "regions start at Stranger")
+	Progress.add_reputation(rid, 100)
+	_check(Progress.rank(rid) == 1 and is_equal_approx(Progress.crowd_bonus(rid), 0.1), "Known: crowd +10%")
+	Progress.add_reputation(rid, 200)
+	_check(Progress.rank(rid) == 2 and is_equal_approx(Progress.upgrade_discount(rid), 0.1), "Trusted: crowd +20%, upgrades 10% off")
+	GameState.owned_shops.append(rid)
+	var st := GameState.shop_state(rid, 0)
+	_check(GameState.upgrade_cost(st, 1500) == 1350, "discounted tank upgrade")
+	GameState.gold = 5000
+	GameState.upgrade_tank(st)
+	_check(GameState.gold == 5000 - 1350, "the discount is charged")
+	Progress.add_reputation(rid, 500)
+	_check(Progress.rank(rid) == 3 and Progress.famous_bidders(rid), "Famous: rare local bidders")
+	Progress.add_reputation(rid, 1200)
+	_check(Progress.rank(rid) == 4 and Progress.title(rid) == "Legend of Coral Isles", "Legend: title")
+	_check(Progress.rank(&"ember_coast") == 0, "reputation is separate per region")
+	Progress.add_reputation(rid, -99999)
+	_check(Progress.rep_points(rid) == 0, "reputation never goes below zero")
+	# sales and failed auctions
+	_reset()
+	Market.record_sale(rid, &"ripple_guppy", 500)
+	_check(Progress.rep_points(rid) > 0 and Progress.xp > 0, "a sale earns reputation and XP")
+	var rep0 := Progress.rep_points(rid)
+	Progress.on_failed_auction(rid)
+	_check(Progress.rep_points(rid) == rep0 - 3, "a failed auction costs reputation")
+	var xp0 := _total_xp()
+	GameState.fish_caught.emit(FishDatabase.get_by_id(&"pearl_octopus"))
+	_check(_total_xp() >= xp0 + 90, "an Epic catch earns lots of XP (%d)" % (_total_xp() - xp0))
+	# save
+	SaveSystem.enabled = true
+	SaveSystem.save_path = "user://a2_test_save.json"
+	Progress.skill_points = 9
+	Progress.skills.append(&"sense_1")
+	Progress.add_reputation(&"ember_coast", 123)
+	var lvl := Progress.level
+	SaveSystem.save_game()
+	GameState.reset()
+	Inventory.reset()
+	SaveSystem.load_game()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a2_test_save.json"))
+	SaveSystem.enabled = false
+	_check(Progress.level == lvl and Progress.has_skill(&"sense_1") and Progress.skill_points == 9 and Progress.rep_points(&"ember_coast") == 123, "level, skills and reputation saved")
+
+
+func _total_xp() -> int:
+	var t := Progress.xp
+	for l in range(1, Progress.level):
+		t += Progress.xp_for_level(l)
+	return t

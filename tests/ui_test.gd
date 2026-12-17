@@ -195,6 +195,15 @@ func _ready() -> void:
 	await _frames(3)
 	_check(Auctioneers.has_auctioneer(shop.state()), "the Hire button hires an auctioneer")
 	await _shot("8c_staff_hired")
+	var skills := _find(main, "SkillMenu")[0] as SkillMenu
+	Progress.skill_points = 6
+	Progress.level = 16
+	Progress.add_reputation(&"coral_isles", 320)
+	skills.open()
+	await _frames(3)
+	await _shot("8e_skills")
+	skills.close()
+	Progress.reset()
 	var coll := _find(main, "CollectionMenu")[0] as CollectionMenu
 	coll.open()
 	await _frames(3)

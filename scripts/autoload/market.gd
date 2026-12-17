@@ -78,6 +78,7 @@ func record_sale(region_id: StringName, species_id: StringName, price: int) -> v
 	while h.size() > HISTORY_DAYS:
 		h.pop_front()
 	history[k] = h
+	Progress.on_sale(region_id, price)
 	market_changed.emit()
 
 

@@ -90,6 +90,8 @@ func save_game() -> bool:
 			"building_level": st.building_level, "tank_type": st.tank_type, "tank_element": st.tank_element, "food": st.food, "paid": st.paid, "vault": st.vault, "auctioneer": st.auctioneer}),
 		"discovered_regions": GameState.discovered_regions.map(func(s: StringName) -> String: return String(s)),
 		"region": String(GameState.current_region.id),
+		"progress": {"level": Progress.level, "xp": Progress.xp, "points": Progress.skill_points,
+				"skills": Progress.skills.map(func(k: StringName) -> String: return String(k)), "rep": Progress.reputation},
 		"market": {"entries": Market._entries, "history": Market.history},
 		"rod": String(GameState.rod.id),
 		"boat": String(GameState.boat.id),
@@ -214,6 +216,16 @@ func load_game() -> bool:
 	if not GameState.owns_rod(GameState.rod.tier, GameState.rod_family):
 		GameState.owned_rods.append({"tier": GameState.rod.tier, "family": GameState.rod_family})
 
+	Progress.reset()
+	var pg: Dictionary = d.get("progress", {})
+	Progress.level = clampi(int(pg.get("level", 1)), 1, Progress.MAX_LEVEL)
+	Progress.xp = int(pg.get("xp", 0))
+	Progress.skill_points = int(pg.get("points", 1))
+	for k in pg.get("skills", []):
+		if Progress.SKILLS.has(StringName(str(k))):
+			Progress.skills.append(StringName(str(k)))
+	for k in pg.get("rep", {}):
+		Progress.reputation[StringName(str(k))] = int(pg["rep"][k])
 	Market.reset()
 	var mk: Dictionary = d.get("market", {})
 	for k in mk.get("entries", {}):

@@ -118,12 +118,13 @@ func start(rec: CatchRecord, opening_price: int, reserve_price: int, as_live: bo
 func _gather(slots: int) -> void:
 	bidders.clear()
 	_arrivals.clear()
-	var chance := clampf(0.55 + GameState.reputation * 0.5 + _time_bonus(), 0.3, 1.0)
+	var chance := clampf(0.55 + GameState.reputation * 0.5 + _time_bonus() + Progress.crowd_bonus_skill(), 0.3, 1.0)
+	chance = minf(1.0, chance * (1.0 + Progress.crowd_bonus(_region_id)))  # regional reputation draws a crowd
 	var n := 0
 	for i in slots:
 		if randf() < chance:
 			n += 1
-	n = maxi(n, 1)
+	n = mini(maxi(n, 1) + (Progress.extra_bidders() if not unattended else 0), slots + 1)
 	# Some bidders only bother with rarer fish (Alchemists: Epic and higher).
 	var pool: Array[StringName] = []
 	for id in (GameState.regions[_region_id] as RegionData).bidder_ids:
@@ -131,10 +132,14 @@ func _gather(slots: int) -> void:
 			pool.append(id)
 	if pool.is_empty():
 		pool = (GameState.regions[_region_id] as RegionData).bidder_ids.duplicate()
+	if Progress.famous_bidders(_region_id) and &"noble" not in pool and fish.rarity >= Rarity.Type.RARE:
+		pool.append(&"noble")  # Famous: rare local bidders turn up
 	for i in n:
 		var data := BidderDatabase.get_by_id(_pick_bidder(pool))
 		var b := AuctionBidder.new()
 		b.setup(data, fish, record.freshness(), _demand, live and not record.cooked, record.cooked, record)
+		if not unattended and Progress.price_mult() > 1.0:
+			b.apply_hype(Progress.price_mult())  # Hard bargain: final prices +5%
 		if steady_moods and b.mood < 0.98:
 			b.valuation *= 0.98 / b.mood  # Masters and Legends handle bidder moods well
 			b.mood = 0.98
@@ -270,7 +275,7 @@ func _run_event(e: Evt) -> void:
 		b.active = false
 		bidder_dropped.emit(b)
 		return
-	var pct := lerpf(0.05, 0.12, b.data.aggression) + randf_range(0.0, 0.04)
+	var pct := lerpf(0.05, 0.12, b.data.aggression) + randf_range(0.0, 0.04) + (Progress.raise_bonus() if not unattended else 0.0)
 	if round_index == 1 and GameState.power_active(&"heat_of_bidding"):
 		pct += 0.08  # first-round bids rise faster
 	var target := maxi(floor_price, ceili(current_price * (1.0 + pct)))
@@ -345,6 +350,7 @@ func use_hype(kind: int) -> String:
 
 
 func _hype_all(factor: float, only_kinds: Array) -> void:
+	factor = 1.0 + (factor - 1.0) * Progress.hype_mult()
 	for b in bidders:
 		if only_kinds.is_empty() or b.data.kind in only_kinds:
 			b.apply_hype(factor)
@@ -403,6 +409,9 @@ func _close() -> void:
 	sale.reserve = reserve
 	sale.rounds = round_index
 	sale.winner = leader
+	if leader != null and not unattended and format == Format.OPEN and current_price < reserve \
+			and Progress.has_skill(&"haggling_3") and float(current_price) >= float(reserve) * 0.9:
+		current_price = reserve  # Closer: a near-miss still sells at your reserve
 	sale.price = current_price if leader != null else 0
 	sale.sold = leader != null and current_price >= reserve
 	if unattended:
@@ -418,6 +427,8 @@ func _close() -> void:
 		Market.record_sale(_region_id, fish.id, sale.price)
 		Inventory.remove_catch(record)
 		GameState.reputation += 0.02 + (0.02 if sale.price > record.base_value() else 0.0)
+	else:
+		Progress.on_failed_auction(_region_id)
 	auction_finished.emit(sale)
 	GameState.auction_finished.emit(sale)
 

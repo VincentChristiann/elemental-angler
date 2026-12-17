@@ -167,6 +167,9 @@ func reset() -> void:
 	owned_shops = []
 	shop_states.clear()
 	reputation = 0.0
+	var pg := get_node_or_null("/root/Progress")
+	if pg != null:
+		pg.reset()
 	modal_open = false
 	demand = {}
 	current_region = regions[START_REGION]
@@ -257,7 +260,7 @@ func hook_window_bonus() -> float:
 		b += 0.1
 	if fusion_active(&"plasma_line"):
 		b += 0.15
-	return b
+	return b + Progress.hook_bonus()
 
 
 ## Multiplier on tension spikes (heat pulses): Frost Line -30%, Plasma Line -50%.
@@ -376,7 +379,7 @@ func upgrade_tank(st: ShopState, with_gems := false) -> bool:
 			return false
 		gems -= ShopState.TANK_GEMS_LEVEL4
 	else:
-		var cost: int = ShopState.TANK_COINS[next - 1]
+		var cost := upgrade_cost(st, int(ShopState.TANK_COINS[next - 1]))
 		if gold < cost:
 			return false
 		gold -= cost
@@ -396,8 +399,15 @@ func buy_bonus_slot(st: ShopState) -> bool:
 
 
 ## Building upgrade: more tank slots, bidder slots and vault space.
+## A shop upgrade price after the regional reputation discount (Trusted: 10% off).
+func upgrade_cost(st: ShopState, base: int) -> int:
+	return roundi(float(base) * (1.0 - Progress.upgrade_discount(st.region_id)))
+
+
 func upgrade_building(st: ShopState) -> bool:
 	var cost := st.next_building_cost()
+	if cost >= 0:
+		cost = upgrade_cost(st, cost)
 	if cost < 0 or gold < cost:
 		return false
 	gold -= cost
@@ -537,7 +547,7 @@ func boat_upgrade(kind: StringName) -> int:
 
 
 func boat_speed() -> float:
-	return (boat.speed if boat != null else 1.0) * (1.0 + 0.15 * boat_upgrade(&"speed"))
+	return (boat.speed if boat != null else 1.0) * (1.0 + 0.15 * boat_upgrade(&"speed")) * Progress.speed_mult()
 
 
 func fuel_capacity() -> int:
@@ -644,7 +654,8 @@ func rift_step_ready(r: RegionData) -> bool:
 func travel_fuel(r: RegionData) -> int:
 	if _dashing_to(r) or rift_step_ready(r):
 		return 0
-	return roundi(r.travel_fuel * 0.75) if power_active(&"anchor_haul") else r.travel_fuel
+	var f := roundi(r.travel_fuel * 0.75) if power_active(&"anchor_haul") else r.travel_fuel
+	return roundi(float(f) * Progress.fuel_mult())
 
 
 ## In-game days a trip takes (Current Rider: 30% faster; Surge Dash: a hop).
@@ -687,6 +698,8 @@ func _roll_sea_event(dest: RegionData) -> SeaEventData:
 	var acc := 0.0
 	for e in sea_events:
 		var c := e.chance
+		if e.id in [&"storm", &"pirates", &"fog", &"rival"]:
+			c *= Progress.bad_event_mult()
 		if WorldState.weather in e.weather:
 			c *= 2.0
 		if dest.id in e.regions or current_region.id in e.regions:
@@ -1050,11 +1063,11 @@ func extra_decay() -> float:
 ## Tank upgrade: aerated -> temperature-controlled -> element (pick the element).
 func upgrade_tank_type(st: ShopState, element := -1) -> bool:
 	var next := st.tank_type + 1
-	if next >= FishCare.TANK_COSTS.size() or gold < FishCare.TANK_COSTS[next]:
+	if next >= FishCare.TANK_COSTS.size() or gold < upgrade_cost(st, FishCare.TANK_COSTS[next]):
 		return false
 	if next == 3 and (element < 0 or element >= Element.NAMES.size()):
 		return false
-	gold -= FishCare.TANK_COSTS[next]
+	gold -= upgrade_cost(st, FishCare.TANK_COSTS[next])
 	st.tank_type = next
 	if next == 3:
 		st.tank_element = element

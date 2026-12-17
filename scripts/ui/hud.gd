@@ -12,6 +12,7 @@ var _travel_menu: TravelMenu
 var _pause_menu: PauseMenu
 var _attune_menu: AttunementMenu
 var _collection_menu: CollectionMenu
+var _skill_menu: SkillMenu
 var _map_menu: WorldMapMenu
 var _world_label: Label
 var _tutorial: Tutorial
@@ -75,6 +76,8 @@ func _ready() -> void:
 	_root.add_child(_attune_menu)
 	_collection_menu = CollectionMenu.new()
 	_root.add_child(_collection_menu)
+	_skill_menu = SkillMenu.new()
+	_root.add_child(_skill_menu)
 	_tutorial = Tutorial.new()
 	_root.add_child(_tutorial)
 	_map_menu = WorldMapMenu.new()
@@ -155,6 +158,9 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("collection") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_collection_menu.open()
+	if Input.is_action_just_pressed("skills") and not GameState.modal_open \
+			and _fisher != null and _fisher.state == FishingController.State.IDLE:
+		_skill_menu.open()
 	if Input.is_action_just_pressed("world_map") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_map_menu.open()
@@ -194,8 +200,8 @@ func _prompt_text() -> String:
 func _refresh_top() -> void:
 	var region := GameState.current_region.display_name if GameState.current_region else ""
 	var region_id := GameState.current_region.id if GameState.current_region else &""
-	_top_label.text = "%s   Coins: %d  Gems: %d   Day %d %s %s   Demand x%.2f   Carried %d/%d" % [
-		region, GameState.gold, GameState.gems, GameState.day, GameState.clock_text(), TimeManager.period_name(),
+	_top_label.text = "%s   Lv %d   Coins: %d  Gems: %d   Day %d %s %s   Demand x%.2f   Carried %d/%d" % [
+		region, Progress.level, GameState.gold, GameState.gems, GameState.day, GameState.clock_text(), TimeManager.period_name(),
 		GameState.demand_for(region_id), Inventory.carried_count(), Inventory.carry_capacity]
 	var ev := WorldState.active_event(region_id)
 	_world_label.text = "Rod: %s | %s | " % [GameState.rod.display_name, GameState.bait_text()] + _spot_text() + ("PRISM TIDE!  " if WorldState.prism_tide_active() else "") + WorldState.weather_name() + (

@@ -449,8 +449,9 @@ func _shop_panel() -> Control:
 	if st.tank_level < ShopState.TANK_SLOTS.size():
 		var nxt := st.tank_level + 1
 		var b := Button.new()
-		b.text = "Tank L%d (%d slots) - %dg" % [nxt, ShopState.TANK_SLOTS[nxt - 1], ShopState.TANK_COINS[nxt - 1]]
-		b.disabled = GameState.gold < int(ShopState.TANK_COINS[nxt - 1])
+		var tank_cost := GameState.upgrade_cost(st, int(ShopState.TANK_COINS[nxt - 1]))
+		b.text = "Tank L%d (%d slots) - %dg" % [nxt, ShopState.TANK_SLOTS[nxt - 1], tank_cost]
+		b.disabled = GameState.gold < tank_cost
 		b.pressed.connect(func() -> void:
 			GameState.upgrade_tank(st)
 			_refresh_upgrades())
@@ -474,9 +475,10 @@ func _shop_panel() -> Control:
 	if st.tank_type + 1 < FishCare.TANK_COSTS.size():
 		var nt := st.tank_type + 1
 		var tb := Button.new()
-		tb.text = "%s - %dg" % [FishCare.TANK_NAMES[nt], FishCare.TANK_COSTS[nt]]
+		var type_cost := GameState.upgrade_cost(st, FishCare.TANK_COSTS[nt])
+		tb.text = "%s - %dg" % [FishCare.TANK_NAMES[nt], type_cost]
 		tb.tooltip_text = "Fish lose %s%% freshness a day" % ("%.1f" % (FishCare.TANK_RATES[nt] * 100.0))
-		tb.disabled = GameState.gold < FishCare.TANK_COSTS[nt]
+		tb.disabled = GameState.gold < type_cost
 		var elem_pick: OptionButton = null
 		if nt == 3:
 			elem_pick = OptionButton.new()
@@ -489,9 +491,10 @@ func _shop_panel() -> Control:
 		row.add_child(tb)
 	if st.next_building_cost() >= 0:
 		var bb := Button.new()
-		bb.text = "Building L%d - %dg" % [st.building_level + 1, st.next_building_cost()]
+		var build_cost := GameState.upgrade_cost(st, st.next_building_cost())
+		bb.text = "Building L%d - %dg" % [st.building_level + 1, build_cost]
 		bb.tooltip_text = "+%d tank slots, +1 bidder slot, more vault space" % ShopState.BUILDING_TANK_BONUS
-		bb.disabled = GameState.gold < st.next_building_cost()
+		bb.disabled = GameState.gold < build_cost
 		bb.pressed.connect(func() -> void:
 			GameState.upgrade_building(st)
 			_refresh_upgrades())

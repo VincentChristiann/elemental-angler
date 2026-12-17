@@ -55,6 +55,7 @@ var bite_time_left := 0.0
 var matchup := 1.0
 ## True when the hooked fish is rarer than the rod can land (Addendum 1): it snaps almost at once.
 var overpowered := false
+var _line_saved := false
 ## Variant rolled when the fish was hooked (shown on the catch popup).
 var current_variant: StringName = &"standard"
 var current_extra := -1
@@ -97,7 +98,7 @@ func _ready() -> void:
 ## Half-width of the reel safe zone, widened by the equipped rod. Toxic fish
 ## poison the line: the zone shrinks to 55% over the course of the fight.
 func zone_half() -> float:
-	var h := ZONE_HALF + GameState.rod.zone_bonus
+	var h := (ZONE_HALF + GameState.rod.zone_bonus) * Progress.zone_mult()
 	if debuff_id == &"toxic_air":
 		h *= 0.85
 	if state == State.REELING and current_fish != null and current_fish.has_pattern(&"poison"):
@@ -224,6 +225,7 @@ func _release_cast() -> void:
 	current_spot = s
 	debuff_id = _spot_debuff(s)
 	_cast_bait = GameState.current_bait_effect()
+	_line_saved = false
 	if debuff_id == &"dark_water" and bait_effect() == &"glow" and bait_strength() >= 1.0:
 		debuff_id = &""  # a Glow bug (full strength) cancels the dark water debuff
 	if s != null and not GameState.visited_spots.has(s.id):
@@ -335,6 +337,11 @@ func _tick_waiting(delta: float) -> void:
 		bite_time_left = Rarity.HOOK_WINDOW[current_fish.rarity] + GameState.hook_window_bonus() + TimeManager.hook_bonus(current_fish) - hook_penalty()
 		if not cue_hidden():
 			bite_started.emit(current_fish.element)
+		if Progress.has_skill(&"sense_2"):
+			var line := "You sense a %s fish." % Element.name_of(current_fish.element)
+			if Progress.has_skill(&"sense_3") and current_variant != &"standard":
+				line = "You sense a %s %s!" % [FishDatabase.get_variant(current_variant).display_name, Element.name_of(current_fish.element)]
+			notice.emit(line)
 		_set_state(State.BITE)
 
 
@@ -438,10 +445,10 @@ func _tick_reeling(delta: float) -> void:
 	var pull := 0.0
 	if reel_status != &"frozen":
 		pull = (TENSION_RISE if holding else -TENSION_FALL) * delta
-	pull += _heat_pulse(delta)
+	pull += _heat_pulse(delta) * Progress.spike_mult()
 	if debuff_id == &"scorching_heat":
 		pull += 0.06 * delta  # the marker drifts upward in the heat
-	pull += _static_jolt(delta)
+	pull += _static_jolt(delta) * Progress.spike_mult()
 	tension = clampf(tension + pull, 0.0, 1.0)
 
 	var rate := delta / Rarity.REEL_TIME[current_fish.rarity]
@@ -466,7 +473,13 @@ func _tick_reeling(delta: float) -> void:
 		slack = maxf(0.0, slack - delta * 0.5)
 
 	if strain >= snap_time():
-		_lose("The line snapped!")
+		if Progress.has_skill(&"line_3") and not _line_saved and not overpowered:
+			_line_saved = true  # Spare line: the line holds once per cast
+			strain = 0.0
+			tension = 0.7
+			notice.emit("Your spare line held!")
+		else:
+			_lose("The line snapped!")
 	elif slack >= SLACK_TIME * (1.1 if GameState.origin() == &"dockhand" else 1.0):
 		_lose("The line went slack. It escaped!")
 	elif progress <= 0.0:
