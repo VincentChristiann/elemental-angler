@@ -184,6 +184,11 @@ func bind(player: Player) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo \
+			and (event as InputEventKey).keycode == KEY_F10:
+		Settings.placeholder_art = not Settings.placeholder_art
+		Settings.changed.emit()
+		show_notice("Art: %s" % ("placeholders" if Settings.placeholder_art else "sprites"))
 	# Menus handle (and consume) Esc themselves; this opens the pause menu.
 	if event.is_action_pressed("ui_cancel") and not GameState.modal_open and not _list.visible \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:

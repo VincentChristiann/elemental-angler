@@ -27,6 +27,7 @@ Open the folder in Godot 4.8 and press **F5**. (Project targets 4.8; tested head
 | Esc | B | Pause menu (save, tips, Options, Help, new game, quit); closes any open menu |
 | H | - | Hide the tutorial tips |
 | F9 | - | Debug builds only: +20000 gold and +100 essence of each tree element |
+| F10 | - | Debug builds only: switch between placeholder art and sprites (sprite pass) |
 
 Touch screens show an on-screen stick and a CAST button automatically. Every
 action except the menus' number keys can be rebound in **Esc > Options**.

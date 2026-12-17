@@ -40,7 +40,7 @@ RULES
 - Keep every sprite consistent with the style bible: tile size 16x16, 32-color palette, one shared outline color, element colors as listed.
 - Do not invent new asset names or sizes; add questions to the report instead.
 - Do not change game logic except where a sprite requires it (frame counts, collision sizes, offsets).
-- Never delete the placeholder code; move it behind a debug flag so I can compare.
+- Never delete the placeholder code; it sits behind the `Settings.placeholder_art` flag (F10 in debug builds) so I can compare old and new art.
 - Do not spend credits on re-generating assets that already pass. Prefer editing or recoloring existing SpriteCook assets for variants.
 - Ask me before any single phase would use more than 40 generations.
 
@@ -201,8 +201,8 @@ assets/art/
 | Default texture filter (Project Settings) | Nearest |
 | Texture import | Lossless compression, mipmaps off, filter off |
 | 2D pixel snap | Snap 2D transforms and vertices to pixel on |
-| Stretch mode | Viewport with integer scaling |
-| Base resolution | 320x180 (scales to 1280x720 and up) |
+| Stretch mode | `canvas_items` (keeps text crisp). If pixel art looks uneven at some window sizes, try integer scaling for the world only. *Decided Dec 17, 2026; replaces "viewport with integer scaling".* |
+| Base resolution | 480x270 (scales evenly to 1080p at 4x). The HUD and menus are built for it; 16x16 tiles and 16x24 characters are unaffected. *Decided Dec 17, 2026; replaces 320x180.* |
 | TileSet tile size | 16x16, with the tileset’s terrain sets configured as dual-grid |
 | Animations | AnimatedSprite2D with SpriteFrames; walk 8 fps, idle 3 fps, fish swim 6 fps, water 4 fps |
 | Collision | Player collision about 10x6 at the feet; props have their own small shapes |

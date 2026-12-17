@@ -28,6 +28,9 @@ var no_flash := false        ## no full-screen flashes or lightning
 var zone_scale := 1.0        ## mini-game assist: 0.7 hard ... 1.4 easy
 var text_scale_index := 0
 var keys: Dictionary = {}    ## action -> physical keycode
+## Debug aid for the sprite pass: true draws the original code-drawn art, false the real sprites.
+## Nothing reads it until the first sprites are wired in; the F10 toggle (debug builds) flips it.
+var placeholder_art := true
 
 
 func _ready() -> void:
