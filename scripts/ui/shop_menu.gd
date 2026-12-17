@@ -15,6 +15,9 @@ var _tab_auction: Button
 var _tab_upgrades: Button
 var _upgrades_view: VBoxContainer
 var _tab_staff: Button
+var _tab_supplies: Button
+var _supplies_view: VBoxContainer
+var _supplies_rows: VBoxContainer
 var _staff_view: VBoxContainer
 var _staff_rows: VBoxContainer
 var _specialty := 0
@@ -73,6 +76,7 @@ func _ready() -> void:
 	_build_list_view(root)
 	_build_upgrades_view(root)
 	_build_staff_view(root)
+	_build_supplies_view(root)
 	_build_auction_view(root)
 	_build_result_view(root)
 
@@ -109,7 +113,7 @@ func close() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("ui_cancel") and (_list_view.visible or _upgrades_view.visible or _staff_view.visible):
+	if event.is_action_pressed("ui_cancel") and (_list_view.visible or _upgrades_view.visible or _staff_view.visible or _supplies_view.visible):
 		close()
 		get_viewport().set_input_as_handled()
 	elif _auction_view.visible and event is InputEventKey and event.pressed and not event.echo:
@@ -123,7 +127,11 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _show_view(v: Control) -> void:
-	_tabs.visible = v == _list_view or v == _upgrades_view or v == _staff_view
+	_tabs.visible = v == _list_view or v == _upgrades_view or v == _staff_view or v == _supplies_view
+	_tab_supplies.disabled = v == _supplies_view
+	_supplies_view.visible = v == _supplies_view
+	if v == _supplies_view:
+		_refresh_supplies()
 	_tab_auction.disabled = v == _list_view
 	_tab_upgrades.disabled = v == _upgrades_view
 	_tab_staff.disabled = v == _staff_view
@@ -153,14 +161,81 @@ func _build_tabs(root: Control) -> void:
 	_tab_upgrades.text = "Upgrades"
 	_tab_upgrades.pressed.connect(func() -> void: _show_view(_upgrades_view))
 	_tabs.add_child(_tab_upgrades)
+	_tab_supplies = Button.new()
+	_tab_supplies.text = "Supplies"
+	_tab_supplies.pressed.connect(func() -> void: _show_view(_supplies_view))
+	_tabs.add_child(_tab_supplies)
 	_tab_staff = Button.new()
 	_tab_staff.text = "Auctioneer"
 	_tab_staff.pressed.connect(func() -> void: _show_view(_staff_view))
 	_tabs.add_child(_tab_staff)
+	for tb in _tabs.get_children():
+		if tb is Button:
+			(tb as Button).add_theme_font_size_override("font_size", 8)
 	var hint := Label.new()
 	hint.text = "   [Esc] close"
 	hint.add_theme_color_override("font_color", Color("#9aa0c0"))
 	_tabs.add_child(hint)
+
+
+func _build_supplies_view(root: Control) -> void:
+	_supplies_view = VBoxContainer.new()
+	_supplies_view.visible = false
+	root.add_child(_supplies_view)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(440, 190)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_supplies_view.add_child(scroll)
+	_supplies_rows = VBoxContainer.new()
+	_supplies_rows.add_theme_constant_override("separation", 2)
+	scroll.add_child(_supplies_rows)
+
+
+## Bait for sale (one stack per type, up to 99, each stack takes a slot in the boat hold).
+func _refresh_supplies() -> void:
+	for c in _supplies_rows.get_children():
+		c.queue_free()
+	_supplies_rows.add_child(_label("Coins: %d   Gems: %d   Hold: %d / %d slots   Equipped: %s" % [
+			GameState.gold, GameState.gems, GameState.cargo_used(), GameState.cargo_capacity(), GameState.bait_text()], Color("#f5d93a"), 8))
+	for b in GameState.baits:
+		if not b.buyable:
+			continue
+		var row := HBoxContainer.new()
+		_supplies_rows.add_child(row)
+		var weak := GameState.rod.rank() < b.rank_req
+		row.add_child(_label("%s (%d)  %s%s" % [b.display_name, GameState.bait_count(b.id), b.description, "  [half effect: needs a Rank %d rod]" % b.rank_req if weak else ""],
+				Color("#9aa0c0") if weak else Color.WHITE, 8, 270))
+		for n in [1, 10]:
+			var btn := Button.new()
+			btn.add_theme_font_size_override("font_size", 8)
+			btn.text = "+%d %s" % [n, "%dg" % (b.cost * n) if b.cost_gems == 0 else "%d gems" % (b.cost_gems * n)]
+			btn.disabled = GameState.gold < b.cost * n or GameState.gems < b.cost_gems * n or GameState.bait_count(b.id) + n > b.stack_max \
+					or (GameState.bait_count(b.id) == 0 and GameState.cargo_free() <= 0)
+			btn.pressed.connect(func() -> void:
+				GameState.buy_bait(b.id, n)
+				_refresh_supplies())
+			row.add_child(btn)
+		var eq := Button.new()
+		eq.add_theme_font_size_override("font_size", 8)
+		eq.text = "Use"
+		eq.disabled = GameState.bait_count(b.id) == 0 or GameState.attached_bait == b.id
+		eq.pressed.connect(func() -> void:
+			GameState.attach_bait(b.id)
+			_refresh_supplies())
+		row.add_child(eq)
+	for i in GameState.lures.size():
+		var l: Dictionary = GameState.lures[i]
+		var lrow := HBoxContainer.new()
+		_supplies_rows.add_child(lrow)
+		lrow.add_child(_label("%s lure: %d casts left" % [GameState.bait_data(StringName(l["bait"])).display_name, int(l["casts"])], Color("#8fe3f0"), 8, 270))
+		var use := Button.new()
+		use.add_theme_font_size_override("font_size", 8)
+		use.text = "Use"
+		use.disabled = GameState.attached_lure == i
+		use.pressed.connect(func() -> void:
+			GameState.attach_lure(i)
+			_refresh_supplies())
+		lrow.add_child(use)
 
 
 func _build_staff_view(root: Control) -> void:

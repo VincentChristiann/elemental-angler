@@ -11,3 +11,5 @@ extends Resource
 ## Extra carried-fish slots.
 @export var carry_bonus := 0
 @export var description: String
+## Slots in the boat hold for bait, lures and materials.
+@export var cargo_slots := 5

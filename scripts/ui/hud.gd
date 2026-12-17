@@ -147,6 +147,10 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("attunement") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_attune_menu.open()
+	if Input.is_action_just_pressed("cycle_bait") and not GameState.modal_open \
+			and _fisher != null and _fisher.state == FishingController.State.IDLE:
+		GameState.cycle_bait()
+		show_notice("Bait: %s" % GameState.bait_text())
 	if Input.is_action_just_pressed("collection") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_collection_menu.open()
@@ -193,7 +197,7 @@ func _refresh_top() -> void:
 		region, GameState.gold, GameState.gems, GameState.day, GameState.clock_text(), TimeManager.period_name(),
 		GameState.demand_for(region_id), Inventory.carried_count(), Inventory.carry_capacity]
 	var ev := WorldState.active_event(region_id)
-	_world_label.text = _spot_text() + ("PRISM TIDE!  " if WorldState.prism_tide_active() else "") + WorldState.weather_name() + (
+	_world_label.text = "Rod: %s | %s | " % [GameState.rod.display_name, GameState.bait_text()] + _spot_text() + ("PRISM TIDE!  " if WorldState.prism_tide_active() else "") + WorldState.weather_name() + (
 			"   |   %s: %s, %.1f days left" % [ev.display_name, ev.summary(), WorldState.event_days_left(region_id)] if ev != null else "")
 
 

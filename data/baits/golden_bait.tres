@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BaitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/bait_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"golden_bait"
+display_name = "Golden bait"
+cost = 0
+cost_gems = 12
+effect = &"golden"
+element = -1
+rank_req = 4
+buyable = true
+description = "Variant chance x3 for one cast."

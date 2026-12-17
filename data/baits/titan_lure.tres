@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BaitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/bait_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"titan_lure"
+display_name = "Titan lure"
+cost = 0
+cost_gems = 0
+effect = &"titan"
+element = -1
+rank_req = 6
+buyable = false
+description = "Summons a Titan at its event spot. Event reward only."

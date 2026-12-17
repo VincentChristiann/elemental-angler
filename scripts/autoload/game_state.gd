@@ -54,6 +54,9 @@ var demand: Dictionary = {}
 var regions: Dictionary = {}  # StringName -> RegionData
 var rods: Array[RodData] = []
 var boats: Array[BoatData] = []
+var baits: Array[BaitData] = []
+## Crafting materials in the hold: id -> count (see Crafting). Each stack uses a cargo slot.
+var materials: Dictionary = {}
 var current_region: RegionData
 var rod: RodData
 ## null until the Skiff is bought.
@@ -83,6 +86,13 @@ var next_extra_element := -1
 var collection: Dictionary = {}
 ## Gear that clears spot debuffs: id -> true once bought.
 var gear: Dictionary = {}
+## Bait in the boat hold: id -> count (stacks up to 99; each stack uses one cargo slot).
+var bait: Dictionary = {}
+## Bait attached to the next cast ("" = none).
+var attached_bait: StringName = &""
+## Crafted lures: reusable bait with 20 casts, each {"bait": id, "casts": n}.
+var lures: Array[Dictionary] = []
+var attached_lure := -1
 ## The created character (see Character); empty until creation is done.
 var character: Dictionary = {}
 ## Spot ids you have fished at least once.
@@ -107,6 +117,8 @@ func _ready() -> void:
 	for r in ResLoader.load_dir("res://data/rods"):
 		rods.append(r as RodData)
 	rods.sort_custom(func(a: RodData, b: RodData) -> bool: return a.tier < b.tier)
+	for bt in ResLoader.load_dir("res://data/baits"):
+		baits.append(bt as BaitData)
 	for b in ResLoader.load_dir("res://data/boats"):
 		boats.append(b as BoatData)
 	boats.sort_custom(func(a: BoatData, b: BoatData) -> bool: return a.tier < b.tier)
@@ -138,6 +150,11 @@ func reset() -> void:
 	owned_rods = [{"tier": 0, "family": &"balanced"}]
 	rod_family = &"balanced"
 	collection.clear()
+	bait.clear()
+	materials.clear()
+	attached_bait = &""
+	lures.clear()
+	attached_lure = -1
 	character = {}
 	gear.clear()
 	visited_spots.clear()
@@ -844,4 +861,159 @@ func apply_character(c: Dictionary) -> void:
 		if active_elements.size() < MAX_ACTIVE and el not in active_elements:
 			active_elements.append(el)
 	powers_changed.emit()
+	equipment_changed.emit()
+
+
+# --- Bait, lures and the boat hold ---------------------------------------------
+
+const LURE_CASTS := 20
+const LURE_STRENGTH := 0.5  # a lure is a smaller, permanent version of the bait effect
+
+
+func bait_data(id: StringName) -> BaitData:
+	for b in baits:
+		if b.id == id:
+			return b
+	return null
+
+
+## Cargo slots the boat hold offers (bait stacks, lures and crafting materials share it).
+func cargo_capacity() -> int:
+	return boat.cargo_slots if boat != null else 5
+
+
+func cargo_used() -> int:
+	var n := lures.size()
+	for id in bait:
+		if int(bait[id]) > 0:
+			n += 1
+	for id in materials:
+		if int(materials[id]) > 0:
+			n += 1
+	return n
+
+
+func cargo_free() -> int:
+	return cargo_capacity() - cargo_used()
+
+
+func bait_count(id: StringName) -> int:
+	return int(bait.get(id, 0))
+
+
+## Buys `n` of a bait: Fish Coins or Gems, stack limit 99, and a free cargo slot for a new stack.
+func buy_bait(id: StringName, n := 1) -> bool:
+	var b := bait_data(id)
+	if b == null or not b.buyable or n <= 0:
+		return false
+	if bait_count(id) + n > b.stack_max or (bait_count(id) == 0 and cargo_free() <= 0):
+		notice.emit("No room in the hold for that bait.")
+		return false
+	if gold < b.cost * n or gems < b.cost_gems * n:
+		return false
+	gold -= b.cost * n
+	gems -= b.cost_gems * n
+	bait[id] = bait_count(id) + n
+	equipment_changed.emit()
+	return true
+
+
+## Gives bait without charging (rewards, crates); false if the hold or the stack is full.
+func add_bait(id: StringName, n := 1) -> bool:
+	var b := bait_data(id)
+	if b == null or bait_count(id) + n > b.stack_max or (bait_count(id) == 0 and cargo_free() <= 0):
+		return false
+	bait[id] = bait_count(id) + n
+	equipment_changed.emit()
+	return true
+
+
+func add_lure(id: StringName) -> bool:
+	if cargo_free() <= 0:
+		return false
+	lures.append({"bait": String(id), "casts": LURE_CASTS})
+	equipment_changed.emit()
+	return true
+
+
+func attach_bait(id: StringName) -> void:
+	if id == &"" or bait_count(id) > 0:
+		attached_bait = id
+		attached_lure = -1
+		equipment_changed.emit()
+
+
+func attach_lure(idx: int) -> void:
+	if idx == -1 or (idx >= 0 and idx < lures.size()):
+		attached_lure = idx
+		if idx >= 0:
+			attached_bait = &""
+		equipment_changed.emit()
+
+
+## Cycles none -> each owned bait -> each lure -> none.
+func cycle_bait() -> void:
+	var options: Array = [""]
+	for b in baits:
+		if bait_count(b.id) > 0:
+			options.append("b:" + String(b.id))
+	for i in lures.size():
+		options.append("l:%d" % i)
+	var cur := ""
+	if attached_lure >= 0:
+		cur = "l:%d" % attached_lure
+	elif attached_bait != &"":
+		cur = "b:" + String(attached_bait)
+	var nxt: String = options[(options.find(cur) + 1) % options.size()]
+	if nxt == "":
+		attached_bait = &""
+		attached_lure = -1
+		equipment_changed.emit()
+	elif nxt.begins_with("b:"):
+		attach_bait(StringName(nxt.substr(2)))
+	else:
+		attach_lure(int(nxt.substr(2)))
+
+
+## What the attached bait does on this cast: {} for none, else {"bait": BaitData, "strength": 1.0/0.5}.
+## A bait above the rod's rank only applies half; a lure is half-strength to begin with.
+func current_bait_effect() -> Dictionary:
+	var b: BaitData = null
+	var s := 1.0
+	if attached_lure >= 0 and attached_lure < lures.size():
+		b = bait_data(StringName(lures[attached_lure]["bait"]))
+		s = LURE_STRENGTH
+	elif attached_bait != &"" and bait_count(attached_bait) > 0:
+		b = bait_data(attached_bait)
+	if b == null:
+		return {}
+	if rod.rank() < b.rank_req:
+		s *= 0.5
+	return {"bait": b, "strength": s}
+
+
+func bait_text() -> String:
+	var e := current_bait_effect()
+	if e.is_empty():
+		return "no bait"
+	var b: BaitData = e["bait"]
+	if attached_lure >= 0:
+		return "%s lure (%d casts)" % [b.display_name, int(lures[attached_lure]["casts"])]
+	return "%s x%d" % [b.display_name, bait_count(b.id)]
+
+
+## One bait per fish, landed or not: called when a fish takes the bait.
+func consume_bait() -> void:
+	if attached_lure >= 0 and attached_lure < lures.size():
+		lures[attached_lure]["casts"] = int(lures[attached_lure]["casts"]) - 1
+		if int(lures[attached_lure]["casts"]) <= 0:
+			lures.remove_at(attached_lure)
+			attached_lure = -1
+			notice.emit("Your lure wore out.")
+	elif attached_bait != &"":
+		bait[attached_bait] = bait_count(attached_bait) - 1
+		if bait_count(attached_bait) <= 0:
+			bait.erase(attached_bait)
+			attached_bait = &""
+			notice.emit("Out of bait!")
 	equipment_changed.emit()

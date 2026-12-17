@@ -57,7 +57,7 @@ func get_variant(id: StringName) -> VariantData:
 ## Rolls a variant for a freshly hooked fish. `luck` (rod rank, bait) raises every
 ## non-Standard chance; `shadow_mult` is for dark-water spots; Shadow only shows at night.
 ## `roll` is a 0..1 random number (passed in so tests can pin it).
-func roll_variant(fish: FishData, luck: float, night: bool, roll: float, shadow_mult := 1.0) -> VariantData:
+func roll_variant(fish: FishData, luck: float, night: bool, roll: float, shadow_mult := 1.0, variant_mult := 1.0) -> VariantData:
 	if not fish.variants_allowed:
 		return get_variant(&"standard")
 	var weights: Array[float] = []
@@ -65,7 +65,7 @@ func roll_variant(fish: FishData, luck: float, night: bool, roll: float, shadow_
 	for v in variants:
 		var w := v.chance
 		if v.id != &"standard":
-			w *= 1.0 + 2.0 * luck
+			w *= (1.0 + 2.0 * luck) * variant_mult
 		if v.id == &"shadow":
 			w = w * shadow_mult if night else 0.0
 		weights.append(w)

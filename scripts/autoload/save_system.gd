@@ -105,6 +105,15 @@ func save_game() -> bool:
 			acc[String(k)] = {"id": String(WorldState.events[k]["id"]), "until": WorldState.events[k]["until"]}
 			return acc, {}),
 		"catches": catches,
+		"bait": GameState.bait.keys().reduce(func(acc: Dictionary, k: StringName) -> Dictionary:
+			acc[String(k)] = GameState.bait[k]
+			return acc, {}),
+		"attached_bait": String(GameState.attached_bait),
+		"lures": GameState.lures,
+		"attached_lure": GameState.attached_lure,
+		"materials": GameState.materials.keys().reduce(func(acc: Dictionary, k: StringName) -> Dictionary:
+			acc[String(k)] = GameState.materials[k]
+			return acc, {}),
 		"gear": GameState.gear.keys().map(func(k: StringName) -> String: return String(k)),
 		"visited_spots": GameState.visited_spots.keys().map(func(k: StringName) -> String: return String(k)),
 		"collection": GameState.collection.keys().reduce(func(acc: Dictionary, k: StringName) -> Dictionary:
@@ -212,6 +221,17 @@ func load_game() -> bool:
 		if GameState.regions.has(StringName(rid)):
 			WorldState.events[StringName(rid)] = {"id": StringName(str(e.get("id", ""))), "until": float(e.get("until", 0.0))}
 
+	GameState.bait.clear()
+	for k in d.get("bait", {}):
+		GameState.bait[StringName(k)] = int(d["bait"][k])
+	GameState.attached_bait = StringName(str(d.get("attached_bait", "")))
+	GameState.lures.clear()
+	for l: Dictionary in d.get("lures", []):
+		GameState.lures.append({"bait": str(l.get("bait", "worm")), "casts": int(l.get("casts", 1))})
+	GameState.attached_lure = int(d.get("attached_lure", -1))
+	GameState.materials.clear()
+	for k in d.get("materials", {}):
+		GameState.materials[StringName(k)] = int(d["materials"][k])
 	GameState.gear.clear()
 	for k in d.get("gear", []):
 		GameState.gear[StringName(str(k))] = true

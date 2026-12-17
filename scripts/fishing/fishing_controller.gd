@@ -64,6 +64,8 @@ var forced_variant: StringName = &""
 var current_spot: SpotData
 var debuff_id: StringName = &""  # active (uncountered) debuff, empty when none
 var _static_t := 0.0
+## Bait taken for this cast ({} = none): see GameState.current_bait_effect().
+var _cast_bait: Dictionary = {}
 ## True shortly before a Fire fish's heat pulse hits (the HUD flashes).
 var pulse_warning := false
 ## Reel status effect from the fish's element: &"frozen" (Ice), &"reversed" (Void) or &"".
@@ -221,6 +223,9 @@ func _release_cast() -> void:
 		s = spot_at_target(_target)
 	current_spot = s
 	debuff_id = _spot_debuff(s)
+	_cast_bait = GameState.current_bait_effect()
+	if debuff_id == &"dark_water" and bait_effect() == &"glow" and bait_strength() >= 1.0:
+		debuff_id = &""  # a Glow bug (full strength) cancels the dark water debuff
 	if s != null and not GameState.visited_spots.has(s.id):
 		GameState.visited_spots[s.id] = true
 	var d := _get_map().depth_at(to_global(_target))
@@ -238,6 +243,8 @@ func _tick_flight(delta: float) -> void:
 	if _flight_t < 1.0:
 		return
 	current_fish = pick_fish(depth)
+	if current_fish != null:
+		GameState.consume_bait()  # one bait per fish, landed or not
 	if current_fish == null:
 		if _void_waters_need_rod():
 			notice.emit("Something huge stirs far below... you need a Void rod.")
@@ -298,7 +305,7 @@ func pick_fish(water_depth: int) -> FishData:
 		w *= minf(WorldState.fish_odds_mult(f) * TimeManager.fish_weight_mult(f), TimeManager.WEIGHT_CAP)
 		if f.element == Element.Type.VOID and GameState.power_active(&"rift_cast"):
 			w *= 2.0
-		w *= origin_bite_mult(f)
+		w *= origin_bite_mult(f) * bait_weight_mult(f)
 		if current_spot != null:
 			if f.id in current_spot.favored_fish:
 				w *= 3.0
@@ -331,11 +338,33 @@ func _tick_waiting(delta: float) -> void:
 		_set_state(State.BITE)
 
 
+func bait_effect() -> StringName:
+	return (_cast_bait["bait"] as BaitData).effect if not _cast_bait.is_empty() else &""
+
+
+func bait_strength() -> float:
+	return float(_cast_bait["strength"]) if not _cast_bait.is_empty() else 0.0
+
+
+## How much the attached bait changes this fish's chance to bite.
+func bait_weight_mult(f: FishData) -> float:
+	var s := bait_strength()
+	match bait_effect():
+		&"shrimp":
+			return 1.0 + 0.2 * s if f.rarity <= Rarity.Type.UNCOMMON else 1.0
+		&"element":
+			return 1.0 + s if f.has_element((_cast_bait["bait"] as BaitData).element) else 1.0
+		&"rare":
+			return 1.0 + 0.3 * s if f.rarity >= Rarity.Type.RARE else 1.0
+	return 1.0
+
+
 ## Dark water: hook window -0.1 s (half that in daylight).
 func hook_penalty() -> float:
 	if debuff_id != &"dark_water":
 		return 0.0
-	return 0.05 if TimeManager.period() in [TimeManager.Period.DAWN, TimeManager.Period.DAY] else 0.1
+	var glow := (1.0 - bait_strength()) if bait_effect() == &"glow" else 1.0  # full Glow bug: none; half strength: half
+	return glow * (0.05 if TimeManager.period() in [TimeManager.Period.DAWN, TimeManager.Period.DAY] else 0.1)
 
 
 ## Thick fog hides the bite cue: no ring, no sound, no prompt.
@@ -374,7 +403,7 @@ func begin_reel() -> void:
 	_static_t = 0.0
 	matchup = GameState.reel_multiplier(current_fish)
 	overpowered = current_fish.rarity > GameState.rod.max_rarity
-	var vd := FishDatabase.roll_variant(current_fish, GameState.luck(), TimeManager.period() == TimeManager.Period.NIGHT, randf(), 3.0 if debuff_id == &"dark_water" else 1.0)
+	var vd := FishDatabase.roll_variant(current_fish, GameState.luck(), TimeManager.period() == TimeManager.Period.NIGHT, randf(), (3.0 if debuff_id == &"dark_water" else 1.0) * (1.0 + bait_strength() if bait_effect() == &"glow" else 1.0), 1.0 + 2.0 * bait_strength() if bait_effect() == &"golden" else 1.0)
 	if forced_variant != &"":
 		vd = FishDatabase.get_variant(forced_variant)
 	current_variant = vd.id

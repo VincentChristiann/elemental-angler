@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BaitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/bait_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"element_water"
+display_name = "Water bait"
+cost = 60
+cost_gems = 0
+effect = &"element"
+element = 4
+rank_req = 3
+buyable = true
+description = "Water fish are twice as likely to bite."

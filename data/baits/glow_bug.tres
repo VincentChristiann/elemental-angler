@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BaitData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/bait_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"glow_bug"
+display_name = "Glow bug"
+cost = 25
+cost_gems = 0
+effect = &"glow"
+element = -1
+rank_req = 2
+buyable = true
+description = "Cancels the dark water debuff and boosts Shadow variants."
