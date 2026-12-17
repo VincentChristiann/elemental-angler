@@ -1,0 +1,5 @@
+{
+	"version": 1,
+	"note": "One entry per generated sprite. path is relative to assets/art/. size is ONE frame in pixels; animations are a single horizontal strip (frames left to right). id is the SpriteCook asset id, kept so the asset can be edited or recoloured later without regenerating.",
+	"assets": []
+}

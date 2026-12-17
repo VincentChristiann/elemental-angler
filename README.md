@@ -168,11 +168,31 @@ godot --headless res://tests/world_test.tscn                  # regions, fog, we
 godot --headless --fixed-fps 60 res://tests/polish_test.tscn  # audio synthesis, tutorial, Mythic, saves
 godot --headless res://tests/addendum1_test.tscn               # Addendum 1: currencies, rods, variants, spots, shops, auctioneers
 godot --headless res://tests/addendum2_test.tscn               # Addendum 2: bait, boats, markets, care, skills, crafting, seasons, quests, options
+godot --headless res://tests/art_test.tscn                     # sprite loader and manifest rules
 godot --headless res://tests/balance_sim.tscn                 # economy report (gold per hour), not pass/fail
 godot --headless --fixed-fps 60 res://tests/ui_test.tscn      # shop menu, auction UI, sailing
 ```
 `polish_test` also covers the new audio cues. `ui_test` saves screenshots when `UI_TEST_SHOTS=<dir>` is set and a display is available
 (e.g. `xvfb-run -a godot --rendering-driver opengl3 ...`).
+
+## Sprite pipeline
+
+Real sprites arrive one asset at a time (see `docs/SPRITES.md`). Until a sprite
+exists the game keeps drawing its code-drawn placeholder.
+
+- `assets/art/<characters|tilesets|fish|boats|buildings|items|ui|effects|frames>/` holds the PNGs.
+  Names are lowercase snake_case with the category first (`fish_magma_pike_portrait.png`,
+  `icon_element_fire.png`). Animations are one horizontal strip, frames left to right.
+- `assets/art/manifest.json` lists every sprite: `name`, `path` (relative to `assets/art/`),
+  `id` (the SpriteCook asset id, so it can be edited later), `size` (one frame, in pixels),
+  `frames` and `phase`.
+- The `Art` autoload reads the manifest. Drawing code asks `Art.texture("icon_element_fire")`
+  or `Art.frame("player_default_walk", i)` and draws its old placeholder when that returns `null`.
+- **F10** (debug builds) flips `Settings.placeholder_art` so you can compare old and new art.
+  It defaults to *placeholders*; wiring a sprite in is what makes the flag matter.
+- Import defaults (project settings): lossless, no mipmaps, nearest filter, fixed alpha border.
+- `Art.validate()` checks names, categories, folders, the 8 px grid and that each image is
+  exactly `frames x size` wide; `tests/art_test.tscn` runs it on the real manifest.
 
 ## Placeholder art
 

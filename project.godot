@@ -20,6 +20,7 @@ Crafting="*res://scripts/autoload/crafting.gd"
 Seasons="*res://scripts/autoload/seasons.gd"
 Quests="*res://scripts/autoload/quests.gd"
 Settings="*res://scripts/autoload/settings.gd"
+Art="*res://scripts/autoload/art.gd"
 BidderDatabase="*res://scripts/autoload/bidder_database.gd"
 TimeManager="*res://scripts/autoload/time_manager.gd"
 Auctioneers="*res://scripts/autoload/auctioneers.gd"
@@ -35,6 +36,14 @@ window/size/window_width_override=1440
 window/size/window_height_override=810
 window/stretch/mode="canvas_items"
 window/stretch/aspect="keep"
+
+[importer_defaults]
+
+texture={
+"compress/mode": 0,
+"mipmaps/generate": false,
+"process/fix_alpha_border": true
+}
 
 [input]
 
