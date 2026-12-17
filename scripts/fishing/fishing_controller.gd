@@ -109,6 +109,9 @@ func _pressed() -> bool:
 
 func _tick_idle() -> void:
 	if _pressed():
+		if not Inventory.can_carry_more():
+			notice.emit("Your tank is full! Sell or store fish at your shop.")
+			return
 		power = 0.0
 		_set_state(State.CHARGING)
 

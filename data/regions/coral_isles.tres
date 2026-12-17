@@ -7,3 +7,4 @@ script = ExtResource("1_region")
 id = &"coral_isles"
 display_name = "Coral Isles"
 main_element = 4
+bidder_ids = Array[StringName]([&"chef", &"chef", &"aquarium_owner", &"aquarium_owner", &"collector"])

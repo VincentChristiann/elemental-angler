@@ -1,0 +1,375 @@
+class_name ShopMenu
+extends PanelContainer
+## Shop screen. Three views: LIST (pick a fish, set opening price and reserve,
+## move it to the shop tank), AUCTION (live bidding + hype) and RESULT.
+
+var _shop: Shop
+var _mgr: AuctionManager
+var _records: Array[CatchRecord] = []
+var _selected: CatchRecord
+
+# List view
+var _list_view: VBoxContainer
+var _tank_label: Label
+var _item_list: ItemList
+var _detail: Label
+var _open_spin: SpinBox
+var _reserve_spin: SpinBox
+var _live_check: CheckBox
+var _store_btn: Button
+var _start_btn: Button
+
+# Auction view
+var _auction_view: VBoxContainer
+var _title: Label
+var _price: Label
+var _round_label: Label
+var _timer_bar: ProgressBar
+var _cards_row: HBoxContainer
+var _cards: Dictionary = {}  # AuctionBidder -> BidderCard
+var _hype_btns: Array[Button] = []
+var _log: Label
+var _log_lines: Array[String] = []
+
+# Result view
+var _result_view: VBoxContainer
+var _result_head: Label
+var _result_body: Label
+
+
+func _ready() -> void:
+	visible = false
+	# Fixed rect inside the 480x270 viewport.
+	custom_minimum_size = Vector2(456, 246)
+	size = Vector2(456, 246)
+	position = Vector2(12, 12)
+	clip_contents = true
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color("#14162b")
+	sb.border_color = Color("#3a4470")
+	sb.set_border_width_all(1)
+	sb.set_content_margin_all(6)
+	add_theme_stylebox_override("panel", sb)
+	var root := VBoxContainer.new()
+	add_child(root)
+	_build_list_view(root)
+	_build_auction_view(root)
+	_build_result_view(root)
+
+	_mgr = AuctionManager.new()
+	add_child(_mgr)
+	_mgr.bidder_arrived.connect(_on_arrived)
+	_mgr.round_started.connect(_on_round_started)
+	_mgr.bid_placed.connect(_on_bid)
+	_mgr.bidder_dropped.connect(_on_dropped)
+	_mgr.hype_used.connect(func(_k: int, text: String) -> void: _add_log(text))
+	_mgr.auction_finished.connect(_on_finished)
+
+
+# --- Open / close ------------------------------------------------------------
+
+func open(shop: Shop) -> void:
+	_shop = shop
+	GameState.modal_open = true
+	visible = true
+	_show_view(_list_view)
+	_selected = null
+	_refresh()
+
+
+func close() -> void:
+	visible = false
+	GameState.modal_open = false
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event.is_action_pressed("ui_cancel") and _list_view.visible:
+		close()
+		get_viewport().set_input_as_handled()
+	elif _auction_view.visible and event is InputEventKey and event.pressed and not event.echo:
+		var k := (event as InputEventKey).keycode
+		if k >= KEY_1 and k <= KEY_3:
+			_mgr.use_hype(k - KEY_1)
+
+
+func _show_view(v: Control) -> void:
+	_list_view.visible = v == _list_view
+	_auction_view.visible = v == _auction_view
+	_result_view.visible = v == _result_view
+
+
+# --- List view ---------------------------------------------------------------
+
+func _build_list_view(root: Control) -> void:
+	_list_view = VBoxContainer.new()
+	root.add_child(_list_view)
+	var head := Label.new()
+	head.text = "Your shop - choose a fish to auction   ([Esc] close)"
+	_list_view.add_child(head)
+	_tank_label = Label.new()
+	_tank_label.add_theme_color_override("font_color", Color("#8fe3f0"))
+	_list_view.add_child(_tank_label)
+
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 10)
+	_list_view.add_child(cols)
+	_item_list = ItemList.new()
+	_item_list.custom_minimum_size = Vector2(200, 170)
+	_item_list.item_selected.connect(_on_item_selected)
+	cols.add_child(_item_list)
+
+	var right := VBoxContainer.new()
+	right.custom_minimum_size = Vector2(230, 0)
+	cols.add_child(right)
+	_detail = Label.new()
+	_detail.custom_minimum_size = Vector2(230, 70)
+	right.add_child(_detail)
+	_open_spin = _spin_row(right, "Opening price")
+	_reserve_spin = _spin_row(right, "Reserve (min. you accept)")
+	_open_spin.value_changed.connect(func(v: float) -> void:
+		_reserve_spin.min_value = v
+		if _reserve_spin.value < v:
+			_reserve_spin.value = v)
+	_live_check = CheckBox.new()
+	_live_check.text = "List as live specimen"
+	right.add_child(_live_check)
+	_store_btn = Button.new()
+	_store_btn.pressed.connect(_on_store_pressed)
+	right.add_child(_store_btn)
+	_start_btn = Button.new()
+	_start_btn.text = "Start auction"
+	_start_btn.pressed.connect(_on_start_pressed)
+	right.add_child(_start_btn)
+
+
+func _spin_row(parent: Control, text: String) -> SpinBox:
+	var row := HBoxContainer.new()
+	parent.add_child(row)
+	var l := Label.new()
+	l.text = text
+	l.custom_minimum_size = Vector2(120, 0)
+	row.add_child(l)
+	var s := SpinBox.new()
+	s.min_value = 1
+	s.max_value = 99999
+	s.step = 1
+	s.value = 1
+	row.add_child(s)
+	return s
+
+
+func _refresh() -> void:
+	_records.assign(Inventory.catches)
+	_item_list.clear()
+	for r in _records:
+		var idx := _item_list.add_item("%s  %dg  %d%%%s" % [r.fish.display_name, r.fish.base_price,
+				roundi(r.freshness() * 100.0), "  [shop tank]" if r.in_good_tank else ""])
+		_item_list.set_item_custom_fg_color(idx, Rarity.color_of(r.fish.rarity))
+	_tank_label.text = "Carried %d/%d   Shop tank %d/%d   Demand today x%.2f" % [
+		Inventory.carried_count(), Inventory.carry_capacity,
+		Inventory.stored_count(), Inventory.good_tank_capacity,
+		GameState.demand_for(_shop.region_id)]
+	if _records.is_empty():
+		_selected = null
+	else:
+		var i := _records.find(_selected)
+		_select(maxi(i, 0), i < 0)
+	_update_detail()
+
+
+func _select(idx: int, reset_prices: bool) -> void:
+	_item_list.select(idx)
+	_selected = _records[idx]
+	if reset_prices:
+		var base := _selected.fish.base_price
+		_open_spin.value = maxi(1, roundi(base * 0.4))
+		_reserve_spin.min_value = _open_spin.value
+		_reserve_spin.value = maxi(int(_open_spin.value), roundi(base * 0.5))
+		_live_check.button_pressed = false
+
+
+func _on_item_selected(idx: int) -> void:
+	_select(idx, true)
+	_update_detail()
+
+
+func _update_detail() -> void:
+	var has := _selected != null
+	_start_btn.disabled = not has
+	_store_btn.disabled = not has
+	_open_spin.editable = has
+	_reserve_spin.editable = has
+	_live_check.disabled = not has
+	if not has:
+		_detail.text = "No fish to sell.\nCatch some first!"
+		_store_btn.text = "Move to shop tank"
+		return
+	var f := _selected.fish
+	var est := f.base_price * _selected.freshness() * GameState.demand_for(_shop.region_id)
+	_detail.text = "%s\n%s - %s\nBase %dg   Fresh %d%%\nEst. market value ~%dg" % [
+		f.display_name, Rarity.name_of(f.rarity), Element.name_of(f.element),
+		f.base_price, roundi(_selected.freshness() * 100.0), roundi(est)]
+	_detail.add_theme_color_override("font_color", Rarity.color_of(f.rarity))
+	_store_btn.text = "Take out of shop tank" if _selected.in_good_tank else "Move to shop tank (stays fresh)"
+
+
+func _on_store_pressed() -> void:
+	if _selected == null:
+		return
+	var ok := Inventory.take_from_shop_tank(_selected) if _selected.in_good_tank \
+			else Inventory.move_to_shop_tank(_selected)
+	if not ok:
+		GameState.notice.emit("No room in that tank.")
+	_refresh()
+
+
+func _on_start_pressed() -> void:
+	if _selected == null:
+		return
+	var opening := int(_open_spin.value)
+	var reserve := maxi(int(_reserve_spin.value), opening)
+	_clear_cards()
+	_log_lines.clear()
+	_log.text = ""
+	_title.text = "Auction: %s  (opening %dg, reserve %dg)" % [_selected.fish.display_name, opening, reserve]
+	_price.text = "Opening: %dg" % opening
+	_round_label.text = "Bidders are arriving..."
+	_timer_bar.value = 0
+	_mgr.start(_selected, opening, reserve, _live_check.button_pressed, _shop.region_id, _shop.bidder_slots())
+	_show_view(_auction_view)
+
+
+# --- Auction view ------------------------------------------------------------
+
+func _build_auction_view(root: Control) -> void:
+	_auction_view = VBoxContainer.new()
+	_auction_view.visible = false
+	root.add_child(_auction_view)
+	_title = Label.new()
+	_auction_view.add_child(_title)
+	_price = Label.new()
+	_price.add_theme_font_size_override("font_size", 20)
+	_price.add_theme_color_override("font_color", Color("#f5d93a"))
+	_price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_auction_view.add_child(_price)
+	_round_label = Label.new()
+	_round_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_auction_view.add_child(_round_label)
+	_timer_bar = ProgressBar.new()
+	_timer_bar.max_value = 1.0
+	_timer_bar.show_percentage = false
+	_timer_bar.custom_minimum_size = Vector2(0, 6)
+	_auction_view.add_child(_timer_bar)
+	_cards_row = HBoxContainer.new()
+	_cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_cards_row.custom_minimum_size = Vector2(0, 108)
+	_auction_view.add_child(_cards_row)
+	var hype_row := HBoxContainer.new()
+	hype_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	_auction_view.add_child(hype_row)
+	for k in AuctionManager.HYPE_NAMES.size():
+		var b := Button.new()
+		b.text = "[%d] %s" % [k + 1, AuctionManager.HYPE_NAMES[k]]
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func() -> void: _mgr.use_hype(k))
+		hype_row.add_child(b)
+		_hype_btns.append(b)
+	_log = Label.new()
+	_log.custom_minimum_size = Vector2(0, 40)
+	_log.add_theme_color_override("font_color", Color("#9aa0c0"))
+	_auction_view.add_child(_log)
+
+
+func _clear_cards() -> void:
+	for c in _cards_row.get_children():
+		c.queue_free()
+	_cards.clear()
+
+
+func _add_log(text: String) -> void:
+	_log_lines.append(text)
+	while _log_lines.size() > 3:
+		_log_lines.pop_front()
+	_log.text = "\n".join(_log_lines)
+
+
+func _process(_delta: float) -> void:
+	if not _auction_view.visible:
+		return
+	_timer_bar.value = _mgr.round_progress()
+	for k in _hype_btns.size():
+		_hype_btns[k].disabled = not _mgr.hype_available(k)
+
+
+func _on_arrived(b: AuctionBidder) -> void:
+	var card := BidderCard.new(b)
+	_cards[b] = card
+	_cards_row.add_child(card)
+	card.modulate.a = 0.0
+	create_tween().tween_property(card, "modulate:a", 1.0, 0.4)
+	_add_log("%s arrives (%s)." % [b.data.display_name, b.interest().to_lower()])
+
+
+func _on_round_started(i: int, total: int) -> void:
+	_round_label.text = "Round %d / %d%s" % [i, total, "   FINAL ROUND" if i == total else "   (hype before the final round!)"]
+
+
+func _on_bid(b: AuctionBidder, amount: int) -> void:
+	for other: AuctionBidder in _cards:
+		(_cards[other] as BidderCard).set_leader(other == b)
+	(_cards[b] as BidderCard).set_bid(amount)
+	_price.text = "%dg" % amount
+	_price.modulate = Color(1, 1, 0.5)
+	create_tween().tween_property(_price, "modulate", Color.WHITE, 0.3)
+	_add_log("%s bids %dg" % [b.data.display_name, amount])
+
+
+func _on_dropped(b: AuctionBidder) -> void:
+	if _cards.has(b):
+		(_cards[b] as BidderCard).set_out()
+		_add_log("%s drops out." % b.data.display_name)
+
+
+# --- Result view -------------------------------------------------------------
+
+func _build_result_view(root: Control) -> void:
+	_result_view = VBoxContainer.new()
+	_result_view.visible = false
+	_result_view.alignment = BoxContainer.ALIGNMENT_CENTER
+	_result_view.custom_minimum_size = Vector2(0, 220)
+	root.add_child(_result_view)
+	_result_head = Label.new()
+	_result_head.add_theme_font_size_override("font_size", 24)
+	_result_head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_result_view.add_child(_result_head)
+	_result_body = Label.new()
+	_result_body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_result_view.add_child(_result_body)
+	var btn := Button.new()
+	btn.text = "Continue"
+	btn.pressed.connect(func() -> void:
+		_show_view(_list_view)
+		_refresh())
+	_result_view.add_child(btn)
+
+
+func _on_finished(sale: AuctionSale) -> void:
+	if sale.sold:
+		_result_head.text = "SOLD!"
+		_result_head.add_theme_color_override("font_color", Color("#f5d93a"))
+		_result_body.text = "%s sold to the %s for %dg\nListing fee (5%%): -%dg\nYou earn %dg\n\nGold: %d" % [
+			sale.fish.display_name, sale.winner.data.display_name, sale.price, sale.fee, sale.net, GameState.gold]
+	else:
+		_result_head.text = "Unsold"
+		_result_head.add_theme_color_override("font_color", Color("#e8573a"))
+		if sale.winner == null:
+			_result_body.text = "Nobody bid on the %s.\nIt goes back in your tank." % sale.fish.display_name
+		else:
+			_result_body.text = "Top bid %dg was below your reserve (%dg).\nThe %s goes back in your tank." % [
+				sale.price, sale.reserve, sale.fish.display_name]
+	_result_head.scale = Vector2(1.4, 1.4)
+	_result_head.pivot_offset = _result_head.size / 2.0
+	create_tween().tween_property(_result_head, "scale", Vector2.ONE, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_show_view(_result_view)

@@ -1,0 +1,252 @@
+class_name AuctionManager
+extends Node
+## Runs one auction: list -> gather -> bid in 10-second rounds -> hype -> close.
+## Pure logic: the UI listens to the signals. `advance(delta)` is driven by
+## _process but can be called directly (tests fast-forward with it).
+
+signal bidder_arrived(bidder: AuctionBidder)
+signal round_started(round_index: int, round_count: int)
+signal bid_placed(bidder: AuctionBidder, amount: int)
+signal bidder_dropped(bidder: AuctionBidder)
+signal hype_used(kind: int, text: String)
+signal auction_finished(sale: AuctionSale)
+
+enum State { IDLE, GATHER, ROUNDS, DONE }
+enum Hype { DESCRIBE, SHOW_OFF, DRAMATIZE }
+
+const HYPE_NAMES: PackedStringArray = ["Describe", "Show off", "Dramatize"]
+const ROUND_TIME := 10.0
+const GATHER_TIME := 3.0
+const MIN_ROUNDS := 6
+const MAX_ROUNDS := 9
+const LISTING_FEE := 0.05
+
+var state: State = State.IDLE
+var record: CatchRecord
+var fish: FishData
+var opening := 0
+var reserve := 0
+var live := false
+var bidders: Array[AuctionBidder] = []
+var leader: AuctionBidder
+var current_price := 0
+var round_index := 0
+var round_count := 0
+var elapsed := 0.0
+
+var _t := 0.0
+var _round_t := 0.0
+var _arrivals: Array = []  # of Evt
+var _events: Array = []    # of Evt
+var _hype_used: Array[bool] = [false, false, false]
+var _demand := 1.0
+
+
+class Evt extends RefCounted:
+	var t: float
+	var bidder: AuctionBidder
+
+	func _init(p_t: float, p_b: AuctionBidder) -> void:
+		t = p_t
+		bidder = p_b
+
+
+func _process(delta: float) -> void:
+	advance(delta)
+
+
+func start(rec: CatchRecord, opening_price: int, reserve_price: int, as_live: bool, region_id: StringName, slots: int) -> void:
+	record = rec
+	fish = rec.fish
+	opening = maxi(1, opening_price)
+	reserve = maxi(opening, reserve_price)
+	live = as_live
+	leader = null
+	current_price = opening
+	round_index = 0
+	round_count = randi_range(MIN_ROUNDS, MAX_ROUNDS)
+	elapsed = 0.0
+	_t = 0.0
+	_events.clear()
+	_hype_used = [false, false, false]
+	_demand = GameState.demand_for(region_id)
+	_gather(slots)
+	state = State.GATHER
+
+
+func _gather(slots: int) -> void:
+	bidders.clear()
+	_arrivals.clear()
+	var chance := clampf(0.55 + GameState.reputation * 0.5 + _time_bonus(), 0.3, 1.0)
+	var n := 0
+	for i in slots:
+		if randf() < chance:
+			n += 1
+	n = maxi(n, 1)
+	var pool := GameState.current_region.bidder_ids
+	for i in n:
+		var data := BidderDatabase.get_by_id(pool.pick_random())
+		var b := AuctionBidder.new()
+		b.setup(data, fish, record.freshness(), _demand, live)
+		bidders.append(b)
+		_arrivals.append(Evt.new(float(i + 1) * GATHER_TIME / float(n + 1), b))
+
+
+## Evenings draw crowds, the dead of night doesn't.
+func _time_bonus() -> float:
+	var h := GameState.hour()
+	if h >= 18.0 and h < 22.0:
+		return 0.15
+	if h >= 10.0 and h < 18.0:
+		return 0.1
+	if h >= 22.0 or h < 6.0:
+		return -0.2
+	return 0.0
+
+
+func advance(delta: float) -> void:
+	match state:
+		State.GATHER:
+			_t += delta
+			elapsed += delta
+			while not _arrivals.is_empty() and _arrivals[0].t <= _t:
+				bidder_arrived.emit(_arrivals.pop_front().bidder)
+			if _t >= GATHER_TIME:
+				_begin_round(1)
+		State.ROUNDS:
+			_round_t += delta
+			elapsed += delta
+			while not _events.is_empty() and _events[0].t <= _round_t:
+				_run_event(_events.pop_front())
+			if _round_t >= ROUND_TIME:
+				if round_index >= round_count or _nobody_can_raise():
+					_close()
+				else:
+					_begin_round(round_index + 1)
+
+
+func round_progress() -> float:
+	return clampf(_round_t / ROUND_TIME, 0.0, 1.0) if state == State.ROUNDS else 0.0
+
+
+func _min_increment() -> int:
+	return maxi(1, roundi(current_price * 0.03))
+
+
+func _bid_floor() -> int:
+	return current_price + _min_increment() if leader != null else opening
+
+
+func _can_raise(b: AuctionBidder) -> bool:
+	return b != leader and b.max_bid >= _bid_floor()
+
+
+func _nobody_can_raise() -> bool:
+	for b in bidders:
+		if _can_raise(b):
+			return false
+	return true
+
+
+func _begin_round(i: int) -> void:
+	round_index = i
+	_round_t = 0.0
+	_events.clear()
+	state = State.ROUNDS
+	var frac := float(i - 1) / float(maxi(round_count - 1, 1))
+	for b in bidders:
+		if b.active and b != leader and b.max_bid < _bid_floor():
+			b.active = false
+			bidder_dropped.emit(b)
+		if not b.active or b == leader:
+			continue
+		# Early bidders fade as the auction goes on; late bidders wake up.
+		var p := lerpf(lerpf(0.9, 0.4, frac), lerpf(0.35, 0.95, frac), b.data.lateness)
+		if randf() > p:
+			continue
+		var t := lerpf(randf_range(0.5, 5.0), randf_range(5.0, 9.5), b.data.lateness)
+		_events.append(Evt.new(t, b))
+	_events.sort_custom(func(a: Evt, c: Evt) -> bool: return a.t < c.t)
+	round_started.emit(i, round_count)
+
+
+func _run_event(e: Evt) -> void:
+	var b := e.bidder
+	if not b.active or b == leader:
+		return
+	var floor_price := _bid_floor()
+	if b.max_bid < floor_price:
+		b.active = false
+		bidder_dropped.emit(b)
+		return
+	var pct := lerpf(0.05, 0.12, b.data.aggression) + randf_range(0.0, 0.04)
+	var target := maxi(floor_price, ceili(current_price * (1.0 + pct)))
+	if leader == null:
+		target = maxi(opening, ceili(opening * (1.0 + randf_range(0.0, pct))))
+	var amount := mini(b.max_bid, target)
+	current_price = amount
+	leader = b
+	b.last_bid = amount
+	bid_placed.emit(b, amount)
+
+
+# --- Hype --------------------------------------------------------------------
+
+## Hype can be used once each, during the rounds, but not in the final round.
+func hype_available(kind: int) -> bool:
+	return state == State.ROUNDS and round_index < round_count and not _hype_used[kind]
+
+
+func use_hype(kind: int) -> String:
+	if not hype_available(kind):
+		return ""
+	_hype_used[kind] = true
+	var text := ""
+	match kind:
+		Hype.DESCRIBE:
+			_hype_all(1.05, [])
+			text = "You describe the %s in loving detail. (+5%%)" % fish.display_name
+		Hype.SHOW_OFF:
+			_hype_all(1.08, [BidderData.Kind.COLLECTOR, BidderData.Kind.AQUARIUM_OWNER])
+			text = "You show off the catch! Collectors and aquarists lean in. (+8%)"
+		Hype.DRAMATIZE:
+			if randf() < 0.7:
+				_hype_all(1.12, [])
+				text = "You tell a thrilling tale of the fight! (+12%)"
+			else:
+				_hype_all(0.96, [])
+				text = "Your story falls flat... (-4%)"
+	hype_used.emit(kind, text)
+	return text
+
+
+func _hype_all(factor: float, only_kinds: Array) -> void:
+	for b in bidders:
+		if only_kinds.is_empty() or b.data.kind in only_kinds:
+			b.apply_hype(factor)
+		# A bidder priced out earlier may jump back in.
+		if not b.active and b.max_bid >= _bid_floor():
+			b.active = true
+
+
+# --- Close -------------------------------------------------------------------
+
+func _close() -> void:
+	state = State.DONE
+	var sale := AuctionSale.new()
+	sale.fish = fish
+	sale.record = record
+	sale.opening = opening
+	sale.reserve = reserve
+	sale.rounds = round_index
+	sale.winner = leader
+	sale.price = current_price if leader != null else 0
+	sale.sold = leader != null and current_price >= reserve
+	if sale.sold:
+		sale.fee = roundi(sale.price * LISTING_FEE)
+		sale.net = sale.price - sale.fee
+		GameState.gold += sale.net
+		Inventory.remove_catch(record)
+		GameState.reputation += 0.02 + (0.02 if sale.price > fish.base_price else 0.0)
+	auction_finished.emit(sale)
+	GameState.auction_finished.emit(sale)

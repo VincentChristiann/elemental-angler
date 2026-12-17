@@ -6,6 +6,8 @@ const VIEW := Vector2(480, 270)
 const POPUP_TIME := 3.5
 
 var _fisher: FishingController
+var _player: Player
+var _shop_menu: ShopMenu
 var _root: Control
 var _top_label: Label
 var _prompt: Label
@@ -40,28 +42,32 @@ func _ready() -> void:
 	_root.add_child(_meters)
 
 	_top_label = _label(Vector2(6, 4))
-	_prompt = _label(Vector2(0, 236))
-	_prompt.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_prompt.offset_top = -36
-	_prompt.offset_bottom = -22
+	# Full-width labels with centred text: robust at the fixed 480x270 viewport.
+	_prompt = _label(Vector2(0, 244))
+	_prompt.custom_minimum_size = Vector2(VIEW.x, 14)
+	_prompt.size = Vector2(VIEW.x, 14)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice = _label(Vector2(0, 24))
-	_notice.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_notice.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_notice.offset_top = 24
+	_notice.custom_minimum_size = Vector2(VIEW.x, 14)
+	_notice.size = Vector2(VIEW.x, 14)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.add_theme_color_override("font_color", Color("#ffd27a"))
 
 	_build_popup()
 	_build_list()
+	_shop_menu = ShopMenu.new()
+	_root.add_child(_shop_menu)
+	GameState.notice.connect(show_notice)
+	GameState.shop_opened.connect(func(shop: Node) -> void: _shop_menu.open(shop as Shop))
 
 	GameState.gold_changed.connect(func(_g: int) -> void: _refresh_top())
 	GameState.day_changed.connect(func(_d: int) -> void: _refresh_top())
 	_refresh_top()
 
 
-func bind(fisher: FishingController) -> void:
+func bind(player: Player) -> void:
+	_player = player
+	var fisher := player.fishing
 	_fisher = fisher
 	_meters.fisher = fisher
 	fisher.notice.connect(show_notice)
@@ -76,7 +82,8 @@ func show_notice(text: String) -> void:
 
 
 func _process(delta: float) -> void:
-	if Input.is_action_just_pressed("toggle_catches"):
+	_refresh_top()
+	if Input.is_action_just_pressed("toggle_catches") and not GameState.modal_open:
 		_toggle_list()
 	if _notice_t > 0.0:
 		_notice_t -= delta
@@ -87,12 +94,14 @@ func _process(delta: float) -> void:
 			_popup.visible = false
 	if _fisher != null:
 		_prompt.text = _prompt_text()
-		_fisher.input_locked = _list.visible
+		_fisher.input_locked = _list.visible or GameState.modal_open
 
 
 func _prompt_text() -> String:
 	match _fisher.state:
 		FishingController.State.IDLE:
+			if _player != null and _player.current_interactable != null:
+				return "[F] %s   |   [Space] cast   |   [Tab] catches" % _player.current_interactable.call("prompt_text")
 			return "Face the water and hold [Space] to cast   |   [Tab] catches"
 		FishingController.State.CHARGING:
 			return "Release to cast!"
@@ -109,7 +118,9 @@ func _prompt_text() -> String:
 
 func _refresh_top() -> void:
 	var region := GameState.current_region.display_name if GameState.current_region else ""
-	_top_label.text = "%s   Gold: %d   Day %d" % [region, GameState.gold, GameState.day]
+	_top_label.text = "%s   Gold: %d   Day %d %s   Demand x%.2f   Carried %d/%d" % [
+		region, GameState.gold, GameState.day, GameState.clock_text(),
+		GameState.demand_for(&"coral_isles"), Inventory.carried_count(), Inventory.carry_capacity]
 
 
 # --- Catch popup -------------------------------------------------------------
@@ -117,9 +128,6 @@ func _refresh_top() -> void:
 func _build_popup() -> void:
 	_popup = PanelContainer.new()
 	_popup.visible = false
-	_popup.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_popup.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_popup.offset_top = 50
 	_root.add_child(_popup)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -144,8 +152,8 @@ func _show_catch(fish: FishData) -> void:
 	_popup_info.text = "%s  -  %s" % [Rarity.name_of(fish.rarity), Element.name_of(fish.element)]
 	_popup_price.text = "Base price: %d gold" % fish.base_price
 	_popup_essence.text = "+%d %s essence" % [fish.essence_value(), Element.name_of(fish.element)]
-	_popup.reset_size()
 	_popup.visible = true
+	_place(_popup, 50.0)
 	_popup_t = POPUP_TIME
 
 
@@ -154,9 +162,6 @@ func _show_catch(fish: FishData) -> void:
 func _build_list() -> void:
 	_list = PanelContainer.new()
 	_list.visible = false
-	_list.set_anchors_preset(Control.PRESET_CENTER)
-	_list.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_list.grow_vertical = Control.GROW_DIRECTION_BOTH
 	_root.add_child(_list)
 	var col := VBoxContainer.new()
 	_list.add_child(col)
@@ -178,6 +183,7 @@ func _toggle_list() -> void:
 	_list.visible = not _list.visible
 	if _list.visible:
 		_refresh_list()
+		_place(_list, 40.0)
 
 
 func _refresh_list() -> void:
@@ -197,7 +203,7 @@ func _refresh_list() -> void:
 		row.add_child(icon)
 		var l := Label.new()
 		l.text = "%s  %dg  fresh %d%%" % [rec.fish.display_name, rec.fish.base_price,
-				roundi(rec.freshness(GameState.day) * 100.0)]
+				roundi(rec.freshness() * 100.0)]
 		l.add_theme_color_override("font_color", Rarity.color_of(rec.fish.rarity))
 		row.add_child(l)
 		_list_rows.add_child(row)
@@ -209,6 +215,12 @@ func _refresh_list() -> void:
 
 
 # --- Helpers -----------------------------------------------------------------
+
+## Centre a panel horizontally at the given y, sized to its content.
+func _place(panel: Control, y: float) -> void:
+	panel.size = panel.get_combined_minimum_size()
+	panel.position = Vector2((VIEW.x - panel.size.x) / 2.0, y)
+
 
 func _label(pos: Vector2) -> Label:
 	var l := Label.new()
@@ -224,7 +236,7 @@ func _make_theme() -> Theme:
 	t.set_color("font_outline_color", "Label", Color("#1b1b2f"))
 	t.set_constant("outline_size", "Label", 3)
 	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.09, 0.17, 0.94)
+	sb.bg_color = Color(0.08, 0.09, 0.17, 0.98)
 	sb.border_color = Color("#3a4470")
 	sb.set_border_width_all(1)
 	sb.set_content_margin_all(6)

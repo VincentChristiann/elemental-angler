@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="BidderData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/bidder_data.gd" id="1_bidder"]
+
+[resource]
+script = ExtResource("1_bidder")
+id = &"chef"
+display_name = "Chef"
+kind = 1
+color = Color(0.95, 0.95, 0.95, 1)
+budget_min = 80
+budget_max = 800
+lateness = 0.1
+aggression = 0.35
+description = "Wants volume. Bids early. Avoids Toxic and Void."

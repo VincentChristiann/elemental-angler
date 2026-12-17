@@ -13,6 +13,8 @@ const DOCK_LENGTH := 7
 
 var layer: TileMapLayer
 var spawn_position := Vector2.ZERO
+## Bottom-centre of the plot where the player can build a shop.
+var shop_position := Vector2.ZERO
 var pixel_rect := Rect2(Vector2.ZERO, Vector2(MAP_SIZE * TILE))
 
 var _grid: Dictionary = {}  # Vector2i -> Tile
@@ -66,6 +68,7 @@ func _generate_layout() -> void:
 		_grid[Vector2i(DOCK_X - 1, shore_y + i)] = Tile.DOCK
 		_grid[Vector2i(DOCK_X, shore_y + i)] = Tile.DOCK
 	spawn_position = Vector2(DOCK_X * TILE + TILE / 2.0, (shore_y - 1) * TILE + TILE / 2.0)
+	shop_position = Vector2((DOCK_X - 5) * TILE + TILE / 2.0, (shore_y - 3) * TILE + TILE)
 
 
 # --- Placeholder tileset -----------------------------------------------------

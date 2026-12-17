@@ -1,0 +1,59 @@
+class_name AuctionBidder
+extends RefCounted
+## One bidder at one auction. Valuation follows the GDD:
+##   V = P_base x F x T x D x M
+
+var data: BidderData
+var budget := 0
+var mood := 1.0                  # M: 0.9..1.1, random per auction
+var taste := 1.0                 # T
+var collection: Array[int] = []  # Collector only: elements they collect
+var valuation := 0.0             # V
+var max_bid := 0                 # min(V, budget)
+var active := true
+var last_bid := 0
+
+
+func setup(p_data: BidderData, fish: FishData, freshness: float, demand: float, live: bool) -> void:
+	data = p_data
+	budget = randi_range(data.budget_min, data.budget_max)
+	mood = randf_range(0.9, 1.1)
+	if data.kind == BidderData.Kind.COLLECTOR:
+		# One in three collectors happens to collect this fish's element.
+		if randf() < 0.35:
+			collection.append(fish.element)
+		while collection.size() < 2:
+			var e := randi_range(0, Element.NAMES.size() - 1)
+			if e not in collection:
+				collection.append(e)
+	taste = taste_for(data.kind, fish, collection, live)
+	valuation = float(fish.base_price) * freshness * taste * demand * mood
+	max_bid = mini(int(valuation), budget)
+
+
+static func taste_for(kind: BidderData.Kind, fish: FishData, collection_elements: Array[int], live: bool) -> float:
+	match kind:
+		BidderData.Kind.COLLECTOR:
+			return 1.6 if fish.element in collection_elements else 0.8
+		BidderData.Kind.CHEF:
+			var t := 0.4 if fish.element in [Element.Type.TOXIC, Element.Type.VOID] else 1.0
+			return t * (0.85 if live else 1.0)  # chefs would rather not pay for a live fish
+		BidderData.Kind.AQUARIUM_OWNER:
+			var t := 1.3 if fish.rarity >= Rarity.Type.RARE else 1.0
+			return t * (1.15 if live else 1.0)
+	return 1.0
+
+
+## Multiply valuation (hype), keeping the budget cap.
+func apply_hype(factor: float) -> void:
+	valuation *= factor
+	max_bid = mini(int(valuation), budget)
+
+
+## A hint the player can read before bidding starts.
+func interest() -> String:
+	if taste >= 1.25:
+		return "Eager"
+	if taste >= 0.9:
+		return "Interested"
+	return "Lukewarm"

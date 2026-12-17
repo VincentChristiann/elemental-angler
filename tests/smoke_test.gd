@@ -21,7 +21,7 @@ func _ready() -> void:
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child(main)
 	await _wait(3)
-	var player: Player = main.get_child(1) as Player
+	var player: Player = main.get_node("Player") as Player
 	var map: IslandMap = get_tree().get_first_node_in_group("island_map") as IslandMap
 	var fisher: FishingController = player.fishing
 
@@ -44,6 +44,7 @@ func _ready() -> void:
 	Input.action_press("move_down")
 	await _wait(60 * 12)
 	Input.action_release("move_down")
+	GameState.gold = 0
 	_check(map.depth_at(player.global_position) == -1, "player never ends up in water")
 	_check(player.facing == Vector2.DOWN, "player faces down after walking down")
 

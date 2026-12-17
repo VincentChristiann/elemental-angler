@@ -1,16 +1,61 @@
 extends Node
-## Autoload: tanks (catch list), freshness and essence.
+## Autoload: tanks (carried + shop tank), freshness decay and essence.
 
 signal catch_added(record: CatchRecord)
+signal tanks_changed
 signal essence_changed(element: int, amount: int)
 
+## Fish you carry with you. Full = you cannot cast until you sell or store.
+var carry_capacity := 6
+## Slots in the shop's good tank (only reachable at the shop).
+var good_tank_capacity := 4
 var catches: Array[CatchRecord] = []
 ## Element.Type -> banked essence.
 var essence: Dictionary = {}
 
+var _last_day := 1
+
 
 func _ready() -> void:
 	GameState.fish_caught.connect(_on_fish_caught)
+	GameState.day_changed.connect(_on_day_changed)
+
+
+func carried_count() -> int:
+	var n := 0
+	for r in catches:
+		if not r.in_good_tank:
+			n += 1
+	return n
+
+
+func stored_count() -> int:
+	return catches.size() - carried_count()
+
+
+func can_carry_more() -> bool:
+	return carried_count() < carry_capacity
+
+
+func move_to_shop_tank(rec: CatchRecord) -> bool:
+	if rec.in_good_tank or stored_count() >= good_tank_capacity:
+		return false
+	rec.in_good_tank = true
+	tanks_changed.emit()
+	return true
+
+
+func take_from_shop_tank(rec: CatchRecord) -> bool:
+	if not rec.in_good_tank or not can_carry_more():
+		return false
+	rec.in_good_tank = false
+	tanks_changed.emit()
+	return true
+
+
+func remove_catch(rec: CatchRecord) -> void:
+	catches.erase(rec)
+	tanks_changed.emit()
 
 
 func essence_of(element: int) -> int:
@@ -22,4 +67,16 @@ func _on_fish_caught(fish: FishData) -> void:
 	catches.append(record)
 	essence[fish.element] = essence_of(fish.element) + fish.essence_value()
 	catch_added.emit(record)
+	tanks_changed.emit()
 	essence_changed.emit(fish.element, essence_of(fish.element))
+
+
+## Ages carried fish by the days that actually passed (travel can skip several).
+func _on_day_changed(day: int) -> void:
+	var elapsed := day - _last_day
+	_last_day = day
+	if elapsed <= 0:
+		return
+	for r in catches:
+		if not r.in_good_tank:
+			r.days_outside += elapsed

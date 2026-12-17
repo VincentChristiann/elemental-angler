@@ -5,6 +5,8 @@ extends CharacterBody2D
 const SPEED := 70.0
 
 var facing := Vector2.DOWN
+## Nearest node in group "interactable" within its interact_range (or null).
+var current_interactable: Node2D
 var _walk_t := 0.0
 var _moving := false
 
@@ -14,7 +16,7 @@ var _moving := false
 
 func _physics_process(delta: float) -> void:
 	var dir := Vector2.ZERO
-	if not fishing.blocks_movement():
+	if not fishing.blocks_movement() and not GameState.modal_open:
 		dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	velocity = dir * SPEED
 	_moving = dir != Vector2.ZERO
@@ -25,7 +27,21 @@ func _physics_process(delta: float) -> void:
 			facing = Vector2(0.0, signf(dir.y))
 		_walk_t += delta
 	move_and_slide()
+	_update_interactable()
+	if Input.is_action_just_pressed("interact") and current_interactable != null \
+			and not fishing.blocks_movement() and not fishing.input_locked and not GameState.modal_open:
+		current_interactable.call("interact", self)
 	queue_redraw()
+
+
+func _update_interactable() -> void:
+	current_interactable = null
+	var best := INF
+	for n: Node2D in get_tree().get_nodes_in_group("interactable"):
+		var d := global_position.distance_to(n.global_position)
+		if d <= float(n.get("interact_range")) and d < best:
+			best = d
+			current_interactable = n
 
 
 func set_camera_limits(rect: Rect2) -> void:
