@@ -2,14 +2,13 @@
 
 Top-down 2D pixel-art open-world game: travel the globe, catch elemental sea
 creatures, sell them at auctions in shops you set up yourself, and absorb
-elemental powers. Built with **Godot 4.x** (GDScript). See the Game Design
+elemental powers. Built with **Godot 4.8** (GDScript). See the Game Design
 Document for the full vision; this repo follows its roadmap milestone by
 milestone.
 
 ## Run
 
-Open the folder in Godot 4.4+ (4.8 works; it may offer to upgrade the project
-file) and press **F5**.
+Open the folder in Godot 4.8 and press **F5**. (Project targets 4.8; tested headless on 4.8.)
 
 | Key | Action |
 | --- | --- |
