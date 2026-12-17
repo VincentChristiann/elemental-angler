@@ -479,5 +479,79 @@ func _ready() -> void:
 	SaveSystem.enabled = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a1_test_save2.json"))
 
+	# --- A1.7 Character creation
+	_reset()
+	_check(Character.BODY_NAMES.size() == 3 and Character.SKIN_TONES.size() == 8 and Character.HAIR_STYLES.size() == 10 \
+			and Character.HAIR_COLORS.size() == 12 and Character.OUTFITS.size() == 6 and Character.HAT_NAMES.size() == 6, "look options: 3 bodies, 8 skins, 10 hair styles, 12 hair colours, 6 outfits, 6 hats")
+	_check(Character.ORIGIN_ORDER.size() == 5 and Character.START_ELEMENTS.size() == 5 \
+			and E.TOXIC not in Character.START_ELEMENTS and E.VOID not in Character.START_ELEMENTS, "five origins; Toxic and Void can't be a starting element")
+	var bad := Character.sanitize({"body": 99, "skin": -4, "hair": 50, "hat": 77, "origin": "pirate", "element": E.VOID, "name": "   "})
+	_check(bad["body"] == 2 and bad["skin"] == 0 and bad["hair"] == 9 and bad["hat"] == 5 and bad["origin"] == "dockhand" and bad["element"] == E.WATER and bad["name"] == "Angler", "sanitize clamps a broken character")
+	_check(Character.sanitize({"name": "A very very long fisher name"})["name"].length() == 16, "names are capped at 16 characters")
+	_check(not GameState.has_character() and GameState.origin() == &"", "no character before creation")
+	GameState.apply_character({"name": "Rhea", "origin": "merchant", "element": E.EARTH, "hat": 3})
+	_check(GameState.has_character() and GameState.player_name() == "Rhea" and GameState.gold == 400, "Merchant's heir starts with +100 Fish Coins")
+	_check(GameState.attuned(E.EARTH) and E.EARTH in GameState.active_elements, "the starting element is attuned for free and switched on")
+	_check(GameState.power_for(E.EARTH, 1) != null and GameState.power_for(E.EARTH, 2) != null and GameState.power_for(E.EARTH, 3) != null, "Earth now has a three-power tree")
+	_check(GameState.debuff_countered(&"static_field"), "an active Earth power clears the static field")
+	_check(GameState.tree_elements().size() == 6, "six element trees")
+	# Merchant: one extra round at the first shop only
+	GameState.gold = 5000
+	GameState.buy_shop(&"coral_isles", 0)
+	var m1 := AuctionManager.new()
+	var rec_m := CatchRecord.new(FishDatabase.get_by_id(&"ripple_guppy"), 1)
+	seed(5)
+	m1.start(rec_m, 10, 10, false, &"coral_isles", 3)
+	var with_origin := m1.round_count
+	GameState.character["origin"] = "dockhand"
+	seed(5)
+	m1.start(rec_m, 10, 10, false, &"coral_isles", 3)
+	_check(with_origin == m1.round_count + 1, "Merchant's heir: bidders stay one extra round at the first shop")
+	GameState.character["origin"] = "merchant"
+	seed(5)
+	m1.start(rec_m, 10, 10, false, &"ember_coast", 3)
+	var elsewhere := m1.round_count
+	GameState.character["origin"] = "dockhand"
+	seed(5)
+	m1.start(rec_m, 10, 10, false, &"ember_coast", 3)
+	_check(elsewhere == m1.round_count, "...but not at other regions")
+	m1.free()
+	# Dockhand
+	var fo := FishingController.new()
+	GameState.character["origin"] = "diver"
+	var snap_plain := fo.snap_time()
+	GameState.character["origin"] = "dockhand"
+	_check(is_equal_approx(fo.snap_time(), snap_plain * 1.1), "Dockhand: the line holds 10%% longer")
+	# Diver
+	var win_plain := GameState.hook_window_bonus()
+	GameState.character["origin"] = "diver"
+	_check(is_equal_approx(GameState.hook_window_bonus(), win_plain + 0.1), "Island diver: +0.1 s hook window")
+	# Storm chaser
+	var pick := FishingController.new()
+	var spark := FishDatabase.get_by_id(&"voltfin_sardine")
+	var ember := FishDatabase.get_by_id(&"cinder_minnow")
+	GameState.character["origin"] = "storm_chaser"
+	_check(is_equal_approx(pick.origin_bite_mult(spark), 1.1) and is_equal_approx(pick.origin_bite_mult(FishDatabase.get_by_id(&"ripple_guppy")), 1.1) and pick.origin_bite_mult(ember) == 1.0, "Storm chaser: Lightning and Water fish bite 10%% more often")
+	GameState.character["origin"] = "dockhand"
+	_check(pick.origin_bite_mult(spark) == 1.0, "other origins have no bite bonus")
+	# Scholar
+	_check(E.LIGHTNING in Element.weaknesses_of(E.WATER) and E.FIRE not in Element.weaknesses_of(E.WATER) and Element.weaknesses_of(E.VOID).is_empty(), "weakness lookup follows the element ring")
+	# Earth powers
+	GameState.character = {}
+	GameState.unlocked_powers = [GameState.power_for(E.EARTH, 1).id, GameState.power_for(E.EARTH, 2).id]
+	GameState.active_elements = [E.EARTH]
+	_check(GameState.travel_fuel(GameState.regions[&"ember_coast"]) == roundi(GameState.regions[&"ember_coast"].travel_fuel * 0.75), "Anchor Haul: sailing burns 25%% less fuel")
+	# Save keeps the character
+	GameState.apply_character({"name": "Quill", "origin": "scholar", "element": E.ICE, "skin": 5, "hair": 7})
+	SaveSystem.enabled = true
+	SaveSystem.save_path = "user://a1_test_save3.json"
+	SaveSystem.save_game()
+	GameState.reset()
+	_check(not GameState.has_character(), "a new game starts without a character")
+	SaveSystem.load_game()
+	_check(GameState.player_name() == "Quill" and GameState.origin() == &"scholar" and GameState.character["skin"] == 5 and GameState.character["hair"] == 7, "the character survives a save")
+	SaveSystem.enabled = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a1_test_save3.json"))
+
 	print("RESULT: %s" % ("OK" if _fails == 0 else "%d FAILED" % _fails))
 	get_tree().quit(1 if _fails > 0 else 0)

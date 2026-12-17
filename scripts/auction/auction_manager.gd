@@ -77,6 +77,8 @@ func start(rec: CatchRecord, opening_price: int, reserve_price: int, as_live: bo
 	round_count = randi_range(MIN_ROUNDS, MAX_ROUNDS)
 	if GameState.power_active(&"smooth_talker"):
 		round_count += 1  # bidders stay for one extra round
+	if GameState.origin() == &"merchant" and not GameState.owned_shops.is_empty() and GameState.owned_shops[0] == region_id:
+		round_count += 1  # Merchant's heir: bidders linger at your first shop
 	elapsed = 0.0
 	_t = 0.0
 	_events.clear()
@@ -226,7 +228,8 @@ func _run_event(e: Evt) -> void:
 		pct += 0.08  # first-round bids rise faster
 	var target := maxi(floor_price, ceili(current_price * (1.0 + pct)))
 	if leader == null:
-		target = maxi(opening, ceili(opening * (1.0 + randf_range(0.0, pct))))
+		var lift := randf_range(0.1, 0.15) if GameState.power_active(&"appraisers_eye") else randf_range(0.0, pct)
+		target = maxi(opening, ceili(opening * (1.0 + lift)))
 	var amount := mini(b.max_bid, target)
 	current_price = amount
 	leader = b

@@ -97,6 +97,7 @@ func save_game() -> bool:
 		"rod_family": String(GameState.rod_family),
 		"rift_step_day": GameState.rift_step_day,
 		"tutorial_step": GameState.tutorial_step,
+		"character": GameState.character,
 		"prism_tide_until": WorldState.prism_tide_until,
 		"weather": String(WorldState.weather),
 		"weather_until": WorldState.weather_until,
@@ -195,6 +196,7 @@ func load_game() -> bool:
 		GameState.owned_rods.append({"tier": GameState.rod.tier, "family": GameState.rod_family})
 
 	GameState.rift_step_day = int(d.get("rift_step_day", -1))
+	GameState.character = Character.sanitize(d["character"]) if d.has("character") else {}
 	GameState.tutorial_step = int(d.get("tutorial_step", -1))  # saves from before the tutorial: no tips
 	if GameState.boat != null:
 		GameState.discover_region(&"ember_coast")  # saves from before the world map existed

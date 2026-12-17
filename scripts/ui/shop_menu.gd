@@ -176,11 +176,11 @@ func _build_staff_view(root: Control) -> void:
 	scroll.add_child(_staff_rows)
 
 
-func _label(text: String, color := Color.WHITE, size := 0) -> Label:
+func _label(text: String, color := Color.WHITE, size := 0, width := 430) -> Label:
 	var l := Label.new()
 	l.text = text
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.custom_minimum_size = Vector2(430, 0)
+	l.custom_minimum_size = Vector2(width, 0)
 	l.add_theme_color_override("font_color", color)
 	if size > 0:
 		l.add_theme_font_size_override("font_size", size)
@@ -227,14 +227,14 @@ func _refresh_staff() -> void:
 			Color("#6cc060") if status == &"working" else Color("#9aa0c0")))
 	var row := HBoxContainer.new()
 	_staff_rows.add_child(row)
-	row.add_child(_label("Reserve (% of base):", Color.WHITE, 8))
+	row.add_child(_label("Reserve (% of base):", Color.WHITE, 8, 110))
 	var res := SpinBox.new()
 	res.min_value = 20
 	res.max_value = 150
 	res.step = 5
 	res.value = roundi(float(a["reserve_pct"]) * 100.0)
 	row.add_child(res)
-	row.add_child(_label("Sell up to:", Color.WHITE, 8))
+	row.add_child(_label("Sell up to:", Color.WHITE, 8, 60))
 	var cap := OptionButton.new()
 	for r in range(0, t.max_rarity + 1):
 		cap.add_item(Rarity.name_of(r), r)
@@ -242,7 +242,7 @@ func _refresh_staff() -> void:
 	row.add_child(cap)
 	var row2 := HBoxContainer.new()
 	_staff_rows.add_child(row2)
-	row2.add_child(_label("Wage cut (%):", Color.WHITE, 8))
+	row2.add_child(_label("Wage cut (%):", Color.WHITE, 8, 110))
 	var wage := SpinBox.new()
 	wage.min_value = t.wage_cut * Auctioneers.WAGE_MIN_MULT * 100.0
 	wage.max_value = t.wage_cut * Auctioneers.WAGE_MAX_MULT * 100.0

@@ -241,6 +241,13 @@ func _show_catch(fish: FishData) -> void:
 	_popup_info.text = "%s  -  %s" % [Rarity.name_of(fish.rarity), fish.element_text()]
 	_popup_price.text = "Base price: %d Fish Coins%s" % [roundi(fish.base_price * vd.price_mult), "" if vd.id == &"standard" else "  (%s x%s)" % [vd.display_name, str(vd.price_mult)]]
 	_popup_essence.text = "+%d %s essence" % [fish.essence_value(), fish.element_text()]
+	if GameState.origin() == &"scholar" and not GameState.species_caught.has(fish.id):
+		var weak: PackedStringArray = []  # Scholar: first catches reveal the element weakness
+		for e in fish.elements():
+			for w in Element.weaknesses_of(e):
+				if Element.name_of(w) not in weak:
+					weak.append(Element.name_of(w))
+		_popup_essence.text += "\nWeak to: %s" % (", ".join(weak) if not weak.is_empty() else "nothing (Void)")
 	_popup.visible = true
 	_place(_popup, 50.0)
 	_popup_t = POPUP_TIME

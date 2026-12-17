@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"appraisers_eye"
+element = 2
+tier = 3
+display_name = "Appraiser's Eye"
+description = "The first bid of an auction lands 10-15% over your opening price."
+cost = 80
+effect = &"appraisers_eye"
+implemented = true

@@ -33,6 +33,8 @@ func _ready() -> void:
 	hud = Hud.new()
 	add_child(hud)
 	hud.bind(player)
+	if SaveSystem.enabled and not GameState.has_character():
+		_open_character_creator()
 
 	# Day/night tint keyed by hour of day (stops while a menu is open).
 	_tint_gradient.offsets = PackedFloat32Array([0.0, 0.2, 0.3, 0.4, 0.7, 0.8, 0.88, 1.0])
@@ -54,6 +56,22 @@ func _ready() -> void:
 	fade_layer.add_child(_fade)
 
 	GameState.region_changed.connect(_on_region_changed)
+
+
+## New game: shows the character creator over the world, then applies the result.
+func _open_character_creator() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 30
+	add_child(layer)
+	var creator := CharacterCreator.new()
+	layer.add_child(creator)
+	GameState.modal_open = true
+	creator.finished.connect(func(c: Dictionary) -> void:
+		GameState.apply_character(c)
+		GameState.modal_open = false
+		layer.queue_free()
+		SaveSystem.request_save()
+		GameState.notice.emit("Welcome, %s!" % GameState.player_name()))
 
 
 ## Debug builds only (running from the editor): F9 gives gold and essence so

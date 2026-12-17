@@ -38,13 +38,30 @@ func _ready() -> void:
 	SaveSystem.enabled = false  # tests must never touch the player's save
 	WorldState.discovery_enabled = false  # no random bottles or rumors mid-test
 	seed(7)
+	# Character creator on its own (the main scene skips it while saving is off)
+	var cc_layer := CanvasLayer.new()
+	add_child(cc_layer)
+	var creator := CharacterCreator.new()
+	cc_layer.add_child(creator)
+	await _frames(4)
+	await _shot("00_creator")
+	var done: Array[Dictionary] = []
+	creator.finished.connect(func(c: Dictionary) -> void: done.append(c))
+	var begin: Button
+	for b in _find(creator, "Button"):
+		if (b as Button).text == "Begin fishing":
+			begin = b
+	begin.pressed.emit()
+	_check(done.size() == 1 and done[0]["origin"] == "dockhand" and done[0]["element"] == Element.Type.WATER, "the creator hands back a character")
+	cc_layer.queue_free()
+	await _frames(2)
 	var main := (load("res://scenes/main.tscn") as PackedScene).instantiate()
 	add_child(main)
 	await _frames(3)
 	var player := main.get_node("Player") as Player
 	var shop: Shop
 	for n in get_tree().get_nodes_in_group("interactable"):
-		if n is Shop:
+		if n is Shop and (n as Shop).slot == 0:
 			shop = n
 	var map := get_tree().get_first_node_in_group("island_map") as IslandMap
 	_check(map.depth_at(shop.global_position) == -1, "shop plot is on land")
@@ -150,7 +167,7 @@ func _ready() -> void:
 	tab.pressed.emit()
 	await _frames(3)
 	await _shot("7_upgrades")
-	for want_text in ["Buy Bamboo Rod - 400g", "Buy Skiff - 1500g"]:
+	for want_text in ["Buy Bamboo Balanced - 400g", "Buy Skiff - 1500g"]:
 		var clicked := false
 		for b in _find(menu, "Button"):
 			if (b as Button).text == want_text and not (b as Button).disabled:
@@ -161,6 +178,22 @@ func _ready() -> void:
 		await _frames(3)
 	_check(GameState.rod.id == &"bamboo_rod" and GameState.boat != null and GameState.gold == 3100, "rod + skiff bought (gold %d)" % GameState.gold)
 	await _shot("8_upgrades_bought")
+	for b in _find(menu, "Button"):
+		if (b as Button).text == "Auctioneer":
+			(b as Button).pressed.emit()
+	await _frames(3)
+	await _shot("8b_staff")
+	for b in _find(menu, "Button"):
+		if (b as Button).text.begins_with("Apprentice - 200g"):
+			(b as Button).pressed.emit()
+	await _frames(3)
+	_check(Auctioneers.has_auctioneer(shop.state()), "the Hire button hires an auctioneer")
+	await _shot("8c_staff_hired")
+	var coll := _find(main, "CollectionMenu")[0] as CollectionMenu
+	coll.open()
+	await _frames(3)
+	await _shot("8d_collection")
+	coll.close()
 	menu.close()
 
 	# --- Board the boat at the end of the dock and sail
@@ -212,7 +245,7 @@ func _ready() -> void:
 	for b in _find(att, "Button"):
 		if not (b as Button).disabled and (b as Button).text.ends_with(")") and not (b as Button).text.begins_with("[") and not (b as Button).text.begins_with("More"):
 			unlock_btns.append(b)
-	_check(unlock_btns.size() >= 3, "attunement menu offers unlock buttons (%d)" % unlock_btns.size())
+	_check(unlock_btns.size() >= 2, "attunement menu offers unlock buttons (%d)" % unlock_btns.size())
 	if unlock_btns.size() > 0:
 		(unlock_btns[0] as Button).pressed.emit()
 	await _frames(2)

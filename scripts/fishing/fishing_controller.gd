@@ -106,7 +106,8 @@ func zone_half() -> float:
 
 ## How long strain can build before the line snaps (Tidepull: a third longer).
 func snap_time() -> float:
-	return SNAP_TIME * GameState.line_strength() * (1.33 if GameState.power_active(&"tidepull") else 1.0)
+	var forgiving := 1.1 if GameState.origin() == &"dockhand" else 1.0  # Dockhand: tension is 10% more forgiving
+	return SNAP_TIME * GameState.line_strength() * forgiving * (1.33 if GameState.power_active(&"tidepull") else 1.0)
 
 
 func blocks_movement() -> bool:
@@ -259,6 +260,13 @@ func _void_waters_need_rod() -> bool:
 	return false
 
 
+## Storm chaser: Lightning and Water fish bite 10% more often.
+func origin_bite_mult(f: FishData) -> float:
+	if GameState.origin() == &"storm_chaser" and (f.has_element(Element.Type.LIGHTNING) or f.has_element(Element.Type.WATER)):
+		return 1.1
+	return 1.0
+
+
 ## Weighted draw: each rarity keeps its GDD drop weight (split between the
 ## fish of that rarity), then deeper water shifts weight toward rarer fish.
 func pick_fish(water_depth: int) -> FishData:
@@ -290,6 +298,7 @@ func pick_fish(water_depth: int) -> FishData:
 		w *= minf(WorldState.fish_odds_mult(f) * TimeManager.fish_weight_mult(f), TimeManager.WEIGHT_CAP)
 		if f.element == Element.Type.VOID and GameState.power_active(&"rift_cast"):
 			w *= 2.0
+		w *= origin_bite_mult(f)
 		if current_spot != null:
 			if f.id in current_spot.favored_fish:
 				w *= 3.0
@@ -429,7 +438,7 @@ func _tick_reeling(delta: float) -> void:
 
 	if strain >= snap_time():
 		_lose("The line snapped!")
-	elif slack >= SLACK_TIME:
+	elif slack >= SLACK_TIME * (1.1 if GameState.origin() == &"dockhand" else 1.0):
 		_lose("The line went slack. It escaped!")
 	elif progress <= 0.0:
 		_lose("The fish escaped!")
@@ -501,6 +510,8 @@ func _heat_pulse(delta: float) -> float:
 func _zone_center(t: float, delta: float) -> float:
 	var speed := 1.0 + 0.12 * float(current_fish.rarity)
 	var amp := 0.18 + 0.12 * stamina_of(current_fish)
+	if GameState.power_active(&"bedrock"):
+		amp *= 0.85  # Earth: Bedrock Stance
 	if debuff_id == &"heavy_current" and current_fish.has_element(Element.Type.WATER):
 		amp *= 1.2  # Water fish run 20% farther in a heavy current
 	var c := 0.5

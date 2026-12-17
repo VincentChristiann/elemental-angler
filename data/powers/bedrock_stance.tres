@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"bedrock_stance"
+element = 2
+tier = 1
+display_name = "Bedrock Stance"
+description = "Fish drag the safe zone 15% less. Clears Static field."
+cost = 10
+effect = &"bedrock"
+implemented = true

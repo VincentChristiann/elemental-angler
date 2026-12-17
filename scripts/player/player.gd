@@ -90,29 +90,6 @@ func set_camera_limits(rect: Rect2) -> void:
 
 
 func _draw() -> void:
-	var outline := Color("#1b1b2f")
-	var skin := Color("#f0c8a0")
-	var shirt := Color("#e8573a")
-	var pants := Color("#3a4470")
-	var hat := Color("#e8d08a")
+	var look: Dictionary = GameState.character if GameState.has_character() else Character.default_character()
 	var step := int(_walk_t * 8.0) % 2 if _moving else 0
-
-	draw_circle(Vector2(0, -1), 6.0, Color(0, 0, 0, 0.25))
-	# Legs
-	draw_rect(Rect2(-4, -7, 3, 7 - step), pants)
-	draw_rect(Rect2(1, -7, 3, 6 + step), pants)
-	# Body
-	draw_rect(Rect2(-5, -16, 10, 10), shirt)
-	draw_rect(Rect2(-5, -16, 10, 10), outline, false, 1.0)
-	# Head
-	draw_rect(Rect2(-4, -24, 8, 8), skin)
-	draw_rect(Rect2(-4, -24, 8, 8), outline, false, 1.0)
-	# Straw hat
-	draw_rect(Rect2(-6, -25, 12, 3), hat)
-	draw_rect(Rect2(-4, -28, 8, 3), hat)
-	# Face
-	if facing == Vector2.DOWN:
-		draw_rect(Rect2(-2, -20, 1, 2), outline)
-		draw_rect(Rect2(1, -20, 1, 2), outline)
-	elif facing.x != 0.0:
-		draw_rect(Rect2(facing.x * 2.0 - 0.5, -20, 1, 2), outline)
+	Character.draw(self, look, facing, step)

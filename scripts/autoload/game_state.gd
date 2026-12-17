@@ -83,6 +83,8 @@ var next_extra_element := -1
 var collection: Dictionary = {}
 ## Gear that clears spot debuffs: id -> true once bought.
 var gear: Dictionary = {}
+## The created character (see Character); empty until creation is done.
+var character: Dictionary = {}
 ## Spot ids you have fished at least once.
 var visited_spots: Dictionary = {}
 ## Species ids you have caught at least once (first catches pay Gems).
@@ -136,6 +138,7 @@ func reset() -> void:
 	owned_rods = [{"tier": 0, "family": &"balanced"}]
 	rod_family = &"balanced"
 	collection.clear()
+	character = {}
 	gear.clear()
 	visited_spots.clear()
 	species_caught.clear()
@@ -197,6 +200,8 @@ func hook_window_bonus() -> float:
 	var b := rod.hook_bonus
 	if power_active(&"static_snap"):
 		b += 0.3
+	if origin() == &"diver":
+		b += 0.1
 	if fusion_active(&"plasma_line"):
 		b += 0.15
 	return b
@@ -541,7 +546,9 @@ func rift_step_ready(r: RegionData) -> bool:
 
 
 func travel_fuel(r: RegionData) -> int:
-	return 0 if _dashing_to(r) or rift_step_ready(r) else r.travel_fuel
+	if _dashing_to(r) or rift_step_ready(r):
+		return 0
+	return roundi(r.travel_fuel * 0.75) if power_active(&"anchor_haul") else r.travel_fuel
 
 
 ## In-game days a trip takes (Current Rider: 30% faster; Surge Dash: a hop).
@@ -808,3 +815,33 @@ func debuff_countered(debuff_id: StringName) -> bool:
 		if gear.has(g):
 			return true
 	return d.counter_element >= 0 and d.counter_element in active_elements and attuned(d.counter_element)
+
+
+# --- Character -----------------------------------------------------------------
+
+func has_character() -> bool:
+	return not character.is_empty()
+
+
+## The origin id (&"" before creation): dockhand, merchant, diver, storm_chaser or scholar.
+func origin() -> StringName:
+	return StringName(str(character.get("origin", "")))
+
+
+func player_name() -> String:
+	return str(character.get("name", "Angler"))
+
+
+## Applies a finished character: look, name, origin bonus and the free tier 1 element.
+func apply_character(c: Dictionary) -> void:
+	character = Character.sanitize(c)
+	if origin() == &"merchant":
+		gold += 100
+	var el: int = character["element"]
+	var p := power_for(el, 1)
+	if p != null and not is_unlocked(p.id):
+		unlocked_powers.append(p.id)  # a free first attunement
+		if active_elements.size() < MAX_ACTIVE and el not in active_elements:
+			active_elements.append(el)
+	powers_changed.emit()
+	equipment_changed.emit()

@@ -34,6 +34,17 @@ const STRONG_MULT := 1.5
 const WEAK_MULT := 0.6
 
 
+## The elements a rod can use to beat this fish element (empty for Void).
+static func weaknesses_of(fish: int) -> Array[int]:
+	var out: Array[int] = []
+	if fish == Type.VOID or fish < 0:
+		return out
+	for e in BEATS:
+		if fish in BEATS[e]:
+			out.append(e)
+	return out
+
+
 static func name_of(t: int) -> String:
 	return NAMES[t] if t >= 0 and t < NAMES.size() else "None"
 
