@@ -213,6 +213,26 @@ func _refresh_supplies() -> void:
 		c.queue_free()
 	_supplies_rows.add_child(_label("Coins: %d   Gems: %d   Hold: %d / %d slots   Equipped: %s" % [
 			GameState.gold, GameState.gems, GameState.cargo_used(), GameState.cargo_capacity(), GameState.bait_text()], Color("#f5d93a"), 8))
+	var fed := HBoxContainer.new()
+	_supplies_rows.add_child(fed)
+	var tank_fish := Inventory.records_in(_shop.key())
+	fed.add_child(_label("Fish care: %d fish in this tank, food stored %d (auctioneers use it)" % [tank_fish.size(), _shop.state().food], Color("#8fe3f0"), 8, 270))
+	var feed_btn := Button.new()
+	feed_btn.add_theme_font_size_override("font_size", 8)
+	feed_btn.text = "Feed all (%dg)" % (FishCare.FEED_COST * tank_fish.size())
+	feed_btn.disabled = tank_fish.is_empty() or GameState.gold < FishCare.FEED_COST
+	feed_btn.pressed.connect(func() -> void:
+		GameState.feed_tank(_shop.key())
+		_refresh_supplies())
+	fed.add_child(feed_btn)
+	var food_btn := Button.new()
+	food_btn.add_theme_font_size_override("font_size", 8)
+	food_btn.text = "+10 food (%dg)" % (FishCare.FEED_COST * 10)
+	food_btn.disabled = GameState.gold < FishCare.FEED_COST * 10
+	food_btn.pressed.connect(func() -> void:
+		GameState.buy_food(_shop.state(), 10)
+		_refresh_supplies())
+	fed.add_child(food_btn)
 	for b in GameState.baits:
 		if not b.buyable:
 			continue
@@ -416,8 +436,9 @@ func _shop_panel() -> Control:
 	box.add_theme_constant_override("separation", 1)
 	var st := _shop.state()
 	var t := Label.new()
-	t.text = "This shop (plot %d): tank level %d, %d/%d slots used   Building level %d (%d bidder slots, vault %d)" % [
-			_shop.slot + 1, st.tank_level, Inventory.tank_used(_shop.key()), st.tank_capacity(), st.building_level,
+	t.text = "This shop (plot %d): tank level %d (%s), %d/%d slots used   Building level %d (%d bidder slots, vault %d)" % [
+			_shop.slot + 1, st.tank_level, FishCare.TANK_NAMES[st.tank_type] + (" - " + Element.name_of(st.tank_element) if st.tank_type == 3 else ""),
+			Inventory.tank_used(_shop.key()), st.tank_capacity(), st.building_level,
 			st.bidder_slots(), st.vault_capacity()]
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	t.custom_minimum_size = Vector2(430, 0)
@@ -450,6 +471,22 @@ func _shop_panel() -> Control:
 			GameState.buy_bonus_slot(st)
 			_refresh_upgrades())
 		row.add_child(s)
+	if st.tank_type + 1 < FishCare.TANK_COSTS.size():
+		var nt := st.tank_type + 1
+		var tb := Button.new()
+		tb.text = "%s - %dg" % [FishCare.TANK_NAMES[nt], FishCare.TANK_COSTS[nt]]
+		tb.tooltip_text = "Fish lose %s%% freshness a day" % ("%.1f" % (FishCare.TANK_RATES[nt] * 100.0))
+		tb.disabled = GameState.gold < FishCare.TANK_COSTS[nt]
+		var elem_pick: OptionButton = null
+		if nt == 3:
+			elem_pick = OptionButton.new()
+			for en in Element.NAMES:
+				elem_pick.add_item(en)
+			row.add_child(elem_pick)
+		tb.pressed.connect(func() -> void:
+			GameState.upgrade_tank_type(st, elem_pick.selected if elem_pick != null else -1)
+			_refresh_upgrades())
+		row.add_child(tb)
 	if st.next_building_cost() >= 0:
 		var bb := Button.new()
 		bb.text = "Building L%d - %dg" % [st.building_level + 1, st.next_building_cost()]

@@ -120,6 +120,10 @@ var character: Dictionary = {}
 var visited_spots: Dictionary = {}
 ## Species ids you have caught at least once (first catches pay Gems).
 var species_caught: Dictionary = {}
+## Species whose aquarium-book entry is unlocked (you kept one for a day) and
+## regions whose page reward was paid.
+var aquarium_unlocked: Dictionary = {}
+var aquarium_rewarded: Array[StringName] = []
 var rod_family: StringName = &"balanced"
 ## Day of the last Rift Step (it works once per in-game day).
 var rift_step_day := -1
@@ -189,6 +193,8 @@ func reset() -> void:
 	gear.clear()
 	visited_spots.clear()
 	species_caught.clear()
+	aquarium_unlocked.clear()
+	aquarium_rewarded.clear()
 	next_variant = &"standard"
 	next_extra_element = -1
 	rift_step_day = -1
@@ -993,6 +999,94 @@ func note_sale(rec: CatchRecord) -> void:
 	if collection_complete(rec.fish.id):
 		gems += COLLECTION_PAGE_GEMS
 		notice.emit("%s collection complete! +1%% sale price, +%d Gems" % [rec.fish.display_name, COLLECTION_PAGE_GEMS])
+
+
+# --- Aquarium book and fish care ---------------------------------------------------
+
+const AQUARIUM_REGION_GEMS := 15
+
+
+## Called once a day: a species kept alive for a whole day joins the aquarium book.
+func aquarium_day_tick(kept: Array[FishData]) -> void:
+	var changed := false
+	for f in kept:
+		if not aquarium_unlocked.has(f.id):
+			aquarium_unlocked[f.id] = true
+			changed = true
+			notice.emit("Aquarium book: %s added." % f.display_name)
+	if not changed:
+		return
+	for id: StringName in regions:
+		if id in aquarium_rewarded:
+			continue
+		var all := FishDatabase.for_region(id, Rarity.Type.MYTHIC)
+		var done := not all.is_empty()
+		for f in all:
+			if not aquarium_unlocked.has(f.id):
+				done = false
+		if done:
+			aquarium_rewarded.append(id)
+			gems += AQUARIUM_REGION_GEMS
+			add_bait(&"rare_bait", 1)
+			notice.emit("Aquarium page complete: %s! +%d Gems and a Rare Bait." % [regions[id].display_name, AQUARIUM_REGION_GEMS])
+	collection_changed.emit()
+
+
+func aquarium_progress(region_id: StringName) -> Vector2i:
+	var all := FishDatabase.for_region(region_id, Rarity.Type.MYTHIC)
+	var n := 0
+	for f in all:
+		if aquarium_unlocked.has(f.id):
+			n += 1
+	return Vector2i(n, all.size())
+
+
+## Extra freshness lost per day everywhere (a heatwave adds 1%).
+func extra_decay() -> float:
+	var ws := get_node_or_null("/root/WorldState")
+	return 0.01 if ws != null and ws.weather == &"heatwave" else 0.0
+
+
+## Tank upgrade: aerated -> temperature-controlled -> element (pick the element).
+func upgrade_tank_type(st: ShopState, element := -1) -> bool:
+	var next := st.tank_type + 1
+	if next >= FishCare.TANK_COSTS.size() or gold < FishCare.TANK_COSTS[next]:
+		return false
+	if next == 3 and (element < 0 or element >= Element.NAMES.size()):
+		return false
+	gold -= FishCare.TANK_COSTS[next]
+	st.tank_type = next
+	if next == 3:
+		st.tank_element = element
+	shops_changed.emit()
+	notice.emit("%s installed." % FishCare.TANK_NAMES[next])
+	return true
+
+
+## Feed every fish in a tank (2 coins each) unless already fed today: restores 2% and
+## stops stress loss for the day. Returns coins spent.
+func feed_tank(key: String) -> int:
+	var spent := 0
+	for r in Inventory.records_in(key):
+		if r.fed_day == day or r.cooked or gold < FishCare.FEED_COST:
+			continue
+		gold -= FishCare.FEED_COST
+		spent += FishCare.FEED_COST
+		r.fed_day = day
+		r.loss = maxf(0.0, r.loss - FishCare.FEED_RESTORE)
+	if spent > 0:
+		Inventory.tanks_changed.emit()
+	return spent
+
+
+## Fish food for the auctioneer to use (1 unit feeds one fish for a day).
+func buy_food(st: ShopState, units: int) -> bool:
+	var cost := units * FishCare.FEED_COST
+	if gold < cost:
+		return false
+	gold -= cost
+	st.food += units
+	return true
 
 
 # --- Spot debuffs and gear ---------------------------------------------------

@@ -27,6 +27,7 @@ func _ready() -> void:
 	_bait_tests(E)
 	_boat_tests()
 	_market_tests()
+	_care_tests()
 	_finish()
 
 
@@ -351,3 +352,105 @@ func _market_tests() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a2_test_save.json"))
 	SaveSystem.enabled = false
 	_check(Market.last_price(&"coral_isles", &"reef_wrasse") == sold_before and Inventory.catches.size() == 1 and Inventory.catches[0].is_shipping(), "market history and shipments survive a save")
+
+
+func _put(fid: StringName, key: String) -> CatchRecord:
+	var r := CatchRecord.new(FishDatabase.get_by_id(fid), GameState.day)
+	Inventory.catches.append(r)
+	r.shop_key = key
+	return r
+
+
+func _care_tests() -> void:
+	_reset()
+	GameState.sea_events_enabled = false
+	GameState.owned_shops.append(&"coral_isles")
+	var st := GameState.shop_state(&"coral_isles", 0)
+	var key := st.key()
+	GameState.gold = 100000
+	# tank types
+	var a := _put(&"ripple_guppy", key)
+	GameState.day += 1
+	_check(is_equal_approx(a.freshness(), 0.95), "basic tank: 5%% a day (%.3f)" % a.freshness())
+	_check(GameState.upgrade_tank_type(st) and st.tank_type == 1, "aerated tank bought")
+	GameState.day += 1
+	_check(is_equal_approx(a.freshness(), 0.92), "aerated tank: 3%% a day (%.3f)" % a.freshness())
+	_check(GameState.upgrade_tank_type(st) and st.tank_type == 2, "temperature tank bought")
+	GameState.day += 1
+	_check(is_equal_approx(a.freshness(), 0.905), "temperature tank: 1.5%% a day (%.3f)" % a.freshness())
+	_check(not GameState.upgrade_tank_type(st, -1), "element tank needs an element")
+	var gold := GameState.gold
+	_check(GameState.upgrade_tank_type(st, Element.Type.WATER) and st.tank_element == Element.Type.WATER and gold - GameState.gold == 15000, "element tank costs 15,000")
+	var f0 := a.freshness()
+	GameState.day += 1
+	_check(is_equal_approx(f0 - a.freshness(), 0.005), "element tank: 0.5%% for its own element")
+	var fire := _put(&"cinder_minnow", key)
+	GameState.day += 1
+	# the Water guppy sits next to a Fire fish: Water beats Fire, so the Fire fish is stressed
+	_check(is_equal_approx(1.0 - fire.freshness(), 0.015 + 0.02), "a fish next to one that beats it loses an extra 2%% (%.3f)" % (1.0 - fire.freshness()))
+	# feeding
+	var lost := a.loss
+	var coins := GameState.gold
+	var spent := GameState.feed_tank(key)
+	_check(spent == 2 * Inventory.records_in(key).size() and coins - GameState.gold == spent, "feeding costs 2 coins per fish")
+	_check(is_equal_approx(lost - a.loss, 0.02), "feeding restores 2%%")
+	_check(GameState.feed_tank(key) == 0, "a fish is fed once a day")
+	var f1 := fire.freshness()
+	GameState.day += 1
+	_check(is_equal_approx(f1 - fire.freshness(), 0.015), "a fed fish has no stress loss that day")
+	# toxic / void drain neighbors and ignore the ring
+	_reset()
+	GameState.owned_shops.append(&"coral_isles")
+	GameState.gold = 100000
+	var key2 := GameState.shop_state(&"coral_isles", 0).key()
+	var guppy := _put(&"ripple_guppy", key2)
+	var toxic: FishData = null
+	for f in FishDatabase.all():
+		if f.element == Element.Type.TOXIC and f.element2 < 0:
+			toxic = f
+			break
+	var tox := _put(toxic.id, key2)
+	GameState.day += 1
+	_check(is_equal_approx(1.0 - guppy.freshness(), 0.05 + 0.01), "a Toxic neighbor drains 1%% a day (%.3f)" % (1.0 - guppy.freshness()))
+	_check(is_equal_approx(1.0 - tox.freshness(), 0.05), "Toxic fish ignore the ring")
+	_check(FishCare.beats(guppy, tox) == false and FishCare.beats(tox, guppy) == false, "Toxic and Void never join the ring")
+	# auctioneer auto-feeds from stored food
+	var st2 := GameState.shop_state(&"coral_isles", 0)
+	Auctioneers.hire(st2, &"apprentice", "chef")
+	st2.vault = 0
+	_check(GameState.buy_food(st2, 4) and st2.food == 4, "fish food bought")
+	GameState.reputation = 0.5
+	var before := guppy.loss
+	GameState.day += 1
+	_check(st2.food < 4 and guppy.fed_day == GameState.day - 1, "the auctioneer feeds the tank from stored food (food %d)" % st2.food)
+	# aquarium book
+	_reset()
+	Inventory.reset()
+	GameState.owned_shops.append(&"coral_isles")
+	GameState.fish_caught.emit(FishDatabase.get_by_id(&"ripple_guppy"))
+	_check(not GameState.aquarium_unlocked.has(&"ripple_guppy"), "a fresh catch is not in the aquarium book yet")
+	GameState.day += 1
+	_check(GameState.aquarium_unlocked.has(&"ripple_guppy"), "kept for a day: the species joins the aquarium book")
+	var gems := GameState.gems
+	for f in FishDatabase.for_region(&"coral_isles", Rarity.Type.MYTHIC):
+		GameState.fish_caught.emit(f)
+	Inventory.catches.append(CatchRecord.new(FishDatabase.get_by_id(&"ripple_guppy"), 0))
+	GameState.day += 1
+	_check(&"coral_isles" in GameState.aquarium_rewarded and GameState.gems >= gems + GameState.AQUARIUM_REGION_GEMS, "completing a region page pays out once")
+	var g2 := GameState.gems
+	GameState.day += 1
+	_check(GameState.gems == g2, "the page reward is one-time")
+	# save
+	SaveSystem.enabled = true
+	SaveSystem.save_path = "user://a2_test_save.json"
+	var t := GameState.shop_state(&"coral_isles", 0)
+	t.tank_type = 2
+	t.food = 7
+	SaveSystem.save_game()
+	GameState.reset()
+	Inventory.reset()
+	SaveSystem.load_game()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a2_test_save.json"))
+	SaveSystem.enabled = false
+	_check(GameState.shop_state(&"coral_isles", 0).tank_type == 2 and GameState.shop_state(&"coral_isles", 0).food == 7, "tank type and food saved")
+	_check(&"coral_isles" in GameState.aquarium_rewarded and GameState.aquarium_unlocked.has(&"ripple_guppy"), "aquarium book saved")

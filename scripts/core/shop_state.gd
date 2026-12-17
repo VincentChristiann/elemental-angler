@@ -27,6 +27,11 @@ var building_level := 0
 var paid := 0
 ## Hired auctioneer data (see Addendum 1: Auctioneer working and sleeping).
 var auctioneer: Dictionary = {}
+## Tank type (0 basic, 1 aerated, 2 temperature-controlled, 3 element) and its element.
+var tank_type := 0
+var tank_element := -1
+## Fish food in store: an auctioneer feeds the tank automatically while it lasts.
+var food := 0
 ## Earnings from unattended auctions waiting to be collected (limited by vault space).
 var vault := 0
 

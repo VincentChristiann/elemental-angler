@@ -19,8 +19,16 @@ var in_good_tank: bool:
 			shop_key = Inventory.default_shop_key()
 ## While shipping to another shop: the day (plus time of day) it arrives.
 var arrive := 0.0
-## In-game days spent outside a good tank.
-var days_outside := 0
+## Freshness lost so far (0 = perfect). Carried fish lose 5% a day, tanks less.
+var loss := 0.0
+## Whole days' worth of loss at the carried rate (kept for older code and saves).
+var days_outside: int:
+	get:
+		return roundi(loss / FRESHNESS_LOSS_PER_DAY)
+	set(v):
+		loss = clampf(float(v) * FRESHNESS_LOSS_PER_DAY, 0.0, 1.0)
+## The day this fish was last fed (-1 = never).
+var fed_day := -1
 ## Flash-cooked with Steam Cast: Chefs love it, Aquarium Owners don't, and it
 ## never goes stale again.
 var cooked := false
@@ -36,7 +44,11 @@ func _init(p_fish: FishData, p_day: int) -> void:
 
 ## 1.0 at catch, minus 5% per in-game day outside a good tank.
 func freshness() -> float:
-	return maxf(0.0, 1.0 - FRESHNESS_LOSS_PER_DAY * float(days_outside))
+	return clampf(1.0 - loss, 0.0, 1.0)
+
+
+func has_element(e: int) -> bool:
+	return e in elements()
 
 
 func is_shipping() -> bool:

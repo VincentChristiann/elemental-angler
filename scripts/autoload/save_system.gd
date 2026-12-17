@@ -61,7 +61,8 @@ func save_game() -> bool:
 		catches.append({
 			"fish": String(r.fish.id),
 			"day_caught": r.day_caught,
-			"days_outside": r.days_outside,
+			"loss": r.loss,
+			"fed_day": r.fed_day,
 			"shop_key": r.shop_key,
 			"cooked": r.cooked,
 			"arrive": r.arrive,
@@ -86,7 +87,7 @@ func save_game() -> bool:
 		"owned_shops": GameState.owned_shops.map(func(s: StringName) -> String: return String(s)),
 		"shop_states": GameState.all_shop_states().map(func(st: ShopState) -> Dictionary: return {
 			"region": String(st.region_id), "slot": st.slot, "tank_level": st.tank_level, "bonus_slots": st.bonus_slots,
-			"building_level": st.building_level, "paid": st.paid, "vault": st.vault, "auctioneer": st.auctioneer}),
+			"building_level": st.building_level, "tank_type": st.tank_type, "tank_element": st.tank_element, "food": st.food, "paid": st.paid, "vault": st.vault, "auctioneer": st.auctioneer}),
 		"discovered_regions": GameState.discovered_regions.map(func(s: StringName) -> String: return String(s)),
 		"region": String(GameState.current_region.id),
 		"market": {"entries": Market._entries, "history": Market.history},
@@ -123,6 +124,8 @@ func save_game() -> bool:
 		"collection": GameState.collection.keys().reduce(func(acc: Dictionary, k: StringName) -> Dictionary:
 			acc[String(k)] = (GameState.collection[k] as Array).map(func(v: StringName) -> String: return String(v))
 			return acc, {}),
+		"aquarium_unlocked": GameState.aquarium_unlocked.keys().map(func(k: StringName) -> String: return String(k)),
+		"aquarium_rewarded": GameState.aquarium_rewarded.map(func(k: StringName) -> String: return String(k)),
 		"species_caught": GameState.species_caught.keys().map(func(k: StringName) -> String: return String(k)),
 		"essence": essence,
 	}
@@ -176,6 +179,9 @@ func load_game() -> bool:
 		st.tank_level = clampi(int(sd.get("tank_level", 1)), 1, ShopState.TANK_SLOTS.size())
 		st.bonus_slots = int(sd.get("bonus_slots", 0))
 		st.building_level = int(sd.get("building_level", 0))
+		st.tank_type = clampi(int(sd.get("tank_type", 0)), 0, FishCare.TANK_COSTS.size() - 1)
+		st.tank_element = int(sd.get("tank_element", -1))
+		st.food = int(sd.get("food", 0))
 		st.paid = int(sd.get("paid", 0))
 		st.vault = int(sd.get("vault", 0))
 		st.auctioneer = sd.get("auctioneer", {})
@@ -259,6 +265,12 @@ func load_game() -> bool:
 		for v in col[k]:
 			arr.append(StringName(str(v)))
 		GameState.collection[StringName(k)] = arr
+	GameState.aquarium_unlocked.clear()
+	for k in d.get("aquarium_unlocked", d.get("species_caught", [])):  # older saves: everything you caught
+		GameState.aquarium_unlocked[StringName(str(k))] = true
+	GameState.aquarium_rewarded.clear()
+	for k in d.get("aquarium_rewarded", []):
+		GameState.aquarium_rewarded.append(StringName(str(k)))
 	GameState.species_caught.clear()
 	for k in d.get("species_caught", []):
 		GameState.species_caught[StringName(str(k))] = true
@@ -268,7 +280,8 @@ func load_game() -> bool:
 		if fish == null:
 			continue  # content removed since this save
 		var rec := CatchRecord.new(fish, int(c.get("day_caught", GameState.day)))
-		rec.days_outside = int(c.get("days_outside", 0))
+		rec.loss = float(c["loss"]) if c.has("loss") else float(c.get("days_outside", 0)) * CatchRecord.FRESHNESS_LOSS_PER_DAY
+		rec.fed_day = int(c.get("fed_day", -1))
 		rec.shop_key = str(c.get("shop_key", ""))
 		if rec.shop_key == "" and bool(c.get("in_good_tank", false)):  # older saves
 			rec.in_good_tank = true

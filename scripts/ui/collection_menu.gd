@@ -29,7 +29,7 @@ func _ready() -> void:
 	_rows.add_theme_constant_override("separation", 1)
 	scroll.add_child(_rows)
 	var hint := Label.new()
-	hint.text = "Sell every variant of a species to complete its page.   C / Esc: close"
+	hint.text = "Keep a species for a day to unlock its entry; sell every variant to complete its page.   C / Esc: close"
 	hint.add_theme_font_size_override("font_size", 8)
 	root.add_child(hint)
 
@@ -72,7 +72,7 @@ func _refresh() -> void:
 		var parts: PackedStringArray = []
 		for v in FishDatabase.variants:
 			parts.append(v.display_name.left(3) if v.id in sold else "---")
-		var seen := GameState.species_caught.has(f.id)
+		var seen := GameState.aquarium_unlocked.has(f.id)
 		l.text = "%-16s %d/%d  %s%s" % [f.display_name if seen else "???", sold.size(), FishDatabase.variants.size(), " ".join(parts),
 				"  +1%" if GameState.collection_complete(f.id) else ""]
 		l.add_theme_color_override("font_color", Rarity.color_of(f.rarity) if seen else Color("#6a6f8c"))

@@ -52,7 +52,7 @@ func _ready() -> void:
 	_check(is_equal_approx(rec_o.freshness(), 0.9), "fish lose 5%% per day outside a good tank (%.2f)" % rec_o.freshness())
 	_check(Inventory.move_to_shop_tank(rec_g), "move fish to shop tank")
 	GameState.day += 1
-	_check(is_equal_approx(rec_g.freshness(), 0.9), "shop-tank fish stop decaying")
+	_check(is_equal_approx(rec_g.freshness(), 0.85), "a basic shop tank also loses 5%% a day (%.2f)" % rec_g.freshness())
 	_check(is_equal_approx(rec_o.freshness(), 0.85), "carried fish keep decaying")
 	_check(Inventory.carried_count() == 1 and Inventory.stored_count() == 1, "carried/stored counts")
 	_check(Inventory.take_from_shop_tank(rec_g), "take fish back out")

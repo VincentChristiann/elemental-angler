@@ -152,6 +152,36 @@ func _on_day_changed(day: int) -> void:
 	_last_day = day
 	if elapsed <= 0:
 		return
+	for i in elapsed:
+		_decay_one_day(day - elapsed + i)
+	# Species kept for a whole day unlock their aquarium-book entry.
+	var kept: Array[FishData] = []
 	for r in catches:
-		if not r.in_good_tank and not r.cooked:
-			r.days_outside += elapsed
+		if r.day_caught < day and r.freshness() > 0.0 and r.fish not in kept:
+			kept.append(r.fish)
+	GameState.aquarium_day_tick(kept)
+
+
+## One in-game day passes (`ended` is the day that just finished).
+func _decay_one_day(ended: int) -> void:
+	var extra := GameState.extra_decay()
+	# Auctioneers feed their tank from stored food.
+	for st in GameState.all_shop_states():
+		if st.food > 0 and Auctioneers.has_auctioneer(st):
+			for r in records_in(st.key()):
+				if st.food > 0 and r.fed_day != ended and not r.cooked:
+					st.food -= 1
+					r.fed_day = ended
+					r.loss = maxf(0.0, r.loss - FishCare.FEED_RESTORE)
+	for r in catches:
+		if r.cooked or r.is_shipping():
+			continue
+		if r.shop_key == "":
+			r.loss = minf(1.0, r.loss + FishCare.CARRIED_LOSS + extra)
+			continue
+		var parts := r.shop_key.split("#")
+		var st := GameState.shop_state(StringName(parts[0]), int(parts[1])) if parts.size() == 2 else null
+		var rate := FishCare.base_rate(st, r) if st != null else FishCare.TANK_RATES[0]
+		var mates := records_in(r.shop_key)
+		rate += FishCare.neighbor_loss(r, mates, r.fed_day == ended) + extra
+		r.loss = minf(1.0, r.loss + rate)
