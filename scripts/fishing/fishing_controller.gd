@@ -626,10 +626,26 @@ func _bobber_pos() -> Vector2:
 			var t := clampf(_flight_t, 0.0, 1.0)
 			return _rod_tip().lerp(_target, t) + Vector2(0, -sin(t * PI) * 20.0)
 		State.REELING:
-			return _target.lerp(_rod_tip(), progress * 0.85) + Vector2(0, sin(_clock * 6.0) * 0.8)
+			# The bobber is drawn in towards the shore but never onto dry land.
+			return _target.lerp(_rod_tip(), progress * 0.85 * _reel_reach()) + Vector2(0, sin(_clock * 6.0) * 0.8)
 		State.BITE:
 			return _target + Vector2(sin(_clock * 40.0) * 0.8, 2.0)
 	return _target + Vector2(0, sin(_clock * 3.0) * 0.8)
+
+
+## How far along the line from the bobber to the rod tip is still water (0..1).
+func _reel_reach() -> float:
+	var map := _get_map()
+	if map == null:
+		return 1.0
+	var best := 0.0
+	for i in range(1, 13):
+		var t := float(i) / 12.0
+		if map.depth_at(to_global(_target.lerp(_rod_tip(), t))) >= 0:
+			best = t
+		else:
+			break
+	return best
 
 
 func _draw() -> void:

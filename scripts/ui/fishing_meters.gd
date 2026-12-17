@@ -5,9 +5,15 @@ extends Control
 var fisher: FishingController
 
 
+var _was_active := false
+
+
 func _process(_delta: float) -> void:
-	if fisher != null and fisher.state in [FishingController.State.CHARGING, FishingController.State.REELING]:
+	var active := fisher != null and fisher.state in [FishingController.State.CHARGING, FishingController.State.REELING]
+	# Redraw while active, and once more when it ends so the bars are cleared.
+	if active or _was_active:
 		queue_redraw()
+	_was_active = active
 
 
 func _draw() -> void:

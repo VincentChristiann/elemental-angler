@@ -61,9 +61,10 @@ func _ready() -> void:
 	_prompt.custom_minimum_size = Vector2(VIEW.x, 14)
 	_prompt.size = Vector2(VIEW.x, 14)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_notice = _label(Vector2(0, 24))
-	_notice.custom_minimum_size = Vector2(VIEW.x, 14)
-	_notice.size = Vector2(VIEW.x, 14)
+	_notice = _label(Vector2(20, 24))
+	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # long tips wrap instead of running off screen
+	_notice.custom_minimum_size = Vector2(VIEW.x - 40.0, 14)
+	_notice.size = Vector2(VIEW.x - 40.0, 14)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_notice.add_theme_color_override("font_color", Color("#ffd27a"))
 
