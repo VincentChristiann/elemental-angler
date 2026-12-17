@@ -143,5 +143,76 @@ func _ready() -> void:
 	_check(GameState.rod.id == &"prism_rod" or GameState.owns_rod(5, &"balanced"), "the Prism Rod can only be granted, not bought")
 	_check(GameState.next_rod() == null, "no Rank 6 rod for sale")
 
+	# --- A1.3 Fish variants and collection pages
+	_reset()
+	var vs := FishDatabase.variants
+	var total_chance := 0.0
+	for v in vs:
+		total_chance += v.chance
+	_check(vs.size() == 8 and absf(total_chance - 1.0) < 0.0001, "eight variants whose chances sum to 100%% (%.4f)" % total_chance)
+	_check(FishDatabase.get_variant(&"giant").price_mult == 1.8 and FishDatabase.get_variant(&"primal").price_mult == 15.0, "price multipliers match the table")
+	var wr := FishDatabase.get_by_id(&"reef_wrasse")
+	_check(FishDatabase.roll_variant(wr, 0.0, false, 0.5).id == &"standard", "mid roll is Standard")
+	_check(FishDatabase.roll_variant(wr, 0.0, false, 0.0).id == &"runt", "lowest roll is a Runt")
+	_check(FishDatabase.roll_variant(wr, 0.0, false, 0.9999).id == &"primal", "highest roll is Primal")
+	var shadows := 0
+	for i in 2000:
+		if FishDatabase.roll_variant(wr, 0.0, false, float(i) / 2000.0).id == &"shadow":
+			shadows += 1
+	_check(shadows == 0, "Shadow variants never appear by day")
+	for i in 2000:
+		if FishDatabase.roll_variant(wr, 0.0, true, float(i) / 2000.0).id == &"shadow":
+			shadows += 1
+	_check(shadows > 20, "Shadow variants appear at night (%d/2000)" % shadows)
+	var rare_lo := 0
+	var rare_hi := 0
+	for i in 4000:
+		var rr := float(i) / 4000.0
+		if FishDatabase.roll_variant(wr, 0.0, false, rr).id not in [&"standard", &"runt", &"giant"]:
+			rare_lo += 1
+		if FishDatabase.roll_variant(wr, 0.25, false, rr).id not in [&"standard", &"runt", &"giant"]:
+			rare_hi += 1
+	_check(rare_hi > rare_lo, "luck raises the chance of the special variants (%d -> %d)" % [rare_lo, rare_hi])
+	_check(FishDatabase.roll_variant(FishDatabase.get_by_id(&"prism_kraken"), 0.0, false, 0.0).id == &"standard", "the Kraken never rolls a variant")
+	# Price, slots, bidders
+	var rec := CatchRecord.new(wr, 1)
+	rec.variant = &"golden"
+	_check(rec.base_value() == roundi(wr.base_price * 3.5) and rec.title() == "Golden Reef Wrasse", "a Golden fish is worth 3.5x")
+	rec.variant = &"giant"
+	_check(rec.slots() == 2, "Giant fish take one extra tank slot")
+	var coll := AuctionBidder.new()
+	var cdata := BidderDatabase.get_by_id(&"collector")
+	rec.variant = &"standard"
+	seed(5)
+	coll.setup(cdata, wr, 1.0, 1.0, false, false, rec)
+	rec.variant = &"albino"
+	seed(5)
+	var coll2 := AuctionBidder.new()
+	coll2.setup(cdata, wr, 1.0, 1.0, false, false, rec)
+	_check(coll2.taste > coll.taste * 1.3 and coll2.valuation > coll.valuation * 3.0, "collectors pay a premium for Albinos")
+	# Catch flow: variant is carried from the fisher into the tank and gives essence
+	GameState.next_variant = &"primal"
+	GameState.next_extra_element = E.ICE
+	var water_before := Inventory.essence_of(E.WATER)
+	GameState.fish_caught.emit(wr)
+	var got := Inventory.catches[Inventory.catches.size() - 1]
+	_check(got.variant == &"primal" and got.extra_element == E.ICE, "the landed fish keeps its variant")
+	_check(Inventory.essence_of(E.ICE) >= 5 and GameState.next_variant == &"standard", "Primal gives 5x essence, Prismatic adds a second element")
+	# Collection pages
+	_reset()
+	var gems0 := GameState.gems
+	GameState.fish_caught.emit(wr)
+	_check(GameState.gems > gems0 and GameState.species_caught.has(wr.id), "the first catch of a species pays Gems")
+	var gems1 := GameState.gems
+	GameState.fish_caught.emit(wr)
+	_check(GameState.gems == gems1, "later catches do not")
+	for v in FishDatabase.variants:
+		var r := CatchRecord.new(wr, 1)
+		r.variant = v.id
+		GameState.note_sale(r)
+	_check(GameState.collection_complete(wr.id) and GameState.gems >= gems1 + 10, "selling every variant completes the page and pays Gems")
+	var fresh := CatchRecord.new(wr, 1)
+	_check(is_equal_approx(GameState.collection_bonus(wr.id), 0.01) and fresh.base_value() == roundi(wr.base_price * 1.01), "a finished page adds +1%% to that species' price")
+
 	print("RESULT: %s" % ("OK" if _fails == 0 else "%d FAILED" % _fails))
 	get_tree().quit(1 if _fails > 0 else 0)

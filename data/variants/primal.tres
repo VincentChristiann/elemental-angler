@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="VariantData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/variant_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"primal"
+display_name = "Primal"
+chance = 0.001
+price_mult = 15.0
+reel_mult = 1.0
+size_scale = 1.15
+tint = Color(1,0.3,0.15,0.55)
+essence_mult = 5
+night_only = false
+extra_slots = 1
+description = "Drops 5x essence. Takes an extra tank slot."

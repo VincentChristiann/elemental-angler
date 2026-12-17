@@ -328,7 +328,7 @@ func _refresh() -> void:
 	_records.assign(Inventory.catches)
 	_item_list.clear()
 	for r in _records:
-		var idx := _item_list.add_item("%s%s  %dg  %d%%%s" % ["Steamed " if r.cooked else "", r.fish.display_name, r.fish.base_price,
+		var idx := _item_list.add_item("%s%s  %dg  %d%%%s" % ["Steamed " if r.cooked else "", r.title(), r.base_value(),
 				roundi(r.freshness() * 100.0), "  [shop tank]" if r.in_good_tank else ""])
 		_item_list.set_item_custom_fg_color(idx, Rarity.color_of(r.fish.rarity))
 	_sleep_btn.text = "Sleep until %s" % TimeManager.next_period_name().to_lower()
@@ -348,7 +348,7 @@ func _select(idx: int, reset_prices: bool) -> void:
 	_item_list.select(idx)
 	_selected = _records[idx]
 	if reset_prices:
-		var base := _selected.fish.base_price
+		var base := _selected.base_value()
 		_open_spin.value = maxi(1, roundi(base * 0.4))
 		_reserve_spin.min_value = _open_spin.value
 		_reserve_spin.value = maxi(int(_open_spin.value), roundi(base * 0.5))
@@ -374,10 +374,10 @@ func _update_detail() -> void:
 		_store_btn.text = "Move to shop tank"
 		return
 	var f := _selected.fish
-	var est := f.base_price * _selected.freshness() * GameState.demand_for(_shop.region_id)
+	var est := _selected.base_value() * _selected.freshness() * GameState.demand_for(_shop.region_id)
 	_detail.text = "%s\n%s - %s\nBase %dg   Fresh %d%%\nEst. market value ~%dg" % [
-		f.display_name, Rarity.name_of(f.rarity), f.element_text(),
-		f.base_price, roundi(_selected.freshness() * 100.0), roundi(est)]
+		_selected.title(), Rarity.name_of(f.rarity), f.element_text() + (" + " + Element.name_of(_selected.extra_element) if _selected.extra_element >= 0 else ""),
+		_selected.base_value(), roundi(_selected.freshness() * 100.0), roundi(est)]
 	_detail.add_theme_color_override("font_color", Rarity.color_of(f.rarity))
 	if _selected.cooked:
 		_detail.text += "\nSteamed: Chefs love it. Never goes stale."

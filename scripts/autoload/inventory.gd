@@ -95,11 +95,16 @@ func essence_of(element: int) -> int:
 
 func _on_fish_caught(fish: FishData) -> void:
 	var record := CatchRecord.new(fish, GameState.day)
+	record.variant = GameState.next_variant
+	record.extra_element = GameState.next_extra_element
+	GameState.next_variant = &"standard"
+	GameState.next_extra_element = -1
+	GameState.note_catch(fish)
 	catches.append(record)
 	catch_added.emit(record)
 	tanks_changed.emit()
-	for e in fish.elements():  # dual-element fish drop essence of both
-		_add_essence(e, float(fish.essence_value()) * TimeManager.essence_mult())
+	for e in record.elements():  # dual-element and Prismatic fish drop essence of both
+		_add_essence(e, float(fish.essence_value()) * TimeManager.essence_mult() * record.variant_data().essence_mult)
 
 
 ## Ages carried fish by the days that actually passed (travel can skip several).

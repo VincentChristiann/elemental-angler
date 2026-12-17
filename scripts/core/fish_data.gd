@@ -14,6 +14,8 @@ extends Resource
 @export var element2: int = -1
 @export var pull_pattern2: StringName = &""
 @export var sprite: Texture2D
+## False for species that never roll a variant (the Mythic Kraken is already unique).
+@export var variants_allowed := true
 
 
 func is_dual() -> bool:

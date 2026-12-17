@@ -50,6 +50,7 @@ func _ready() -> void:
 	SaveSystem.save_path = "user://test_save.json"
 	seed(2024)
 	_fisher = FishingController.new()  # not in the tree: reel maths only
+	_fisher.forced_variant = &"standard"
 
 	# --- The element chart (GDD table)
 	var E := Element.Type

@@ -33,6 +33,7 @@ func _ready() -> void:
 	SaveSystem.save_path = "user://test_save.json"
 	seed(55)
 	_fisher = FishingController.new()
+	_fisher.forced_variant = &"standard"
 	var E := Element.Type
 
 	# --- Content: six regions, 16 roster fish

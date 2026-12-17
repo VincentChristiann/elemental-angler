@@ -14,7 +14,7 @@ var active := true
 var last_bid := 0
 
 
-func setup(p_data: BidderData, fish: FishData, freshness: float, demand: float, live: bool, cooked := false) -> void:
+func setup(p_data: BidderData, fish: FishData, freshness: float, demand: float, live: bool, cooked := false, rec: CatchRecord = null) -> void:
 	data = p_data
 	budget = randi_range(data.budget_min, data.budget_max)
 	mood = randf_range(0.9, 1.1)
@@ -27,7 +27,10 @@ func setup(p_data: BidderData, fish: FishData, freshness: float, demand: float, 
 			if e not in collection:
 				collection.append(e)
 	taste = taste_for(data.kind, fish, collection, live, cooked)
-	valuation = float(fish.base_price) * freshness * taste * demand * mood
+	if rec != null and rec.variant == &"albino" and data.kind == BidderData.Kind.COLLECTOR:
+		taste *= 1.4  # collectors pay a premium for albinos
+	var base := float(rec.base_value()) if rec != null else float(fish.base_price)
+	valuation = base * freshness * taste * demand * mood
 	max_bid = mini(int(valuation), budget)
 
 

@@ -13,6 +13,9 @@ var days_outside := 0
 ## Flash-cooked with Steam Cast: Chefs love it, Aquarium Owners don't, and it
 ## never goes stale again.
 var cooked := false
+var variant: StringName = &"standard"
+## Prismatic fish carry a second element (-1 = none).
+var extra_element := -1
 
 
 func _init(p_fish: FishData, p_day: int) -> void:
@@ -23,3 +26,36 @@ func _init(p_fish: FishData, p_day: int) -> void:
 ## 1.0 at catch, minus 5% per in-game day outside a good tank.
 func freshness() -> float:
 	return maxf(0.0, 1.0 - FRESHNESS_LOSS_PER_DAY * float(days_outside))
+
+
+func variant_data() -> VariantData:
+	return FishDatabase.get_variant(variant)
+
+
+## Species name with the variant in front ("Giant Reef Wrasse").
+func title() -> String:
+	return fish.display_name if variant == &"standard" else "%s %s" % [variant_data().display_name, fish.display_name]
+
+
+## Coins this fish is worth before freshness and bidders: species price x variant
+## multiplier x the species' collection-page bonus.
+func base_value() -> int:
+	return roundi(float(fish.base_price) * variant_data().price_mult * (1.0 + GameState.collection_bonus(fish.id)))
+
+
+## All elements this fish counts as (Prismatic adds one).
+func elements() -> Array[int]:
+	var out := fish.elements()
+	if extra_element >= 0 and extra_element not in out:
+		out.append(extra_element)
+	return out
+
+
+## Tank slots: Common/Uncommon 1, Rare 2, Epic 3, Legendary+ 5; Giant and Primal +1.
+func slots() -> int:
+	var base := 1
+	match fish.rarity:
+		Rarity.Type.RARE: base = 2
+		Rarity.Type.EPIC: base = 3
+		Rarity.Type.LEGENDARY, Rarity.Type.MYTHIC: base = 5
+	return base + variant_data().extra_slots

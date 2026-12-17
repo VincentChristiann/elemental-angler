@@ -11,6 +11,7 @@ var _shop_menu: ShopMenu
 var _travel_menu: TravelMenu
 var _pause_menu: PauseMenu
 var _attune_menu: AttunementMenu
+var _collection_menu: CollectionMenu
 var _map_menu: WorldMapMenu
 var _world_label: Label
 var _tutorial: Tutorial
@@ -71,6 +72,8 @@ func _ready() -> void:
 	_root.add_child(_pause_menu)
 	_attune_menu = AttunementMenu.new()
 	_root.add_child(_attune_menu)
+	_collection_menu = CollectionMenu.new()
+	_root.add_child(_collection_menu)
 	_tutorial = Tutorial.new()
 	_root.add_child(_tutorial)
 	_map_menu = WorldMapMenu.new()
@@ -144,6 +147,9 @@ func _process(delta: float) -> void:
 	if Input.is_action_just_pressed("attunement") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_attune_menu.open()
+	if Input.is_action_just_pressed("collection") and not GameState.modal_open \
+			and _fisher != null and _fisher.state == FishingController.State.IDLE:
+		_collection_menu.open()
 	if Input.is_action_just_pressed("world_map") and not GameState.modal_open \
 			and _fisher != null and _fisher.state == FishingController.State.IDLE:
 		_map_menu.open()
@@ -214,11 +220,12 @@ func _build_popup() -> void:
 
 
 func _show_catch(fish: FishData) -> void:
-	_popup_icon.set_fish(fish)
-	_popup_name.text = "Caught: %s!" % fish.display_name
+	var vd := FishDatabase.get_variant(_fisher.current_variant)
+	_popup_icon.set_fish(fish, vd.id, _fisher.current_extra)
+	_popup_name.text = "Caught: %s%s!" % ["" if vd.id == &"standard" else vd.display_name + " ", fish.display_name]
 	_popup_name.add_theme_color_override("font_color", Rarity.color_of(fish.rarity))
 	_popup_info.text = "%s  -  %s" % [Rarity.name_of(fish.rarity), fish.element_text()]
-	_popup_price.text = "Base price: %d Fish Coins" % fish.base_price
+	_popup_price.text = "Base price: %d Fish Coins%s" % [roundi(fish.base_price * vd.price_mult), "" if vd.id == &"standard" else "  (%s x%s)" % [vd.display_name, str(vd.price_mult)]]
 	_popup_essence.text = "+%d %s essence" % [fish.essence_value(), fish.element_text()]
 	_popup.visible = true
 	_place(_popup, 50.0)
@@ -274,10 +281,10 @@ func _refresh_list() -> void:
 		row.add_theme_constant_override("separation", 6)
 		var icon := FishIcon.new()
 		icon.custom_minimum_size = Vector2(22, 14)
-		icon.set_fish(rec.fish)
+		icon.set_fish(rec.fish, rec.variant, rec.extra_element)
 		row.add_child(icon)
 		var l := Label.new()
-		l.text = "%s  %dg  fresh %d%%" % [rec.fish.display_name, rec.fish.base_price,
+		l.text = "%s  %dg  fresh %d%%" % [rec.title(), rec.base_value(),
 				roundi(rec.freshness() * 100.0)]
 		l.add_theme_color_override("font_color", Rarity.color_of(rec.fish.rarity))
 		row.add_child(l)

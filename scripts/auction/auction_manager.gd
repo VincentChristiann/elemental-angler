@@ -101,7 +101,13 @@ func _gather(slots: int) -> void:
 	for i in n:
 		var data := BidderDatabase.get_by_id(_pick_bidder(pool))
 		var b := AuctionBidder.new()
-		b.setup(data, fish, record.freshness(), _demand, live and not record.cooked, record.cooked)
+		b.setup(data, fish, record.freshness(), _demand, live and not record.cooked, record.cooked, record)
+		if record.variant == &"golden" and data.kind == BidderData.Kind.NOBLE:
+			# Nobles can't resist a golden fish: they always pay over the reserve.
+			var floor_bid := ceili(float(reserve) * 1.1)
+			b.budget = maxi(b.budget, floor_bid)
+			b.valuation = maxf(b.valuation, float(floor_bid))
+			b.max_bid = mini(int(b.valuation), b.budget)
 		bidders.append(b)
 		_arrivals.append(Evt.new(float(i + 1) * GATHER_TIME / float(n + 1), b))
 
@@ -311,7 +317,8 @@ func _close() -> void:
 		sale.fee = roundi(sale.price * LISTING_FEE)
 		sale.net = sale.price - sale.fee
 		GameState.gold += sale.net
+		GameState.note_sale(record)
 		Inventory.remove_catch(record)
-		GameState.reputation += 0.02 + (0.02 if sale.price > fish.base_price else 0.0)
+		GameState.reputation += 0.02 + (0.02 if sale.price > record.base_value() else 0.0)
 	auction_finished.emit(sale)
 	GameState.auction_finished.emit(sale)

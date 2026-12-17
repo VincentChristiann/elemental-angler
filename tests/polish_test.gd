@@ -88,6 +88,7 @@ func _ready() -> void:
 	_check(Inventory.essence_of(E.FIRE) == 80 and Inventory.essence_of(E.ICE) == 80, "it drops 80 essence of both elements")
 	_check(is_equal_approx(AuctionBidder.taste_for(BidderData.Kind.COLLECTOR, kraken, [E.ICE, E.EARTH], false), 1.6), "collectors of either element love it")
 	var fisher := FishingController.new()
+	fisher.forced_variant = &"standard"
 	fisher.current_fish = kraken
 	fisher.begin_reel()
 	var froze := false

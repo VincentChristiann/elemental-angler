@@ -14,6 +14,7 @@ signal region_discovered(region: RegionData)
 signal shop_opened(shop: Node)
 signal travel_opened(boat: Node)
 signal auction_finished(sale: AuctionSale)
+signal collection_changed
 
 ## Enough for exactly one Shop 1, since shops are how you earn gold.
 const STARTING_GOLD := 300
@@ -75,6 +76,13 @@ var rod_element: int:
 			rod_elements.append(v)
 ## Rods you own (rank + style). Style only matters from Rank 2 up.
 var owned_rods: Array[Dictionary] = []
+## Variant of the fish being landed right now (read by Inventory when fish_caught fires).
+var next_variant: StringName = &"standard"
+var next_extra_element := -1
+## Species id -> variant ids you have sold. A species with all 8 completes its page.
+var collection: Dictionary = {}
+## Species ids you have caught at least once (first catches pay Gems).
+var species_caught: Dictionary = {}
 var rod_family: StringName = &"balanced"
 ## Day of the last Rift Step (it works once per in-game day).
 var rift_step_day := -1
@@ -122,6 +130,10 @@ func reset() -> void:
 	rod_elements.clear()
 	owned_rods = [{"tier": 0, "family": &"balanced"}]
 	rod_family = &"balanced"
+	collection.clear()
+	species_caught.clear()
+	next_variant = &"standard"
+	next_extra_element = -1
 	rift_step_day = -1
 	tutorial_step = 0
 	shops_changed.emit()
@@ -602,3 +614,47 @@ func reel_multiplier(fish: FishData) -> float:
 	if fish.has_element(Element.Type.ICE) and power_active(&"searing_hook"):
 		m *= 1.5
 	return m
+
+
+# --- Collection pages ---------------------------------------------------------
+
+const FIRST_CATCH_GEMS := [1, 1, 2, 3, 5, 10]
+const COLLECTION_PAGE_GEMS := 10
+const COLLECTION_PRICE_BONUS := 0.01
+
+
+## +1% sale price on a species once every variant of it has been sold.
+func collection_bonus(species_id: StringName) -> float:
+	return COLLECTION_PRICE_BONUS if collection_complete(species_id) else 0.0
+
+
+func collection_complete(species_id: StringName) -> bool:
+	var sold: Array = collection.get(species_id, [])
+	return sold.size() >= FishDatabase.variants.size()
+
+
+func collection_progress(species_id: StringName) -> int:
+	return (collection.get(species_id, []) as Array).size()
+
+
+## Called when a catch lands: a species' first catch pays Gems.
+func note_catch(fish: FishData) -> void:
+	if species_caught.has(fish.id):
+		return
+	species_caught[fish.id] = true
+	var gems_won: int = FIRST_CATCH_GEMS[clampi(fish.rarity, 0, FIRST_CATCH_GEMS.size() - 1)]
+	gems += gems_won
+	notice.emit("New species: %s! +%d Gems" % [fish.display_name, gems_won])
+
+
+## Called when a fish is sold: files its variant on the species' collection page.
+func note_sale(rec: CatchRecord) -> void:
+	var sold: Array = collection.get(rec.fish.id, [])
+	if rec.variant in sold:
+		return
+	sold.append(rec.variant)
+	collection[rec.fish.id] = sold
+	collection_changed.emit()
+	if collection_complete(rec.fish.id):
+		gems += COLLECTION_PAGE_GEMS
+		notice.emit("%s collection complete! +1%% sale price, +%d Gems" % [rec.fish.display_name, COLLECTION_PAGE_GEMS])

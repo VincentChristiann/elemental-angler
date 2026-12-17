@@ -55,6 +55,11 @@ var bite_time_left := 0.0
 var matchup := 1.0
 ## True when the hooked fish is rarer than the rod can land (Addendum 1): it snaps almost at once.
 var overpowered := false
+## Variant rolled when the fish was hooked (shown on the catch popup).
+var current_variant: StringName = &"standard"
+var current_extra := -1
+## Tests pin the variant here so reel timings stay deterministic (empty = roll normally).
+var forced_variant: StringName = &""
 ## True shortly before a Fire fish's heat pulse hits (the HUD flashes).
 var pulse_warning := false
 ## Reel status effect from the fish's element: &"frozen" (Ice), &"reversed" (Void) or &"".
@@ -286,6 +291,17 @@ func begin_reel() -> void:
 	_phase = randf() * TAU
 	matchup = GameState.reel_multiplier(current_fish)
 	overpowered = current_fish.rarity > GameState.rod.max_rarity
+	var vd := FishDatabase.roll_variant(current_fish, GameState.luck(), TimeManager.period() == TimeManager.Period.NIGHT, randf())
+	if forced_variant != &"":
+		vd = FishDatabase.get_variant(forced_variant)
+	current_variant = vd.id
+	current_extra = -1
+	if vd.id == &"prismatic":
+		var options: Array[int] = []
+		for e in Element.NAMES.size():
+			if e not in current_fish.elements():
+				options.append(e)
+		current_extra = options.pick_random()
 	pulse_warning = false
 	reel_status = &""
 	_status_t = 0.0
@@ -317,7 +333,7 @@ func _tick_reeling(delta: float) -> void:
 	if overpowered:
 		tension = minf(1.0, tension + 3.0 * delta)  # too strong for the rod: the line goes at once
 	if absf(tension - zone_center) <= zone_half():
-		progress += rate * matchup * GameState.reel_speed()
+		progress += rate * matchup * GameState.reel_speed() * FishDatabase.get_variant(current_variant).reel_mult
 	else:
 		progress -= rate * OFF_ZONE_DRAIN
 
@@ -416,6 +432,8 @@ func _land() -> void:
 	pulse_warning = false
 	reel_status = &""
 	fish_landed.emit(current_fish)
+	GameState.next_variant = current_variant
+	GameState.next_extra_element = current_extra
 	GameState.fish_caught.emit(current_fish)
 	if current_fish.rarity >= Rarity.Type.MYTHIC:
 		_player.shake(5.0, 0.8)

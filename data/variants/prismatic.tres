@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="VariantData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/variant_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"prismatic"
+display_name = "Prismatic"
+chance = 0.009
+price_mult = 8.0
+reel_mult = 1.0
+size_scale = 1.0
+tint = Color(1,1,1,0)
+essence_mult = 1
+night_only = false
+extra_slots = 0
+description = "Carries a second element."

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="VariantData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/variant_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"shadow"
+display_name = "Shadow"
+chance = 0.02
+price_mult = 4.0
+reel_mult = 1.0
+size_scale = 1.0
+tint = Color(0.18,0.12,0.28,0.8)
+essence_mult = 1
+night_only = true
+extra_slots = 0
+description = "Only appears at night."

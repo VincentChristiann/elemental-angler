@@ -4,6 +4,7 @@
 
 [resource]
 script = ExtResource("1_fish")
+variants_allowed = false
 id = &"prism_kraken"
 display_name = "Prism Kraken"
 element = 0

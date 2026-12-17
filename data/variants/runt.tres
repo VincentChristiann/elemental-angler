@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="VariantData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/variant_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"runt"
+display_name = "Runt"
+chance = 0.08
+price_mult = 0.6
+reel_mult = 1.25
+size_scale = 0.75
+tint = Color(0.75,0.75,0.8,0.25)
+essence_mult = 1
+night_only = false
+extra_slots = 0
+description = "Easier to reel."

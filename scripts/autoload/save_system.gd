@@ -62,6 +62,8 @@ func save_game() -> bool:
 			"days_outside": r.days_outside,
 			"in_good_tank": r.in_good_tank,
 			"cooked": r.cooked,
+			"variant": String(r.variant),
+			"extra_element": r.extra_element,
 		})
 	var essence: Dictionary = {}
 	for e in Inventory.essence:
@@ -96,6 +98,10 @@ func save_game() -> bool:
 			acc[String(k)] = {"id": String(WorldState.events[k]["id"]), "until": WorldState.events[k]["until"]}
 			return acc, {}),
 		"catches": catches,
+		"collection": GameState.collection.keys().reduce(func(acc: Dictionary, k: StringName) -> Dictionary:
+			acc[String(k)] = (GameState.collection[k] as Array).map(func(v: StringName) -> String: return String(v))
+			return acc, {}),
+		"species_caught": GameState.species_caught.keys().map(func(k: StringName) -> String: return String(k)),
 		"essence": essence,
 	}
 	var player := get_tree().get_first_node_in_group("player") as Node2D
@@ -185,6 +191,16 @@ func load_game() -> bool:
 		if GameState.regions.has(StringName(rid)):
 			WorldState.events[StringName(rid)] = {"id": StringName(str(e.get("id", ""))), "until": float(e.get("until", 0.0))}
 
+	GameState.collection.clear()
+	var col: Dictionary = d.get("collection", {})
+	for k in col:
+		var arr: Array = []
+		for v in col[k]:
+			arr.append(StringName(str(v)))
+		GameState.collection[StringName(k)] = arr
+	GameState.species_caught.clear()
+	for k in d.get("species_caught", []):
+		GameState.species_caught[StringName(str(k))] = true
 	Inventory._last_day = GameState.day
 	for c: Dictionary in d.get("catches", []):
 		var fish := FishDatabase.get_by_id(StringName(c.get("fish", "")))
@@ -194,6 +210,8 @@ func load_game() -> bool:
 		rec.days_outside = int(c.get("days_outside", 0))
 		rec.in_good_tank = bool(c.get("in_good_tank", false))
 		rec.cooked = bool(c.get("cooked", false))
+		rec.variant = StringName(str(c.get("variant", "standard")))
+		rec.extra_element = int(c.get("extra_element", -1))
 		Inventory.catches.append(rec)
 	for e in d.get("essence", {}):
 		Inventory.essence[int(e)] = int(d["essence"][e])
