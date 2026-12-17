@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpotData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/spot_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ember_coast_ashfall_cove"
+display_name = "Ashfall Cove"
+region_id = &"ember_coast"
+index = 0
+debuff = &""
+favored_fish = Array[StringName]([])
+favored_elements = Array[int]([0])
+notes = "Fire commons"

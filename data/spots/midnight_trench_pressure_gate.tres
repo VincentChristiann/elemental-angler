@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpotData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/spot_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"midnight_trench_pressure_gate"
+display_name = "Pressure Gate"
+region_id = &"midnight_trench"
+index = 4
+debuff = &"void_pull"
+favored_fish = Array[StringName]([&"abyssal_anglerwitch"])
+favored_elements = Array[int]([])
+notes = "Crushing depths"

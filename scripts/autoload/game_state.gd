@@ -81,6 +81,10 @@ var next_variant: StringName = &"standard"
 var next_extra_element := -1
 ## Species id -> variant ids you have sold. A species with all 8 completes its page.
 var collection: Dictionary = {}
+## Gear that clears spot debuffs: id -> true once bought.
+var gear: Dictionary = {}
+## Spot ids you have fished at least once.
+var visited_spots: Dictionary = {}
 ## Species ids you have caught at least once (first catches pay Gems).
 var species_caught: Dictionary = {}
 var rod_family: StringName = &"balanced"
@@ -131,6 +135,8 @@ func reset() -> void:
 	owned_rods = [{"tier": 0, "family": &"balanced"}]
 	rod_family = &"balanced"
 	collection.clear()
+	gear.clear()
+	visited_spots.clear()
 	species_caught.clear()
 	next_variant = &"standard"
 	next_extra_element = -1
@@ -658,3 +664,37 @@ func note_sale(rec: CatchRecord) -> void:
 	if collection_complete(rec.fish.id):
 		gems += COLLECTION_PAGE_GEMS
 		notice.emit("%s collection complete! +1%% sale price, +%d Gems" % [rec.fish.display_name, COLLECTION_PAGE_GEMS])
+
+
+# --- Spot debuffs and gear ---------------------------------------------------
+
+const GEAR := {
+	&"cooling_charm": {"name": "Cooling Charm", "cost": 300, "counters": "Scorching heat"},
+	&"warm_coat": {"name": "Warm Coat", "cost": 300, "counters": "Frostbite"},
+	&"lantern": {"name": "Lantern", "cost": 250, "counters": "Thick fog"},
+	&"heavy_sinker": {"name": "Heavy Sinker", "cost": 200, "counters": "Heavy current"},
+	&"mask": {"name": "Respirator Mask", "cost": 350, "counters": "Toxic air"},
+	&"grounding_charm": {"name": "Grounding Charm", "cost": 400, "counters": "Static field"},
+	&"glow_lure": {"name": "Glow Lure", "cost": 250, "counters": "Dark water"},
+}
+
+
+func buy_gear(id: StringName) -> bool:
+	if gear.has(id) or not GEAR.has(id) or gold < int(GEAR[id]["cost"]):
+		return false
+	gold -= int(GEAR[id]["cost"])
+	gear[id] = true
+	equipment_changed.emit()
+	notice.emit("Bought the %s." % GEAR[id]["name"])
+	return true
+
+
+## True when the right gear or an active, attuned element power clears the debuff.
+func debuff_countered(debuff_id: StringName) -> bool:
+	var d := SpotDatabase.get_debuff(debuff_id)
+	if d == null:
+		return true
+	for g in d.counter_gear:
+		if gear.has(g):
+			return true
+	return d.counter_element >= 0 and d.counter_element in active_elements and attuned(d.counter_element)

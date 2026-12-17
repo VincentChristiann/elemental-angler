@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpotData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/spot_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mangrove_delta_sunken_canopy"
+display_name = "Sunken Canopy"
+region_id = &"mangrove_delta"
+index = 4
+debuff = &"dark_water"
+favored_fish = Array[StringName]([&"geode_crab"])
+favored_elements = Array[int]([])
+notes = "Dark and rich"

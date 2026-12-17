@@ -214,5 +214,88 @@ func _ready() -> void:
 	var fresh := CatchRecord.new(wr, 1)
 	_check(is_equal_approx(GameState.collection_bonus(wr.id), 0.01) and fresh.base_value() == roundi(wr.base_price * 1.01), "a finished page adds +1%% to that species' price")
 
+	# --- A1.4 Spots and debuffs
+	_reset()
+	var want := {&"coral_isles": 10, &"ember_coast": 9, &"mangrove_delta": 9, &"storm_archipelago": 9, &"glacier_shelf": 9, &"midnight_trench": 8}
+	var all_ok := true
+	var debuffed := 0
+	for rid in want:
+		all_ok = all_ok and SpotDatabase.spots_in(rid).size() == want[rid]
+		for sp in SpotDatabase.spots_in(rid):
+			if sp.has_debuff():
+				debuffed += 1
+				all_ok = all_ok and SpotDatabase.get_debuff(sp.debuff) != null
+	_check(all_ok and SpotDatabase.spots.size() == 54, "54 spots with the right count per region")
+	_check(debuffed >= 20 and debuffed <= 25, "about 40%% of spots have a debuff (%d/54)" % debuffed)
+	_check(SpotDatabase.debuffs.size() == 8, "eight debuffs")
+	var south := SpotDatabase.spot_at(&"coral_isles", Vector2(0, 100))
+	_check(south.display_name == "Shell Beach" and not south.has_debuff(), "the dock side is the debuff-free tutorial spot")
+	var seen_spots := {}
+	for i in 360:
+		seen_spots[SpotDatabase.spot_at(&"coral_isles", Vector2.from_angle(deg_to_rad(i)) * 80.0).id] = true
+	_check(seen_spots.size() == 10, "walking around the island reaches all 10 Coral Isles spots")
+	var fs := FishingController.new()
+	fs.forced_variant = &"standard"
+	var heat_fish := FishDatabase.get_by_id(&"emberjaw_eel")
+	fs.current_fish = heat_fish
+	fs.debuff_id = &"scorching_heat"
+	_check(is_equal_approx(fs.stamina_of(heat_fish), minf(1.0, heat_fish.stamina * 1.15)), "heat buffs Fire fish stamina by 15%%")
+	fs.debuff_id = &"toxic_air"
+	_check(is_equal_approx(fs.zone_half(), (FishingController.ZONE_HALF + GameState.rod.zone_bonus) * 0.85), "toxic air shrinks the safe zone 15%%")
+	fs.debuff_id = &"dark_water"
+	TimeManager.sleep_to_next_period()
+	GameState.time_of_day = 22.0 / 24.0
+	_check(is_equal_approx(fs.hook_penalty(), 0.1), "dark water takes 0.1 s off the hook window at night")
+	fs.debuff_id = &"thick_fog"
+	_check(fs.cue_hidden(), "thick fog hides the bite cue")
+	fs.debuff_id = &""
+	_check(not fs.cue_hidden() and fs.hook_penalty() == 0.0, "no debuff, no penalties")
+	# Static field jolts
+	fs.debuff_id = &"static_field"
+	fs.current_fish = FishDatabase.get_by_id(&"ripple_guppy")
+	var jolts := 0
+	for i in 60 * 17:
+		if fs._static_jolt(1.0 / 60.0) != 0.0:
+			jolts += 1
+	_check(jolts == 2, "static field jolts about every 8 s (%d in 17 s)" % jolts)
+	fs.current_fish = FishDatabase.get_by_id(&"voltfin_sardine")
+	fs._static_t = 0.0
+	jolts = 0
+	for i in 60 * 11:
+		if fs._static_jolt(1.0 / 60.0) != 0.0:
+			jolts += 1
+	_check(jolts == 2, "Lightning fish jolt more often (%d in 11 s)" % jolts)
+	# Counters
+	_check(not GameState.debuff_countered(&"scorching_heat"), "heat is not countered at first")
+	GameState.gold = 1000
+	_check(GameState.buy_gear(&"cooling_charm") and GameState.debuff_countered(&"scorching_heat") and GameState.gold == 700, "a Cooling Charm clears scorching heat")
+	_check(not GameState.buy_gear(&"cooling_charm"), "gear is bought once")
+	_check(not GameState.debuff_countered(&"void_pull"), "void pull needs the Void power")
+	GameState.unlocked_powers.append(GameState.power_for(E.ICE, 1).id)
+	GameState.active_elements.append(E.ICE)
+	_check(GameState.debuff_countered(&"scorching_heat"), "an active Ice power also clears heat")
+	# Spot odds: favoured fish are 3x likelier, debuff spots add +50% to Rare+
+	_reset()
+	GameState.current_region = GameState.regions[&"ember_coast"]
+	var picker := FishingController.new()
+	picker.forced_variant = &"standard"
+	GameState.rod = GameState.rods[4]
+	var base_hits := 0
+	var spot_hits := 0
+	seed(99)
+	for i in 3000:
+		if picker.pick_fish(1).id == &"emberjaw_eel":
+			base_hits += 1
+	for sp in SpotDatabase.spots_in(&"ember_coast"):
+		if sp.display_name == "Lava Vent Shelf":
+			picker.current_spot = sp
+	_check(picker.current_spot != null and picker.current_spot.debuff == &"scorching_heat", "found the Lava Vent Shelf")
+	seed(99)
+	for i in 3000:
+		if picker.pick_fish(1).id == &"emberjaw_eel":
+			spot_hits += 1
+	_check(spot_hits > base_hits * 3, "the Emberjaw Eel is far likelier at the Lava Vent Shelf (%d -> %d)" % [base_hits, spot_hits])
+	GameState.current_region = GameState.regions[GameState.START_REGION]
+
 	print("RESULT: %s" % ("OK" if _fails == 0 else "%d FAILED" % _fails))
 	get_tree().quit(1 if _fails > 0 else 0)

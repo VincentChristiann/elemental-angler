@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DebuffData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/debuff_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"scorching_heat"
+display_name = "Scorching heat"
+player_effect = "Reel marker drifts upward"
+fish_buff = "Fire fish +15% stamina"
+counter_text = "Ice power, Cooling Charm"
+counter_gear = Array[StringName]([&"cooling_charm"])
+counter_element = 1

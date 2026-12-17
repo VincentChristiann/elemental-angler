@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DebuffData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/debuff_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"toxic_air"
+display_name = "Toxic air"
+player_effect = "Safe zone shrinks 15%"
+fish_buff = "Toxic fish poison twice as fast"
+counter_text = "Respirator Mask"
+counter_gear = Array[StringName]([&"mask"])
+counter_element = -1

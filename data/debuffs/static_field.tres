@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DebuffData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/debuff_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"static_field"
+display_name = "Static field"
+player_effect = "Random line jolts every 8 seconds"
+fish_buff = "Lightning fish jolt more often"
+counter_text = "Grounding Charm, Earth power"
+counter_gear = Array[StringName]([&"grounding_charm"])
+counter_element = 2

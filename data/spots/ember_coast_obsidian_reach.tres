@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpotData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/spot_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"ember_coast_obsidian_reach"
+display_name = "Obsidian Reach"
+region_id = &"ember_coast"
+index = 3
+debuff = &"scorching_heat"
+favored_fish = Array[StringName]([&"magma_pike"])
+favored_elements = Array[int]([])
+notes = "Hot, rich waters"

@@ -12,6 +12,7 @@ config/icon="res://icon.svg"
 
 GameState="*res://scripts/autoload/game_state.gd"
 FishDatabase="*res://scripts/autoload/fish_database.gd"
+SpotDatabase="*res://scripts/autoload/spot_database.gd"
 Inventory="*res://scripts/autoload/inventory.gd"
 BidderDatabase="*res://scripts/autoload/bidder_database.gd"
 TimeManager="*res://scripts/autoload/time_manager.gd"

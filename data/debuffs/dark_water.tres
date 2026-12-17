@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DebuffData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/debuff_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"dark_water"
+display_name = "Dark water"
+player_effect = "Hook window -0.1 second"
+fish_buff = "Shadow variant chance x3"
+counter_text = "Glow Lure"
+counter_gear = Array[StringName]([&"glow_lure"])
+counter_element = -1

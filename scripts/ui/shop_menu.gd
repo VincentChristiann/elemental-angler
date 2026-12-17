@@ -174,11 +174,37 @@ func _refresh_upgrades() -> void:
 			"" if next_boat == null else "Next: %s - %s" % [next_boat.display_name, next_boat.description],
 			"" if next_boat == null else "Buy %s - %dg" % [next_boat.display_name, next_boat.cost],
 			0 if next_boat == null else next_boat.cost, GameState.buy_next_boat)
+	_upgrade_rows.add_child(_gear_panel())
 	var shops := Label.new()
 	shops.text = "Shops owned: %d.  Your next shop costs %dg: build it on the\n\"for sale\" plot in another region (sail there from the dock)." % [
 			GameState.owned_shops.size(), GameState.next_shop_cost()]
 	shops.add_theme_color_override("font_color", Color("#8fe3f0"))
 	_upgrade_rows.add_child(shops)
+
+
+## Spot gear: one-off charms that clear the debuffs of harder fishing spots.
+func _gear_panel() -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 1)
+	var t := Label.new()
+	t.text = "Spot gear (clears a debuff for good):"
+	t.add_theme_font_size_override("font_size", 8)
+	box.add_child(t)
+	var grid := GridContainer.new()
+	grid.columns = 4
+	box.add_child(grid)
+	for id: StringName in GameState.GEAR:
+		var g: Dictionary = GameState.GEAR[id]
+		var b := Button.new()
+		b.add_theme_font_size_override("font_size", 8)
+		b.text = "%s %s" % [g["name"], "(owned)" if GameState.gear.has(id) else "%dg" % int(g["cost"])]
+		b.tooltip_text = "Counters: %s" % g["counters"]
+		b.disabled = GameState.gear.has(id) or GameState.gold < int(g["cost"])
+		b.pressed.connect(func() -> void:
+			GameState.buy_gear(id)
+			_refresh_upgrades())
+		grid.add_child(b)
+	return box
 
 
 ## Rod rack: equip any rod you own, or buy the next rank in any style.

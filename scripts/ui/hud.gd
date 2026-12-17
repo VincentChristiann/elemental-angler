@@ -178,7 +178,7 @@ func _prompt_text() -> String:
 		FishingController.State.WAITING:
 			return "Wait for a bite..."
 		FishingController.State.BITE:
-			return "!! HOOK IT NOW [Space] !!"
+			return "Wait for a bite..." if _fisher.cue_hidden() else "!! HOOK IT NOW [Space] !!"
 		FishingController.State.REELING:
 			return "Hold [Space] to raise tension. Keep the marker in the zone!"
 	return ""
@@ -193,8 +193,22 @@ func _refresh_top() -> void:
 		region, GameState.gold, GameState.gems, GameState.day, GameState.clock_text(), TimeManager.period_name(),
 		GameState.demand_for(region_id), Inventory.carried_count(), Inventory.carry_capacity]
 	var ev := WorldState.active_event(region_id)
-	_world_label.text = ("PRISM TIDE!  " if WorldState.prism_tide_active() else "") + WorldState.weather_name() + (
+	_world_label.text = _spot_text() + ("PRISM TIDE!  " if WorldState.prism_tide_active() else "") + WorldState.weather_name() + (
 			"   |   %s: %s, %.1f days left" % [ev.display_name, ev.summary(), WorldState.event_days_left(region_id)] if ev != null else "")
+
+
+## "Spot: Kelp Drop-off [Heavy current]" for the water you are aiming at.
+func _spot_text() -> String:
+	if _fisher == null or not is_inside_tree() or _fisher.get_parent() == null:
+		return ""
+	var spot := _fisher.aim_spot()
+	if spot == null:
+		return ""
+	var t := "Spot: %s" % spot.display_name
+	if spot.has_debuff():
+		var d := SpotDatabase.get_debuff(spot.debuff)
+		t += " [%s%s]" % [d.display_name, " - cleared" if GameState.debuff_countered(spot.debuff) else ""]
+	return t + "   |   "
 
 
 # --- Catch popup -------------------------------------------------------------

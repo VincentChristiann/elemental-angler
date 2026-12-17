@@ -98,6 +98,8 @@ func save_game() -> bool:
 			acc[String(k)] = {"id": String(WorldState.events[k]["id"]), "until": WorldState.events[k]["until"]}
 			return acc, {}),
 		"catches": catches,
+		"gear": GameState.gear.keys().map(func(k: StringName) -> String: return String(k)),
+		"visited_spots": GameState.visited_spots.keys().map(func(k: StringName) -> String: return String(k)),
 		"collection": GameState.collection.keys().reduce(func(acc: Dictionary, k: StringName) -> Dictionary:
 			acc[String(k)] = (GameState.collection[k] as Array).map(func(v: StringName) -> String: return String(v))
 			return acc, {}),
@@ -191,6 +193,12 @@ func load_game() -> bool:
 		if GameState.regions.has(StringName(rid)):
 			WorldState.events[StringName(rid)] = {"id": StringName(str(e.get("id", ""))), "until": float(e.get("until", 0.0))}
 
+	GameState.gear.clear()
+	for k in d.get("gear", []):
+		GameState.gear[StringName(str(k))] = true
+	GameState.visited_spots.clear()
+	for k in d.get("visited_spots", []):
+		GameState.visited_spots[StringName(str(k))] = true
 	GameState.collection.clear()
 	var col: Dictionary = d.get("collection", {})
 	for k in col:

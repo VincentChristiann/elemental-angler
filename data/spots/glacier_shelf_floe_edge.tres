@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpotData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/spot_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"glacier_shelf_floe_edge"
+display_name = "Floe Edge"
+region_id = &"glacier_shelf"
+index = 2
+debuff = &""
+favored_fish = Array[StringName]([&"frostfin_cod"])
+favored_elements = Array[int]([])
+notes = "Safe ice edge"

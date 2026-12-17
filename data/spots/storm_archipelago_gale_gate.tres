@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpotData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/spot_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"storm_archipelago_gale_gate"
+display_name = "Gale Gate"
+region_id = &"storm_archipelago"
+index = 2
+debuff = &""
+favored_fish = Array[StringName]([&"voltfin_sardine"])
+favored_elements = Array[int]([])
+notes = "Windy but safe"

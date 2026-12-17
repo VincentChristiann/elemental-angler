@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DebuffData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/debuff_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"heavy_current"
+display_name = "Heavy current"
+player_effect = "Cast distance -30%"
+fish_buff = "Water fish run 20% farther"
+counter_text = "Heavy Sinker, Water power"
+counter_gear = Array[StringName]([&"heavy_sinker"])
+counter_element = 4

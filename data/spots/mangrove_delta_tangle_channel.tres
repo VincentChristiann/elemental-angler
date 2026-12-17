@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpotData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/spot_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mangrove_delta_tangle_channel"
+display_name = "Tangle Channel"
+region_id = &"mangrove_delta"
+index = 7
+debuff = &"heavy_current"
+favored_fish = Array[StringName]([])
+favored_elements = Array[int]([])
+notes = "Fast water"

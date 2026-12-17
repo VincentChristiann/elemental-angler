@@ -60,6 +60,10 @@ var current_variant: StringName = &"standard"
 var current_extra := -1
 ## Tests pin the variant here so reel timings stay deterministic (empty = roll normally).
 var forced_variant: StringName = &""
+## The spot the bobber landed in (null = no spot data) and whether its debuff bites.
+var current_spot: SpotData
+var debuff_id: StringName = &""  # active (uncountered) debuff, empty when none
+var _static_t := 0.0
 ## True shortly before a Fire fish's heat pulse hits (the HUD flashes).
 var pulse_warning := false
 ## Reel status effect from the fish's element: &"frozen" (Ice), &"reversed" (Void) or &"".
@@ -92,8 +96,11 @@ func _ready() -> void:
 ## poison the line: the zone shrinks to 55% over the course of the fight.
 func zone_half() -> float:
 	var h := ZONE_HALF + GameState.rod.zone_bonus
+	if debuff_id == &"toxic_air":
+		h *= 0.85
 	if state == State.REELING and current_fish != null and current_fish.has_pattern(&"poison"):
-		h *= lerpf(1.0, 0.55, clampf(_reel_t / Rarity.REEL_TIME[current_fish.rarity], 0.0, 1.0))
+		var speed := 2.0 if debuff_id == &"toxic_air" else 1.0  # toxic air: poison works twice as fast
+		h *= lerpf(1.0, 0.55, clampf(_reel_t * speed / Rarity.REEL_TIME[current_fish.rarity], 0.0, 1.0))
 	return h
 
 
@@ -139,7 +146,8 @@ func _set_state(s: State) -> void:
 			Audio.play(&"splash")
 			_splash_t = 0.5
 		State.BITE:
-			Audio.play(&"bite")
+			if not cue_hidden():
+				Audio.play(&"bite")
 		State.REELING:
 			Audio.play(&"hook")
 	state_changed.emit(s)
@@ -180,8 +188,40 @@ func _tick_charging(delta: float) -> void:
 		_release_cast()
 
 
+## Spot under a target point (cast local space).
+func spot_at_target(target: Vector2) -> SpotData:
+	var map := _get_map()
+	if map == null:
+		return null
+	var offset := map.to_local(to_global(target)) - map.pixel_rect.get_center()
+	return SpotDatabase.spot_at(GameState.current_region.id, offset)
+
+
+## The spot you would fish if you cast now (for the HUD).
+func aim_spot() -> SpotData:
+	if current_spot != null and state != State.IDLE and state != State.CHARGING:
+		return current_spot
+	return spot_at_target(_cast_target())
+
+
+func _spot_debuff(spot: SpotData) -> StringName:
+	if spot == null or not spot.has_debuff() or GameState.debuff_countered(spot.debuff):
+		return &""
+	return spot.debuff
+
+
+## Heavy current shortens the cast by 30%; the spot is looked up again for the landing point.
 func _release_cast() -> void:
 	_target = _cast_target()
+	var s := spot_at_target(_target)
+	if _spot_debuff(s) == &"heavy_current":
+		var from := Vector2(0, -4)
+		_target = from + (_target - from) * 0.7
+		s = spot_at_target(_target)
+	current_spot = s
+	debuff_id = _spot_debuff(s)
+	if s != null and not GameState.visited_spots.has(s.id):
+		GameState.visited_spots[s.id] = true
 	var d := _get_map().depth_at(to_global(_target))
 	if d < 0:
 		notice.emit("Aim at the water! Cast farther.")
@@ -207,6 +247,8 @@ func _tick_flight(delta: float) -> void:
 	_wait_t = randf_range(WAIT_MIN, WAIT_MAX)
 	if GameState.fusion_active(&"storm_surge"):
 		_wait_t *= 0.5  # Storm Surge: fish bite in half the time
+	if debuff_id == &"thick_fog":
+		_wait_t *= 1.1  # fish bite 10% less often in fog
 	_set_state(State.WAITING)
 
 
@@ -248,6 +290,13 @@ func pick_fish(water_depth: int) -> FishData:
 		w *= minf(WorldState.fish_odds_mult(f) * TimeManager.fish_weight_mult(f), TimeManager.WEIGHT_CAP)
 		if f.element == Element.Type.VOID and GameState.power_active(&"rift_cast"):
 			w *= 2.0
+		if current_spot != null:
+			if f.id in current_spot.favored_fish:
+				w *= 3.0
+			if f.element in current_spot.favored_elements:
+				w *= 1.5
+			if current_spot.has_debuff() and f.rarity >= Rarity.Type.RARE:
+				w *= 1.5  # risky spots pay off: +50% weight for Rare and above
 		weights.append(w)
 		total += w
 	var roll := randf() * total
@@ -267,9 +316,33 @@ func _tick_waiting(delta: float) -> void:
 		return
 	_wait_t -= delta
 	if _wait_t <= 0.0:
-		bite_time_left = Rarity.HOOK_WINDOW[current_fish.rarity] + GameState.hook_window_bonus() + TimeManager.hook_bonus(current_fish)
-		bite_started.emit(current_fish.element)
+		bite_time_left = Rarity.HOOK_WINDOW[current_fish.rarity] + GameState.hook_window_bonus() + TimeManager.hook_bonus(current_fish) - hook_penalty()
+		if not cue_hidden():
+			bite_started.emit(current_fish.element)
 		_set_state(State.BITE)
+
+
+## Dark water: hook window -0.1 s (half that in daylight).
+func hook_penalty() -> float:
+	if debuff_id != &"dark_water":
+		return 0.0
+	return 0.05 if TimeManager.period() in [TimeManager.Period.DAWN, TimeManager.Period.DAY] else 0.1
+
+
+## Thick fog hides the bite cue: no ring, no sound, no prompt.
+func cue_hidden() -> bool:
+	return debuff_id == &"thick_fog"
+
+
+## Stamina after spot buffs: Fire +15% in heat, Ice +15% in frost, Void +20% in void pull.
+func stamina_of(f: FishData) -> float:
+	var m := 1.0
+	if (debuff_id == &"scorching_heat" and f.has_element(Element.Type.FIRE)) \
+			or (debuff_id == &"frostbite" and f.has_element(Element.Type.ICE)):
+		m = 1.15
+	elif debuff_id == &"void_pull" and f.has_element(Element.Type.VOID):
+		m = 1.2
+	return minf(1.0, f.stamina * m)
 
 
 func _tick_bite(delta: float) -> void:
@@ -289,9 +362,10 @@ func begin_reel() -> void:
 	slack = 0.0
 	_reel_t = 0.0
 	_phase = randf() * TAU
+	_static_t = 0.0
 	matchup = GameState.reel_multiplier(current_fish)
 	overpowered = current_fish.rarity > GameState.rod.max_rarity
-	var vd := FishDatabase.roll_variant(current_fish, GameState.luck(), TimeManager.period() == TimeManager.Period.NIGHT, randf())
+	var vd := FishDatabase.roll_variant(current_fish, GameState.luck(), TimeManager.period() == TimeManager.Period.NIGHT, randf(), 3.0 if debuff_id == &"dark_water" else 1.0)
 	if forced_variant != &"":
 		vd = FishDatabase.get_variant(forced_variant)
 	current_variant = vd.id
@@ -327,13 +401,16 @@ func _tick_reeling(delta: float) -> void:
 	if reel_status != &"frozen":
 		pull = (TENSION_RISE if holding else -TENSION_FALL) * delta
 	pull += _heat_pulse(delta)
+	if debuff_id == &"scorching_heat":
+		pull += 0.06 * delta  # the marker drifts upward in the heat
+	pull += _static_jolt(delta)
 	tension = clampf(tension + pull, 0.0, 1.0)
 
 	var rate := delta / Rarity.REEL_TIME[current_fish.rarity]
 	if overpowered:
 		tension = minf(1.0, tension + 3.0 * delta)  # too strong for the rod: the line goes at once
 	if absf(tension - zone_center) <= zone_half():
-		progress += rate * matchup * GameState.reel_speed() * FishDatabase.get_variant(current_variant).reel_mult
+		progress += rate * matchup * GameState.reel_speed() * FishDatabase.get_variant(current_variant).reel_mult * (0.8 if debuff_id == &"frostbite" else 1.0)
 	else:
 		progress -= rate * OFF_ZONE_DRAIN
 
@@ -368,6 +445,8 @@ func _step_status(delta: float) -> void:
 		kinds.append(&"frozen")
 	if current_fish.has_pattern(&"rift"):
 		kinds.append(&"reversed")
+	if debuff_id == &"void_pull":
+		kinds.append(&"reversed")  # in a void pull every fish can reverse your controls
 	var kind: StringName = kinds.pick_random() if not kinds.is_empty() else &""
 	if kind == &"":
 		return
@@ -375,12 +454,24 @@ func _step_status(delta: float) -> void:
 		_status_t -= delta
 		if _status_t <= 0.0:
 			reel_status = &""
-			_status_next = randf_range(3.0, 6.0)
+			_status_next = randf_range(3.0, 6.0) * (0.5 if debuff_id == &"void_pull" else 1.0)
 	else:
 		_status_next -= delta
 		if _status_next <= 0.0:
 			reel_status = kind
 			_status_t = STATUS_TIME
+
+
+## Static field: a random line jolt every 8 s (every 5 s when the fish is Lightning).
+func _static_jolt(delta: float) -> float:
+	if debuff_id != &"static_field":
+		return 0.0
+	_static_t += delta
+	var period := 5.0 if current_fish.has_element(Element.Type.LIGHTNING) else 8.0
+	if _static_t < period:
+		return 0.0
+	_static_t = 0.0
+	return randf_range(0.12, 0.2) * (1.0 if randf() < 0.5 else -1.0) * GameState.spike_mult()
 
 
 ## Fire fish: every HEAT_PERIOD seconds a short heat pulse spikes line tension
@@ -392,7 +483,7 @@ func _heat_pulse(delta: float) -> float:
 	var cycle := fmod(_reel_t, HEAT_PERIOD)
 	pulse_warning = cycle > HEAT_PERIOD - HEAT_WARNING or cycle < HEAT_PULSE_TIME
 	if _reel_t >= HEAT_PERIOD and cycle < HEAT_PULSE_TIME:
-		var kick := 0.5 + 0.2 * current_fish.stamina
+		var kick := 0.5 + 0.2 * stamina_of(current_fish)
 		kick *= GameState.spike_mult()  # Frost Line, Plasma Line
 		return kick * delta / HEAT_PULSE_TIME
 	return 0.0
@@ -409,7 +500,9 @@ func _heat_pulse(delta: float) -> float:
 ##   rift       (Void)   gentle drift + brief reversed controls
 func _zone_center(t: float, delta: float) -> float:
 	var speed := 1.0 + 0.12 * float(current_fish.rarity)
-	var amp := 0.18 + 0.12 * current_fish.stamina
+	var amp := 0.18 + 0.12 * stamina_of(current_fish)
+	if debuff_id == &"heavy_current" and current_fish.has_element(Element.Type.WATER):
+		amp *= 1.2  # Water fish run 20% farther in a heavy current
 	var c := 0.5
 	match current_fish.pull_pattern:
 		&"smooth_run":
@@ -515,7 +608,7 @@ func _draw() -> void:
 	draw_circle(b, 2.0, Color.WHITE)
 	draw_circle(b + Vector2(0, -1), 1.0, Color("#e8573a"))
 
-	if state == State.BITE:
+	if state == State.BITE and not cue_hidden():
 		# Bite cue: pulsing ring and sparks in the fish's element color.
 		var c := Element.color_of(current_fish.element)
 		if current_fish.is_dual() and fmod(_clock, 0.6) > 0.3:

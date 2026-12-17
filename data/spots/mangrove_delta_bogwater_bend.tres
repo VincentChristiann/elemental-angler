@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpotData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/spot_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mangrove_delta_bogwater_bend"
+display_name = "Bogwater Bend"
+region_id = &"mangrove_delta"
+index = 5
+debuff = &"toxic_air"
+favored_fish = Array[StringName]([&"gloomscale_lionfish"])
+favored_elements = Array[int]([])
+notes = "Foul air"

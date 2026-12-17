@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="DebuffData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/debuff_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"frostbite"
+display_name = "Frostbite"
+player_effect = "Reel speed -20%"
+fish_buff = "Ice fish +15% stamina"
+counter_text = "Fire power, Warm Coat"
+counter_gear = Array[StringName]([&"warm_coat"])
+counter_element = 0

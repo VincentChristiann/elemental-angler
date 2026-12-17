@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpotData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/spot_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"mangrove_delta_firefly_inlet"
+display_name = "Firefly Inlet"
+region_id = &"mangrove_delta"
+index = 8
+debuff = &""
+favored_fish = Array[StringName]([])
+favored_elements = Array[int]([])
+notes = "Best at dusk"

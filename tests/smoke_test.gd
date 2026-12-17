@@ -52,6 +52,7 @@ func _ready() -> void:
 	# Full fishing cycle with a bot.
 	var caught := [0]
 	fisher.fish_landed.connect(func(_f: FishData) -> void: caught[0] += 1)
+	GameState.rod = GameState.rods[4]  # strong enough to land anything the shallows throw at the bot
 	var lost: Array[String] = []
 	fisher.fish_lost.connect(func(r: String) -> void: lost.append(r))
 	Input.action_press("action")           # start charging

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpotData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/spot_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"midnight_trench_rift_edge"
+display_name = "Rift Edge"
+region_id = &"midnight_trench"
+index = 0
+debuff = &"void_pull"
+favored_fish = Array[StringName]([&"rift_jelly", &"abyssal_anglerwitch"])
+favored_elements = Array[int]([])
+notes = "Rift Jelly, Abyssal Anglerwitch"

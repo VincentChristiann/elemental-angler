@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="SpotData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/spot_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"glacier_shelf_icicle_run"
+display_name = "Icicle Run"
+region_id = &"glacier_shelf"
+index = 3
+debuff = &"frostbite"
+favored_fish = Array[StringName]([&"rime_ray"])
+favored_elements = Array[int]([])
+notes = "Biting cold"
