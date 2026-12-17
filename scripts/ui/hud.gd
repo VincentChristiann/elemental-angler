@@ -13,6 +13,7 @@ var _pause_menu: PauseMenu
 var _attune_menu: AttunementMenu
 var _map_menu: WorldMapMenu
 var _world_label: Label
+var _tutorial: Tutorial
 var _root: Control
 var _top_label: Label
 var _prompt: Label
@@ -70,6 +71,8 @@ func _ready() -> void:
 	_root.add_child(_pause_menu)
 	_attune_menu = AttunementMenu.new()
 	_root.add_child(_attune_menu)
+	_tutorial = Tutorial.new()
+	_root.add_child(_tutorial)
 	_map_menu = WorldMapMenu.new()
 	_root.add_child(_map_menu)
 	var badges := ElementBadges.new()
@@ -81,14 +84,41 @@ func _ready() -> void:
 	GameState.shop_opened.connect(func(shop: Node) -> void: _shop_menu.open(shop as Shop))
 
 	GameState.gold_changed.connect(func(_g: int) -> void: _refresh_top())
+	GameState.auction_finished.connect(func(sale: AuctionSale) -> void:
+		if sale.sold:
+			float_text("+%d gold" % sale.net, Vector2(6, 26), Color("#f5d93a")))
 	GameState.day_changed.connect(func(_d: int) -> void: _refresh_top())
 	_refresh_top()
+
+
+## A short-lived label that rises and fades (gold earned, essence gained...).
+func float_text(text: String, pos: Vector2, color: Color) -> void:
+	var l := _label(pos)
+	l.text = text
+	l.add_theme_color_override("font_color", color)
+	var tw := create_tween().set_parallel(true)
+	tw.tween_property(l, "position:y", pos.y - 26.0, 1.2).set_ease(Tween.EASE_OUT)
+	tw.tween_property(l, "modulate:a", 0.0, 1.2).set_delay(0.5)
+	tw.chain().tween_callback(l.queue_free)
+
+
+## Full-screen colour flash (legendary catches).
+func flash(color: Color, strength: float) -> void:
+	var r := ColorRect.new()
+	r.color = Color(color, strength)
+	r.size = VIEW
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(r)
+	var tw := create_tween()
+	tw.tween_property(r, "color:a", 0.0, 0.5)
+	tw.tween_callback(r.queue_free)
 
 
 func bind(player: Player) -> void:
 	_player = player
 	var fisher := player.fishing
 	_fisher = fisher
+	_tutorial.bind(player)
 	_meters.fisher = fisher
 	fisher.notice.connect(show_notice)
 	fisher.fish_lost.connect(show_notice)
@@ -157,7 +187,7 @@ func _refresh_top() -> void:
 		region, GameState.gold, GameState.day, GameState.clock_text(),
 		GameState.demand_for(region_id), Inventory.carried_count(), Inventory.carry_capacity]
 	var ev := WorldState.active_event(region_id)
-	_world_label.text = WorldState.weather_name() + (
+	_world_label.text = ("PRISM TIDE!  " if WorldState.prism_tide_active() else "") + WorldState.weather_name() + (
 			"   |   %s: %s, %.1f days left" % [ev.display_name, ev.summary(), WorldState.event_days_left(region_id)] if ev != null else "")
 
 
@@ -187,12 +217,18 @@ func _show_catch(fish: FishData) -> void:
 	_popup_icon.set_fish(fish)
 	_popup_name.text = "Caught: %s!" % fish.display_name
 	_popup_name.add_theme_color_override("font_color", Rarity.color_of(fish.rarity))
-	_popup_info.text = "%s  -  %s" % [Rarity.name_of(fish.rarity), Element.name_of(fish.element)]
+	_popup_info.text = "%s  -  %s" % [Rarity.name_of(fish.rarity), fish.element_text()]
 	_popup_price.text = "Base price: %d gold" % fish.base_price
-	_popup_essence.text = "+%d %s essence" % [fish.essence_value(), Element.name_of(fish.element)]
+	_popup_essence.text = "+%d %s essence" % [fish.essence_value(), fish.element_text()]
 	_popup.visible = true
 	_place(_popup, 50.0)
 	_popup_t = POPUP_TIME
+	# Juice: the popup bounces in; rarer catches flash the screen.
+	_popup.pivot_offset = _popup.size / 2.0
+	_popup.scale = Vector2(0.6, 0.6)
+	create_tween().tween_property(_popup, "scale", Vector2.ONE, 0.35).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	if fish.rarity >= Rarity.Type.EPIC:
+		flash(Rarity.color_of(fish.rarity), 0.35 if fish.rarity >= Rarity.Type.LEGENDARY else 0.2)
 
 
 # --- Catch list --------------------------------------------------------------
@@ -220,6 +256,7 @@ func _build_list() -> void:
 func _toggle_list() -> void:
 	_list.visible = not _list.visible
 	if _list.visible:
+		_tutorial.note_list_opened()
 		_refresh_list()
 		_place(_list, 40.0)
 

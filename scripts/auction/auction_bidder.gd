@@ -21,7 +21,7 @@ func setup(p_data: BidderData, fish: FishData, freshness: float, demand: float, 
 	if data.kind == BidderData.Kind.COLLECTOR:
 		# One in three collectors happens to collect this fish's element.
 		if randf() < 0.35:
-			collection.append(fish.element)
+			collection.append(fish.elements().pick_random())
 		while collection.size() < 2:
 			var e := randi_range(0, Element.NAMES.size() - 1)
 			if e not in collection:
@@ -36,18 +36,25 @@ func setup(p_data: BidderData, fish: FishData, freshness: float, demand: float, 
 static func taste_for(kind: BidderData.Kind, fish: FishData, collection_elements: Array[int], live: bool, cooked := false) -> float:
 	match kind:
 		BidderData.Kind.COLLECTOR:
-			return (1.6 if fish.element in collection_elements else 0.8) * (0.9 if cooked else 1.0)
+			return (1.6 if _any_in(fish, collection_elements) else 0.8) * (0.9 if cooked else 1.0)
 		BidderData.Kind.CHEF:
-			var t := 0.4 if fish.element in [Element.Type.TOXIC, Element.Type.VOID] else 1.0
+			var t := 0.4 if _any_in(fish, [Element.Type.TOXIC, Element.Type.VOID]) else 1.0
 			return t * (0.85 if live else 1.0) * (1.6 if cooked else 1.0)  # chefs would rather not pay for a live fish
 		BidderData.Kind.AQUARIUM_OWNER:
 			var t := 1.3 if fish.rarity >= Rarity.Type.RARE else 1.0
 			return t * (1.15 if live else 1.0) * (0.4 if cooked else 1.0)
 		BidderData.Kind.ALCHEMIST:
-			return 1.4 if fish.element in [Element.Type.TOXIC, Element.Type.VOID] else 1.0
+			return 1.4 if _any_in(fish, [Element.Type.TOXIC, Element.Type.VOID]) else 1.0
 		BidderData.Kind.NOBLE:
 			return 2.0 if fish.rarity >= Rarity.Type.LEGENDARY else 0.5
 	return 1.0
+
+
+static func _any_in(fish: FishData, list: Array) -> bool:
+	for e in fish.elements():
+		if e in list:
+			return true
+	return false
 
 
 ## Multiply valuation (hype), keeping the budget cap.

@@ -33,6 +33,8 @@ const SLACK_LEVEL := 0.05    # tension below this builds slack
 const SLACK_TIME := 1.2      # seconds of slack before the fish escapes
 const STATUS_TIME := 1.0     # Ice freeze / Void reversal last this long
 const HEAT_PERIOD := 4.0     # Fire fish: a heat pulse spikes tension this often
+## Drop weight of the Prism Kraken during a Prism Tide (about 1 cast in 12).
+const KRAKEN_WEIGHT := 8.0
 const HEAT_PULSE_TIME := 0.25
 const HEAT_WARNING := 0.5    # seconds of warning before a pulse
 const START_PROGRESS := 0.15
@@ -70,6 +72,9 @@ var _status_next := 0.0
 var _jolt_t := 0.0
 var _jolt_target := 0.5
 var _jolt_center := 0.5
+var _splash_t := 0.0
+var _tick_t := 0.0
+var _warn_t := 0.0
 
 
 func _ready() -> void:
@@ -80,7 +85,7 @@ func _ready() -> void:
 ## poison the line: the zone shrinks to 55% over the course of the fight.
 func zone_half() -> float:
 	var h := ZONE_HALF + GameState.rod.zone_bonus
-	if state == State.REELING and current_fish != null and current_fish.pull_pattern == &"poison":
+	if state == State.REELING and current_fish != null and current_fish.has_pattern(&"poison"):
 		h *= lerpf(1.0, 0.55, clampf(_reel_t / Rarity.REEL_TIME[current_fish.rarity], 0.0, 1.0))
 	return h
 
@@ -96,6 +101,7 @@ func blocks_movement() -> bool:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	_splash_t = maxf(0.0, _splash_t - delta)
 	match state:
 		State.IDLE:
 			_tick_idle()
@@ -119,6 +125,16 @@ func _process(delta: float) -> void:
 
 func _set_state(s: State) -> void:
 	state = s
+	match s:
+		State.FLIGHT:
+			Audio.play(&"cast", lerpf(0.8, 1.2, power))
+		State.WAITING:
+			Audio.play(&"splash")
+			_splash_t = 0.5
+		State.BITE:
+			Audio.play(&"bite")
+		State.REELING:
+			Audio.play(&"hook")
 	state_changed.emit(s)
 
 
@@ -149,6 +165,10 @@ func _cast_target() -> Vector2:
 
 func _tick_charging(delta: float) -> void:
 	power = minf(1.0, power + delta / CHARGE_TIME)
+	_tick_t -= delta
+	if _tick_t <= 0.0 and power < 1.0:
+		_tick_t = 0.11
+		Audio.play(&"charge", lerpf(0.7, 1.6, power), -6.0)
 	if input_locked or not Input.is_action_pressed("action"):
 		_release_cast()
 
@@ -198,6 +218,11 @@ func pick_fish(water_depth: int) -> FishData:
 		# Void fish can only be hooked with a Void-attuned rod.
 		if f.element != Element.Type.VOID or GameState.effective_rod_element() == Element.Type.VOID:
 			pool.append(f)
+	# Prism Tide: with the Relic Rod the Mythic Prism Kraken can bite anywhere.
+	var kraken := FishDatabase.get_by_id(&"prism_kraken")
+	var kraken_on := kraken != null and WorldState.prism_tide_active() and GameState.rod.tier >= 4
+	if kraken_on:
+		pool.append(kraken)
 	if pool.is_empty():
 		return null
 	var per_rarity: Dictionary = {}
@@ -207,6 +232,8 @@ func pick_fish(water_depth: int) -> FishData:
 	var total := 0.0
 	for f in pool:
 		var w: float = Rarity.DROP_WEIGHTS[f.rarity] / float(per_rarity[f.rarity])
+		if f == kraken:
+			w = KRAKEN_WEIGHT
 		w *= Rarity.depth_weight(f.rarity, water_depth)
 		w *= WorldState.fish_odds_mult(f)  # weather and events
 		if f.element == Element.Type.VOID and GameState.power_active(&"rift_cast"):
@@ -286,6 +313,10 @@ func _tick_reeling(delta: float) -> void:
 	else:
 		progress -= rate * OFF_ZONE_DRAIN
 
+	_warn_t -= delta
+	if strain > 0.0 and _warn_t <= 0.0:
+		_warn_t = 0.22
+		Audio.play(&"warn", 1.0 + strain / snap_time() * 0.6, -4.0)
 	if tension >= SNAP_LEVEL:
 		strain += delta
 	else:
@@ -308,12 +339,12 @@ func _tick_reeling(delta: float) -> void:
 ## Ice fish randomly freeze your reel for a second; Void fish briefly reverse
 ## your controls. Each status starts at a random moment every few seconds.
 func _step_status(delta: float) -> void:
-	var kind: StringName = &""
-	match current_fish.pull_pattern:
-		&"cold_snap":
-			kind = &"frozen"
-		&"rift":
-			kind = &"reversed"
+	var kinds: Array[StringName] = []
+	if current_fish.has_pattern(&"cold_snap"):
+		kinds.append(&"frozen")
+	if current_fish.has_pattern(&"rift"):
+		kinds.append(&"reversed")
+	var kind: StringName = kinds.pick_random() if not kinds.is_empty() else &""
 	if kind == &"":
 		return
 	if reel_status != &"":
@@ -332,7 +363,7 @@ func _step_status(delta: float) -> void:
 ## (flashing a warning just before). Returns the tension kick for this frame.
 func _heat_pulse(delta: float) -> float:
 	pulse_warning = false
-	if current_fish.pull_pattern != &"heat_pulse" or _reel_t < HEAT_PERIOD - HEAT_WARNING:
+	if not current_fish.has_pattern(&"heat_pulse") or _reel_t < HEAT_PERIOD - HEAT_WARNING:
 		return 0.0
 	var cycle := fmod(_reel_t, HEAT_PERIOD)
 	pulse_warning = cycle > HEAT_PERIOD - HEAT_WARNING or cycle < HEAT_PULSE_TIME
@@ -378,11 +409,22 @@ func _land() -> void:
 	reel_status = &""
 	fish_landed.emit(current_fish)
 	GameState.fish_caught.emit(current_fish)
+	if current_fish.rarity >= Rarity.Type.MYTHIC:
+		_player.shake(5.0, 0.8)
+	elif current_fish.rarity >= Rarity.Type.LEGENDARY:
+		_player.shake(4.0, 0.5)
+	elif current_fish.rarity >= Rarity.Type.EPIC:
+		_player.shake(2.0, 0.3)
 	_result_t = RESULT_TIME
 	_set_state(State.RESULT)
 
 
 func _lose(reason: String) -> void:
+	if reason.begins_with("The line snapped"):
+		Audio.play(&"snap")
+		_player.shake(3.0, 0.3)
+	else:
+		Audio.play(&"escape")
 	pulse_warning = false
 	reel_status = &""
 	fish_lost.emit(reason)
@@ -430,6 +472,17 @@ func _draw() -> void:
 		return
 
 	var b := _bobber_pos()
+	# Water rings around a resting bobber, and a splash when it lands.
+	if state == State.WAITING or state == State.BITE:
+		var rp := fmod(_clock, 1.6) / 1.6
+		draw_arc(_target + Vector2(0, 1), 2.0 + rp * 7.0, 0.0, TAU, 16, Color(1, 1, 1, 0.45 * (1.0 - rp)), 1.0)
+	if _splash_t > 0.0:
+		var sp := 1.0 - _splash_t / 0.5
+		draw_arc(_target + Vector2(0, 1), 2.0 + sp * 9.0, 0.0, TAU, 16, Color(1, 1, 1, 0.8 * (1.0 - sp)), 1.0)
+		for i in 7:
+			var ang := TAU * float(i) / 7.0
+			var dpos := _target + Vector2(cos(ang) * sp * 8.0, -sin(sp * PI) * 9.0 * (0.6 + 0.4 * sin(i * 2.1)) + 1.0)
+			draw_circle(dpos, 1.0, Color(0.85, 0.95, 1.0, 1.0 - sp))
 	draw_line(tip, b, Color(0.95, 0.95, 0.85, 0.9), 1.0)
 	draw_circle(b, 2.0, Color.WHITE)
 	draw_circle(b + Vector2(0, -1), 1.0, Color("#e8573a"))
@@ -437,6 +490,8 @@ func _draw() -> void:
 	if state == State.BITE:
 		# Bite cue: pulsing ring and sparks in the fish's element color.
 		var c := Element.color_of(current_fish.element)
+		if current_fish.is_dual() and fmod(_clock, 0.6) > 0.3:
+			c = Element.color_of(current_fish.element2)
 		var p := fmod(_clock * 3.0, 1.0)
 		draw_arc(b, 3.0 + p * 8.0, 0.0, TAU, 20, Color(c, 1.0 - p), 1.0)
 		for i in 6:

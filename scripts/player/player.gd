@@ -15,6 +15,10 @@ var facing := Vector2.DOWN
 var current_interactable: Node2D
 var _walk_t := 0.0
 var _moving := false
+var _shake_t := 0.0
+var _shake_len := 0.0
+var _shake_amp := 0.0
+var _shake_rng := RandomNumberGenerator.new()  # own RNG: keeps seeded tests deterministic
 
 @onready var fishing: FishingController = $FishingController
 @onready var camera: Camera2D = $Camera2D
@@ -58,6 +62,19 @@ func _process(delta: float) -> void:
 	var target := global_position + CAMERA_OFFSET
 	var t := 1.0 - exp(-CAMERA_SPEED * minf(delta, CAMERA_MAX_DELTA))
 	camera.global_position = camera.global_position.lerp(target, t)
+	if _shake_t > 0.0:
+		_shake_t = maxf(0.0, _shake_t - delta)
+		var k := _shake_amp * _shake_t / _shake_len
+		camera.offset = Vector2(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0)) * k
+	elif camera.offset != Vector2.ZERO:
+		camera.offset = Vector2.ZERO
+
+
+## Screen shake: `amount` pixels at the start, fading out over `seconds`.
+func shake(amount: float, seconds: float) -> void:
+	_shake_amp = maxf(amount, _shake_amp * (_shake_t / maxf(_shake_len, 0.001)))
+	_shake_len = seconds
+	_shake_t = seconds
 
 
 ## Jump the camera straight to the player (after a teleport or region change).

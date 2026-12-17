@@ -76,7 +76,11 @@ func _ready() -> void:
 	_mgr.round_started.connect(_on_round_started)
 	_mgr.bid_placed.connect(_on_bid)
 	_mgr.bidder_dropped.connect(_on_dropped)
-	_mgr.hype_used.connect(func(_k: int, text: String) -> void: _add_log(text))
+	_mgr.hype_used.connect(func(_k: int, text: String) -> void:
+		Audio.play(&"hype")
+		_add_log(text))
+	_mgr.gavel_struck.connect(func() -> void: Audio.play(&"gavel"))
+	_mgr.phantom_placed.connect(func(_a: int) -> void: Audio.play(&"bid", 0.7))
 	_mgr.auction_finished.connect(_on_finished)
 
 
@@ -319,7 +323,7 @@ func _update_detail() -> void:
 	var f := _selected.fish
 	var est := f.base_price * _selected.freshness() * GameState.demand_for(_shop.region_id)
 	_detail.text = "%s\n%s - %s\nBase %dg   Fresh %d%%\nEst. market value ~%dg" % [
-		f.display_name, Rarity.name_of(f.rarity), Element.name_of(f.element),
+		f.display_name, Rarity.name_of(f.rarity), f.element_text(),
 		f.base_price, roundi(_selected.freshness() * 100.0), roundi(est)]
 	_detail.add_theme_color_override("font_color", Rarity.color_of(f.rarity))
 	if _selected.cooked:
@@ -454,6 +458,7 @@ func _on_round_started(i: int, total: int) -> void:
 
 
 func _on_bid(b: AuctionBidder, amount: int) -> void:
+	Audio.play(&"bid", clampf(0.8 + float(amount) / maxf(float(_mgr.opening) * 6.0, 1.0), 0.8, 1.8))
 	for other: AuctionBidder in _cards:
 		(_cards[other] as BidderCard).set_leader(other == b)
 	(_cards[b] as BidderCard).set_bid(amount)
@@ -493,6 +498,12 @@ func _build_result_view(root: Control) -> void:
 
 
 func _on_finished(sale: AuctionSale) -> void:
+	Audio.play(&"gavel")
+	if sale.sold:
+		Audio.play(&"sold")
+		Audio.coin()
+	else:
+		Audio.play(&"unsold")
 	if sale.sold:
 		_result_head.text = "SOLD!"
 		_result_head.add_theme_color_override("font_color", Color("#f5d93a"))

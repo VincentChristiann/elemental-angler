@@ -20,7 +20,8 @@ Open the folder in Godot 4.8 and press **F5**. (Project targets 4.8; tested head
 | T | Attunement menu: spend essence on powers, pick active elements and the rod element |
 | 4 / 5 | Quick Gavel (Lightning power) / Phantom Bid (Void power) during an auction |
 | F9 | Debug builds only: +20000 gold and +100 essence of each tree element |
-| Esc | Pause menu (save, new game, quit); closes any open menu |
+| Esc | Pause menu (save, new game, quit, tips on/off, music and sound volume); closes any open menu |
+| H | Hide the tutorial tips |
 | 1 / 2 / 3 | Hype during an auction: Describe, Show off, Dramatize |
 
 Walk down the dock, face the sea, hold Space, release, wait for the bobber to
@@ -71,7 +72,26 @@ rival auction) that start at midnight and change fish odds or demand. The Ice an
 attunement trees arrive (Frost Line, Ice Path, Cold Read; Rift Cast, Rift Step, Phantom
 Bidder) along with Alchemist and Noble bidders and the remaining 11 roster fish.
 
-Next: Milestone 6 (audio, juice, tutorial, balance pass, Mythic Prism Kraken).
+**Milestone 6: Polish** (done):
+- **Audio:** every sound effect and each region's looping ambient music is synthesized in
+  code (no asset files): cast, splash, bite, hook, tension warning, snap, landing fanfares
+  (bigger for Epic+, a long one for Mythic), bids, hype, gavel, sold/unsold, coins, power
+  unlocks, event bells, boat horn, thunder and a rain/snow bed. Music and Sound volumes are
+  sliders in the pause menu and are saved to `user://settings.cfg`.
+- **Juice:** screen shake on snapped lines and big catches, a water ring and splash at the
+  bobber, a bouncing catch popup, a colour flash for Epic+ catches and floating "+gold" on sales.
+- **Tutorial:** nine short tips that advance as you walk, cast, hook, reel, open the tank,
+  build the shop, run an auction and buy a rod. [H] hides them; the pause menu brings them back.
+  Saves from before the tutorial show no tips.
+- **Mythic Prism Kraken:** the first dual-element fish (Fire and Ice, 25,000g). It uses both
+  behaviors (heat pulses and freezes), drops essence of both elements and averages both
+  matchups. It bites (about 1 cast in 12) only with the Relic Rod during a rare **Prism
+  Tide**, which can begin at midnight (4% a day) once all six regions are discovered.
+- **Balance pass:** `tests/balance_sim.tscn` prints expected gold per hour for every rod and
+  region (see below). Ripple Guppy went from 15g to 20g so the first hour with the Wooden rod
+  earns about 430 gold, matching the GDD's ~500 gold target.
+
+Roadmap complete. Next up would be real SpriteCook sprites and a playtest-driven tuning pass.
 
 ## Layout
 
@@ -101,6 +121,8 @@ godot --headless res://tests/auction_test.tscn                # auction/economy 
 godot --headless res://tests/progression_test.tscn            # rods, boats, travel, save/load
 godot --headless res://tests/elements_test.tscn               # chart, attunement, fusions, behaviors
 godot --headless res://tests/world_test.tscn                  # regions, fog, weather, events, new bidders
+godot --headless --fixed-fps 60 res://tests/polish_test.tscn  # audio synthesis, tutorial, Mythic, saves
+godot --headless res://tests/balance_sim.tscn                 # economy report (gold per hour), not pass/fail
 godot --headless --fixed-fps 60 res://tests/ui_test.tscn      # shop menu, auction UI, sailing
 ```
 `ui_test` saves screenshots when `UI_TEST_SHOTS=<dir>` is set and a display is available
@@ -149,7 +171,7 @@ placeholders with SpriteCook sprites as each scene needs them.
 - Auctions end early if nobody can outbid the leader, so they run 13 to 93 seconds.
 
 - The GDD roster has no Coral Isles Common, so **Ripple Guppy** (Water, Common,
-  15 gold) was added to make 3 catchable fish for milestone 1.
+  20 gold, in line with the GDD's other Commons) was added to make 3 catchable fish for milestone 1.
 - Rod rarity caps are not enforced yet (`GameState.rod_max_rarity` is Epic) so
   all three fish can be caught; milestone 3 turns on the Wooden/Bamboo/... tiers.
 - Only the Water `smooth_run` pull pattern is tuned; other elements' behaviors
@@ -171,3 +193,9 @@ placeholders with SpriteCook sprites as each scene needs them.
 - Alchemists skip fish below Epic. Nobles pay 2x for Legendary and 0.5x otherwise.
 - Weather is rolled for the region you are in (every 4-10 in-game hours); events run in all discovered regions. A rival-auction event is modelled as lower demand rather than a separate bidder.
 - Not done: fish migration trails as a discovery method, choosing the shop tile, dual-element fish and the Mythic Prism Kraken (Milestone 6), a second shop per region.
+
+### Milestone 6 notes
+- Balance report (Coral Isles, competent player, one auction per fish, default 40%/50% prices): Wooden ~430 gold/h, Bamboo ~810, Steel ~1,960, Elemental ~2,950. At those rates the Bamboo rod is affordable after about an hour, Steel after about three, and the Elemental rod after about five. The Relic Rod mainly buys access (Midnight Trench, Legendaries). Real playtests should adjust this; the auction timer (about 80 s per fish) is the main bottleneck.
+- All audio is a placeholder synthesized at startup; it is silent in headless runs unless forced. Real recorded sound and SpriteCook art can replace it later.
+- The Prism Kraken needs the Relic Rod because the GDD lists no rod that reaches Mythic; the 4% daily tide chance, 1-day length and about 1-in-12 bite weight are my numbers.
+- Not done: a second dual-element fish below Mythic, in-game rumors about the Prism Tide, real-sprite art, controller support.

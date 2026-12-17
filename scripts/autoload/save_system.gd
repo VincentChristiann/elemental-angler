@@ -85,6 +85,8 @@ func save_game() -> bool:
 		"active_elements": GameState.active_elements,
 		"rod_element": GameState.rod_element,
 		"rift_step_day": GameState.rift_step_day,
+		"tutorial_step": GameState.tutorial_step,
+		"prism_tide_until": WorldState.prism_tide_until,
 		"weather": String(WorldState.weather),
 		"weather_until": WorldState.weather_until,
 		"events": WorldState.events.keys().reduce(func(acc: Dictionary, k: StringName) -> Dictionary:
@@ -155,9 +157,11 @@ func load_game() -> bool:
 	GameState.rod_element = int(d.get("rod_element", Element.NONE))
 
 	GameState.rift_step_day = int(d.get("rift_step_day", -1))
+	GameState.tutorial_step = int(d.get("tutorial_step", -1))  # saves from before the tutorial: no tips
 	if GameState.boat != null:
 		GameState.discover_region(&"ember_coast")  # saves from before the world map existed
 	WorldState.reset()
+	WorldState.prism_tide_until = float(d.get("prism_tide_until", 0.0))
 	var w := StringName(str(d.get("weather", "")))
 	if WorldState.WEATHER.has(w):
 		WorldState.weather = w

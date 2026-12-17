@@ -61,6 +61,8 @@ var active_elements: Array[int] = []
 var rod_element: int = Element.NONE
 ## Day of the last Rift Step (it works once per in-game day).
 var rift_step_day := -1
+## Onboarding progress: index of the current tip, or -1 when finished/hidden.
+var tutorial_step := 0
 
 ## Highest rarity the equipped rod can hook.
 var rod_max_rarity: int:
@@ -101,6 +103,7 @@ func reset() -> void:
 	active_elements = []
 	rod_element = Element.NONE
 	rift_step_day = -1
+	tutorial_step = 0
 	shops_changed.emit()
 	equipment_changed.emit()
 	powers_changed.emit()
@@ -465,7 +468,10 @@ func fusion_active(effect: StringName) -> bool:
 
 ## Reel progress multiplier against a fish: rod/fish element chart, then powers.
 func reel_multiplier(fish: FishData) -> float:
-	var m := Element.matchup(effective_rod_element(), fish.element)
-	if fish.element == Element.Type.ICE and power_active(&"searing_hook"):
+	var m := 0.0
+	for e in fish.elements():
+		m += Element.matchup(effective_rod_element(), e)
+	m /= float(fish.elements().size())  # dual-element: average of both matchups
+	if fish.has_element(Element.Type.ICE) and power_active(&"searing_hook"):
 		m *= 1.5
 	return m

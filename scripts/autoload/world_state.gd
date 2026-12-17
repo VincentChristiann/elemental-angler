@@ -6,6 +6,7 @@ extends Node
 signal weather_changed(id: StringName)
 signal event_started(region_id: StringName, event: EventData)
 signal event_ended(region_id: StringName, event: EventData)
+signal prism_tide_started
 
 ## Weather types: display name, screen tint, and fish-odds multipliers by
 ## element (GDD: "storms raise Lightning fish odds by 2x").
@@ -35,6 +36,11 @@ var weather: StringName = &"clear"
 var weather_until := 0.0
 ## region id -> {"id": StringName, "until": float}
 var events: Dictionary = {}
+## The Prism Tide (GDD: the Mythic Prism Kraken appears only after all six
+## regions are discovered and a rare event triggers). Absolute in-game time it ends.
+const PRISM_TIDE_CHANCE := 0.04
+const PRISM_TIDE_DAYS := 1.0
+var prism_tide_until := 0.0
 ## Turn off in tests that count discovered regions.
 var discovery_enabled := true
 
@@ -59,6 +65,7 @@ func now() -> float:
 
 func reset() -> void:
 	events = {}
+	prism_tide_until = 0.0
 	_last_day = GameState.day
 	roll_weather()
 
@@ -147,7 +154,19 @@ func _end_event(region_id: StringName) -> void:
 			GameState.notice.emit("%s is over." % d.display_name)
 
 
+func prism_tide_active() -> bool:
+	return now() < prism_tide_until
+
+
+func start_prism_tide() -> void:
+	prism_tide_until = now() + PRISM_TIDE_DAYS
+	prism_tide_started.emit()
+	GameState.notice.emit("The sea shimmers with every colour... a Prism Tide! Something legendary stirs.")
+
+
 func _midnight() -> void:
+	if GameState.undiscovered_regions().is_empty() and not prism_tide_active() and randf() < PRISM_TIDE_CHANCE:
+		start_prism_tide()
 	for rid in GameState.discovered_regions:
 		if events.has(rid) or randf() >= EVENT_CHANCE:
 			continue

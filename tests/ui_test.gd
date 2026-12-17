@@ -282,6 +282,14 @@ func _ready() -> void:
 	await _shot("20_snow")
 	WorldState.set_weather(&"clear", 6.0)
 
+	# --- Mythic catch popup (dual-element) with juice
+	GameState.tutorial_step = 4
+	await _frames(2)
+	main.hud._show_catch(FishDatabase.get_by_id(&"prism_kraken"))
+	await _frames(12)
+	await _shot("21_kraken_popup")
+	await get_tree().create_timer(3.5).timeout
+
 	# --- Pause menu
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE

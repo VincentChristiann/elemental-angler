@@ -85,10 +85,11 @@ func essence_of(element: int) -> int:
 func _on_fish_caught(fish: FishData) -> void:
 	var record := CatchRecord.new(fish, GameState.day)
 	catches.append(record)
-	essence[fish.element] = essence_of(fish.element) + fish.essence_value()
 	catch_added.emit(record)
 	tanks_changed.emit()
-	essence_changed.emit(fish.element, essence_of(fish.element))
+	for e in fish.elements():  # dual-element fish drop essence of both
+		essence[e] = essence_of(e) + fish.essence_value()
+		essence_changed.emit(e, essence_of(e))
 
 
 ## Ages carried fish by the days that actually passed (travel can skip several).

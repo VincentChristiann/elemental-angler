@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="FishData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/fish_data.gd" id="1_fish"]
+
+[resource]
+script = ExtResource("1_fish")
+id = &"prism_kraken"
+display_name = "Prism Kraken"
+element = 0
+rarity = 5
+base_price = 25000
+region_ids = Array[StringName]([])
+stamina = 1.0
+pull_pattern = &"heat_pulse"
+element2 = 1
+pull_pattern2 = &"cold_snap"

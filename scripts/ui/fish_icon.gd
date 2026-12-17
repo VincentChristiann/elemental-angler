@@ -25,5 +25,10 @@ func _draw() -> void:
 	var closed := pts.duplicate()
 	closed.append(pts[0])
 	draw_polyline(closed, Color("#1b1b2f"), 1.0)
+	if fish.is_dual():
+		var tail := PackedVector2Array([Vector2(0.78, 0.45), Vector2(0.95, 0.22), Vector2(0.95, 0.78), Vector2(0.78, 0.55)])
+		for i in tail.size():
+			tail[i] *= s
+		draw_colored_polygon(tail, Element.color_of(fish.element2))
 	draw_circle(Vector2(0.25, 0.46) * s, maxf(1.0, s.x * 0.05), Color.WHITE)
 	draw_rect(Rect2(Vector2.ZERO, s), Rarity.color_of(fish.rarity), false, 1.0)

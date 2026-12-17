@@ -15,6 +15,7 @@ FishDatabase="*res://scripts/autoload/fish_database.gd"
 Inventory="*res://scripts/autoload/inventory.gd"
 BidderDatabase="*res://scripts/autoload/bidder_database.gd"
 WorldState="*res://scripts/autoload/world_state.gd"
+Audio="*res://scripts/autoload/audio.gd"
 SaveSystem="*res://scripts/autoload/save_system.gd"
 
 [display]
