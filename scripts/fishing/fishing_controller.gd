@@ -31,6 +31,7 @@ const SNAP_LEVEL := 0.95     # tension above this builds strain
 const SNAP_TIME := 0.6       # seconds of strain before the line snaps
 const SLACK_LEVEL := 0.05    # tension below this builds slack
 const SLACK_TIME := 1.2      # seconds of slack before the fish escapes
+const STATUS_TIME := 1.0     # Ice freeze / Void reversal last this long
 const HEAT_PERIOD := 4.0     # Fire fish: a heat pulse spikes tension this often
 const HEAT_PULSE_TIME := 0.25
 const HEAT_WARNING := 0.5    # seconds of warning before a pulse
@@ -52,6 +53,8 @@ var bite_time_left := 0.0
 var matchup := 1.0
 ## True shortly before a Fire fish's heat pulse hits (the HUD flashes).
 var pulse_warning := false
+## Reel status effect from the fish's element: &"frozen" (Ice), &"reversed" (Void) or &"".
+var reel_status: StringName = &""
 
 var _player: Player
 var _map: IslandMap
@@ -62,15 +65,29 @@ var _reel_t := 0.0
 var _phase := 0.0
 var _result_t := 0.0
 var _clock := 0.0
+var _status_t := 0.0
+var _status_next := 0.0
+var _jolt_t := 0.0
+var _jolt_target := 0.5
+var _jolt_center := 0.5
 
 
 func _ready() -> void:
 	_player = get_parent() as Player
 
 
-## Half-width of the reel safe zone, widened by the equipped rod.
+## Half-width of the reel safe zone, widened by the equipped rod. Toxic fish
+## poison the line: the zone shrinks to 55% over the course of the fight.
 func zone_half() -> float:
-	return ZONE_HALF + GameState.rod.zone_bonus
+	var h := ZONE_HALF + GameState.rod.zone_bonus
+	if state == State.REELING and current_fish != null and current_fish.pull_pattern == &"poison":
+		h *= lerpf(1.0, 0.55, clampf(_reel_t / Rarity.REEL_TIME[current_fish.rarity], 0.0, 1.0))
+	return h
+
+
+## How long strain can build before the line snaps (Tidepull: a third longer).
+func snap_time() -> float:
+	return SNAP_TIME * (1.33 if GameState.power_active(&"tidepull") else 1.0)
 
 
 func blocks_movement() -> bool:
@@ -158,13 +175,19 @@ func _tick_flight(delta: float) -> void:
 		_set_state(State.IDLE)
 		return
 	_wait_t = randf_range(WAIT_MIN, WAIT_MAX)
+	if GameState.fusion_active(&"storm_surge"):
+		_wait_t *= 0.5  # Storm Surge: fish bite in half the time
 	_set_state(State.WAITING)
 
 
 ## Weighted draw: each rarity keeps its GDD drop weight (split between the
 ## fish of that rarity), then deeper water shifts weight toward rarer fish.
 func pick_fish(water_depth: int) -> FishData:
-	var pool := FishDatabase.for_region(GameState.current_region.id, GameState.rod_max_rarity)
+	var pool: Array[FishData] = []
+	for f in FishDatabase.for_region(GameState.current_region.id, GameState.rod_max_rarity):
+		# Void fish can only be hooked with a Void-attuned rod.
+		if f.element != Element.Type.VOID or GameState.effective_rod_element() == Element.Type.VOID:
+			pool.append(f)
 	if pool.is_empty():
 		return null
 	var per_rarity: Dictionary = {}
@@ -216,19 +239,31 @@ func begin_reel() -> void:
 	slack = 0.0
 	_reel_t = 0.0
 	_phase = randf() * TAU
-	matchup = Element.matchup(GameState.rod_element, current_fish.element)
+	matchup = GameState.reel_multiplier(current_fish)
 	pulse_warning = false
-	zone_center = _zone_center(0.0)
+	reel_status = &""
+	_status_t = 0.0
+	_status_next = randf_range(2.5, 5.0)
+	_jolt_t = 0.0
+	_jolt_center = 0.5
+	_jolt_target = 0.5
+	zone_center = _zone_center(0.0, 0.0)
 	reel_started.emit(current_fish)
 	_set_state(State.REELING)
 
 
 func _tick_reeling(delta: float) -> void:
 	_reel_t += delta
-	zone_center = _zone_center(_reel_t)
+	_step_status(delta)
+	zone_center = _zone_center(_reel_t, delta)
 
+	# Ice freezes the reel (input ignored); Void reverses the controls.
 	var holding := not input_locked and Input.is_action_pressed("action")
-	var pull := (TENSION_RISE if holding else -TENSION_FALL) * delta
+	if reel_status == &"reversed":
+		holding = not holding
+	var pull := 0.0
+	if reel_status != &"frozen":
+		pull = (TENSION_RISE if holding else -TENSION_FALL) * delta
 	pull += _heat_pulse(delta)
 	tension = clampf(tension + pull, 0.0, 1.0)
 
@@ -247,7 +282,7 @@ func _tick_reeling(delta: float) -> void:
 	else:
 		slack = maxf(0.0, slack - delta * 0.5)
 
-	if strain >= SNAP_TIME:
+	if strain >= snap_time():
 		_lose("The line snapped!")
 	elif slack >= SLACK_TIME:
 		_lose("The line went slack. It escaped!")
@@ -255,6 +290,29 @@ func _tick_reeling(delta: float) -> void:
 		_lose("The fish escaped!")
 	elif progress >= 1.0:
 		_land()
+
+
+## Ice fish randomly freeze your reel for a second; Void fish briefly reverse
+## your controls. Each status starts at a random moment every few seconds.
+func _step_status(delta: float) -> void:
+	var kind: StringName = &""
+	match current_fish.pull_pattern:
+		&"cold_snap":
+			kind = &"frozen"
+		&"rift":
+			kind = &"reversed"
+	if kind == &"":
+		return
+	if reel_status != &"":
+		_status_t -= delta
+		if _status_t <= 0.0:
+			reel_status = &""
+			_status_next = randf_range(3.0, 6.0)
+	else:
+		_status_next -= delta
+		if _status_next <= 0.0:
+			reel_status = kind
+			_status_t = STATUS_TIME
 
 
 ## Fire fish: every HEAT_PERIOD seconds a short heat pulse spikes line tension
@@ -267,27 +325,45 @@ func _heat_pulse(delta: float) -> float:
 	pulse_warning = cycle > HEAT_PERIOD - HEAT_WARNING or cycle < HEAT_PULSE_TIME
 	if _reel_t >= HEAT_PERIOD and cycle < HEAT_PULSE_TIME:
 		var kick := 0.5 + 0.2 * current_fish.stamina
+		if GameState.fusion_active(&"plasma_line"):
+			kick *= 0.5
 		return kick * delta / HEAT_PULSE_TIME
 	return 0.0
 
 
-## Where the fish drags the safe zone (0 = low tension, 1 = high tension).
-## Water ("smooth_run") and Fire ("heat_pulse", which also kicks tension, see
-## _heat_pulse) are tuned so far; milestone 4 adds the other element behaviors.
-func _zone_center(t: float) -> float:
+## Where the fish drags the safe zone (0 = low tension, 1 = high tension), by
+## the element behavior in the GDD table:
+##   smooth_run (Water)  long smooth runs, wide swings
+##   heat_pulse (Fire)   gentle drift + tension spikes (see _heat_pulse)
+##   cold_snap  (Ice)    gentle drift + random reel freezes (see _step_status)
+##   stoic      (Earth)  tiny, slow movements (the fight is long: high stamina)
+##   erratic    (Lightning) jumps to a new spot every 1-2 seconds
+##   poison     (Toxic)  drift while the safe zone shrinks (see zone_half)
+##   rift       (Void)   gentle drift + brief reversed controls
+func _zone_center(t: float, delta: float) -> float:
 	var speed := 1.0 + 0.12 * float(current_fish.rarity)
 	var amp := 0.18 + 0.12 * current_fish.stamina
 	var c := 0.5
 	match current_fish.pull_pattern:
 		&"smooth_run":
 			c += amp * sin(t * 0.9 * speed + _phase) + 0.06 * sin(t * 2.3 * speed + _phase * 1.7)
-		_:
+		&"stoic":
+			c += 0.1 * sin(t * 0.5 * speed + _phase)
+		&"erratic":
+			_jolt_t -= delta
+			if _jolt_t <= 0.0:
+				_jolt_t = randf_range(1.0, 2.0)
+				_jolt_target = randf_range(0.22, 0.78)
+			_jolt_center = move_toward(_jolt_center, _jolt_target, 0.9 * speed * delta)
+			c = _jolt_center
+		_:  # heat_pulse, cold_snap, poison, rift, steady
 			c += 0.15 * sin(t * 1.4 * speed + _phase)
 	return clampf(c, ZONE_HALF + 0.02, 1.0 - ZONE_HALF - 0.02)
 
 
 func _land() -> void:
 	pulse_warning = false
+	reel_status = &""
 	fish_landed.emit(current_fish)
 	GameState.fish_caught.emit(current_fish)
 	_result_t = RESULT_TIME
@@ -296,6 +372,7 @@ func _land() -> void:
 
 func _lose(reason: String) -> void:
 	pulse_warning = false
+	reel_status = &""
 	fish_lost.emit(reason)
 	_result_t = RESULT_TIME
 	_set_state(State.RESULT)
@@ -328,7 +405,8 @@ func _draw() -> void:
 	var f := _player.facing
 	var hand := Vector2(f.x * 4.0, -9.0)
 	var tip := _rod_tip()
-	draw_line(hand, tip, Color("#6b4423"), 1.0)
+	var rod_el := GameState.effective_rod_element()
+	draw_line(hand, tip, Element.color_of(rod_el) if rod_el != Element.NONE else Color("#6b4423"), 1.0)
 
 	if state == State.CHARGING:
 		var aim := _cast_target()

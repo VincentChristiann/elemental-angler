@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="FusionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/fusion_data.gd" id="1_fusion"]
+
+[resource]
+script = ExtResource("1_fusion")
+id = &"storm_surge"
+display_name = "Storm Surge"
+element_a = 4
+element_b = 3
+effect = &"storm_surge"
+description = "Fish bite in half the time."

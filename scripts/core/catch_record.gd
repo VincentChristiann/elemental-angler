@@ -10,6 +10,9 @@ var day_caught: int
 var in_good_tank := false
 ## In-game days spent outside a good tank.
 var days_outside := 0
+## Flash-cooked with Steam Cast: Chefs love it, Aquarium Owners don't, and it
+## never goes stale again.
+var cooked := false
 
 
 func _init(p_fish: FishData, p_day: int) -> void:

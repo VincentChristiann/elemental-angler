@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="FusionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/fusion_data.gd" id="1_fusion"]
+
+[resource]
+script = ExtResource("1_fusion")
+id = &"steam_cast"
+display_name = "Steam Cast"
+element_a = 0
+element_b = 4
+effect = &"steam_cast"
+description = "Flash-cook a fish at the shop: Chefs pay more, it never goes stale."

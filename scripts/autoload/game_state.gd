@@ -7,6 +7,7 @@ signal fish_caught(fish: FishData)
 signal notice(text: String)
 signal shops_changed
 signal equipment_changed
+signal powers_changed
 signal region_changed(region: RegionData)
 signal shop_opened(shop: Node)
 signal travel_opened(boat: Node)
@@ -20,6 +21,8 @@ const SHOP_COSTS: Array[int] = [300, 800, 2000]
 ## Real seconds per in-game day.
 const DAY_LENGTH := 300.0
 const BASE_CARRY := 6
+## Elements that can be active (and so power you up) at the same time.
+const MAX_ACTIVE := 2
 
 var gold := STARTING_GOLD:
 	set(v):
@@ -48,10 +51,13 @@ var rod: RodData
 ## null until the Skiff is bought.
 var boat: BoatData
 
-## Element of the equipped rod (Element.NONE for the Wooden rod). Milestone 4.
+var powers: Dictionary = {}  # StringName -> PowerData
+var fusions: Array[FusionData] = []
+var unlocked_powers: Array[StringName] = []
+## Up to MAX_ACTIVE elements whose unlocked powers are in effect (oldest first).
+var active_elements: Array[int] = []
+## Element chosen for the rod's attunement slot (only used by rods with a slot).
 var rod_element: int = Element.NONE
-## Extra hook window from powers (Static Snap etc.), on top of the rod's.
-var power_hook_bonus := 0.0
 
 ## Highest rarity the equipped rod can hook.
 var rod_max_rarity: int:
@@ -68,6 +74,10 @@ func _ready() -> void:
 	for b in ResLoader.load_dir("res://data/boats"):
 		boats.append(b as BoatData)
 	boats.sort_custom(func(a: BoatData, b: BoatData) -> bool: return a.tier < b.tier)
+	for p in ResLoader.load_dir("res://data/powers"):
+		powers[(p as PowerData).id] = p
+	for f in ResLoader.load_dir("res://data/fusions"):
+		fusions.append(f as FusionData)
 	reset()
 
 
@@ -84,8 +94,12 @@ func reset() -> void:
 	current_region = regions[START_REGION]
 	rod = rods[0]
 	boat = null
+	unlocked_powers = []
+	active_elements = []
+	rod_element = Element.NONE
 	shops_changed.emit()
 	equipment_changed.emit()
+	powers_changed.emit()
 
 
 func _process(delta: float) -> void:
@@ -122,8 +136,14 @@ func _roll_demand() -> void:
 		demand[id] = clampf(demand_for(id) + randf_range(-0.2, 0.2), 0.7, 1.5)
 
 
+## Hook window added by the rod, Static Snap and the Plasma Line fusion.
 func hook_window_bonus() -> float:
-	return rod.hook_bonus + power_hook_bonus
+	var b := rod.hook_bonus
+	if power_active(&"static_snap"):
+		b += 0.3
+	if fusion_active(&"plasma_line"):
+		b += 0.15
+	return b
 
 
 func carry_capacity() -> int:
@@ -217,17 +237,156 @@ func destinations() -> Array[RegionData]:
 	return out
 
 
+## Surge Dash: a hop to a region where you already own a shop.
+func _dashing_to(r: RegionData) -> bool:
+	return power_active(&"surge_dash") and r.id in owned_shops
+
+
+func travel_fuel(r: RegionData) -> int:
+	return 0 if _dashing_to(r) else r.travel_fuel
+
+
+## In-game days a trip takes (Current Rider: 30% faster; Surge Dash: a hop).
+func travel_time(r: RegionData) -> float:
+	if _dashing_to(r):
+		return 0.1
+	return r.travel_days / 1.3 if power_active(&"current_rider") else r.travel_days
+
+
 func travel_to(region_id: StringName) -> bool:
 	var r: RegionData = regions.get(region_id)
 	if r == null or boat == null or r.unlock_boat_tier > boat.tier or r == current_region:
 		return false
-	if gold < r.travel_fuel:
-		notice.emit("Not enough gold for fuel (%d)." % r.travel_fuel)
+	var fuel := travel_fuel(r)
+	if gold < fuel:
+		notice.emit("Not enough gold for fuel (%d)." % fuel)
 		return false
-	gold -= r.travel_fuel
-	advance_days(r.travel_days)
+	gold -= fuel
+	advance_days(travel_time(r))
 	current_region = r
 	if region_id not in discovered_regions:
 		discovered_regions.append(region_id)
 	region_changed.emit(r)
 	return true
+
+
+# --- Elements, powers and fusions -----------------------------------------------
+
+## Elements that have an attunement tree, in element order.
+func tree_elements() -> Array[int]:
+	var out: Array[int] = []
+	for id: StringName in powers:
+		var e: int = (powers[id] as PowerData).element
+		if e not in out:
+			out.append(e)
+	out.sort()
+	return out
+
+
+## The power at (element, tier), or null.
+func power_for(element: int, tier: int) -> PowerData:
+	for id: StringName in powers:
+		var p: PowerData = powers[id]
+		if p.element == element and p.tier == tier:
+			return p
+	return null
+
+
+func is_unlocked(id: StringName) -> bool:
+	return id in unlocked_powers
+
+
+## Attuned = the tier 1 power of the element is unlocked.
+func attuned(element: int) -> bool:
+	var p := power_for(element, 1)
+	return p != null and is_unlocked(p.id)
+
+
+func can_unlock(p: PowerData) -> bool:
+	if is_unlocked(p.id):
+		return false
+	if p.tier == 1:
+		return true
+	var prev := power_for(p.element, p.tier - 1)
+	return prev != null and is_unlocked(prev.id)
+
+
+## Spend essence on a power. Tiers unlock in order.
+func unlock_power(id: StringName) -> bool:
+	var p: PowerData = powers.get(id)
+	if p == null or not can_unlock(p):
+		return false
+	if not Inventory.spend_essence(p.element, p.cost):
+		notice.emit("Not enough %s essence (%d needed)." % [Element.name_of(p.element), p.cost])
+		return false
+	unlocked_powers.append(id)
+	if p.tier == 1 and active_elements.size() < MAX_ACTIVE:
+		active_elements.append(p.element)  # first attunements switch themselves on
+	notice.emit("Unlocked %s!" % p.display_name)
+	powers_changed.emit()
+	return true
+
+
+## Turn an attuned element on or off. A third element bumps the oldest one.
+func set_active(element: int, on: bool) -> bool:
+	if on:
+		if not attuned(element):
+			return false
+		if element in active_elements:
+			return true
+		active_elements.append(element)
+		while active_elements.size() > MAX_ACTIVE:
+			active_elements.pop_front()
+	else:
+		active_elements.erase(element)
+	powers_changed.emit()
+	return true
+
+
+## Pick the rod's element (Element.NONE clears it). Needs a rod with an
+## attunement slot and an attuned element.
+func set_rod_element(element: int) -> bool:
+	if not rod.element_slot:
+		return false
+	if element != Element.NONE and not attuned(element):
+		return false
+	rod_element = element
+	powers_changed.emit()
+	equipment_changed.emit()
+	return true
+
+
+## The element the rod actually fishes with (NONE without an attunement slot).
+func effective_rod_element() -> int:
+	return rod_element if rod.element_slot else Element.NONE
+
+
+func power_active(effect: StringName) -> bool:
+	for id in unlocked_powers:
+		var p: PowerData = powers[id]
+		if p.effect == effect and p.element in active_elements:
+			return true
+	return false
+
+
+## The fusion made by the two active elements, or null.
+func active_fusion() -> FusionData:
+	if active_elements.size() < 2:
+		return null
+	for f in fusions:
+		if f.matches(active_elements[0], active_elements[1]):
+			return f
+	return null
+
+
+func fusion_active(effect: StringName) -> bool:
+	var f := active_fusion()
+	return f != null and f.effect == effect
+
+
+## Reel progress multiplier against a fish: rod/fish element chart, then powers.
+func reel_multiplier(fish: FishData) -> float:
+	var m := Element.matchup(effective_rod_element(), fish.element)
+	if fish.element == Element.Type.ICE and power_active(&"searing_hook"):
+		m *= 1.5
+	return m

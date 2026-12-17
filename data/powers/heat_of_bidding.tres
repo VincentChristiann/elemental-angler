@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"heat_of_bidding"
+element = 0
+tier = 3
+display_name = "Heat of Bidding"
+description = "First-round bids rise 8 points faster."
+cost = 80
+effect = &"heat_of_bidding"
+implemented = true

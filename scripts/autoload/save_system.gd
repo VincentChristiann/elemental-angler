@@ -29,6 +29,7 @@ func _ready() -> void:
 	GameState.auction_finished.connect(func(_s: AuctionSale) -> void: request_save())
 	GameState.shops_changed.connect(request_save)
 	GameState.equipment_changed.connect(request_save)
+	GameState.powers_changed.connect(request_save)
 	GameState.region_changed.connect(func(_r: RegionData) -> void: request_save())
 	Inventory.tanks_changed.connect(request_save)
 
@@ -60,6 +61,7 @@ func save_game() -> bool:
 			"day_caught": r.day_caught,
 			"days_outside": r.days_outside,
 			"in_good_tank": r.in_good_tank,
+			"cooked": r.cooked,
 		})
 	var essence: Dictionary = {}
 	for e in Inventory.essence:
@@ -79,6 +81,9 @@ func save_game() -> bool:
 		"region": String(GameState.current_region.id),
 		"rod": String(GameState.rod.id),
 		"boat": String(GameState.boat.id) if GameState.boat != null else "",
+		"unlocked_powers": GameState.unlocked_powers.map(func(s: StringName) -> String: return String(s)),
+		"active_elements": GameState.active_elements,
+		"rod_element": GameState.rod_element,
 		"catches": catches,
 		"essence": essence,
 	}
@@ -134,6 +139,15 @@ func load_game() -> bool:
 		if String(b.id) == str(d.get("boat", "")):
 			GameState.boat = b
 
+	for id in d.get("unlocked_powers", []):
+		if GameState.powers.has(StringName(id)):
+			GameState.unlocked_powers.append(StringName(id))
+	GameState.active_elements.clear()
+	for e in d.get("active_elements", []):
+		if GameState.attuned(int(e)) and GameState.active_elements.size() < GameState.MAX_ACTIVE:
+			GameState.active_elements.append(int(e))
+	GameState.rod_element = int(d.get("rod_element", Element.NONE))
+
 	Inventory._last_day = GameState.day
 	for c: Dictionary in d.get("catches", []):
 		var fish := FishDatabase.get_by_id(StringName(c.get("fish", "")))
@@ -142,6 +156,7 @@ func load_game() -> bool:
 		var rec := CatchRecord.new(fish, int(c.get("day_caught", GameState.day)))
 		rec.days_outside = int(c.get("days_outside", 0))
 		rec.in_good_tank = bool(c.get("in_good_tank", false))
+		rec.cooked = bool(c.get("cooked", false))
 		Inventory.catches.append(rec)
 	for e in d.get("essence", {}):
 		Inventory.essence[int(e)] = int(d["essence"][e])
@@ -150,6 +165,7 @@ func load_game() -> bool:
 	loaded_player_pos = Vector2(float(pos[0]), float(pos[1])) if pos.size() == 2 else Vector2.INF
 	GameState.shops_changed.emit()
 	GameState.equipment_changed.emit()
+	GameState.powers_changed.emit()
 	Inventory.tanks_changed.emit()
 	return true
 

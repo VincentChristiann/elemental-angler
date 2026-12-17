@@ -14,7 +14,7 @@ var active := true
 var last_bid := 0
 
 
-func setup(p_data: BidderData, fish: FishData, freshness: float, demand: float, live: bool) -> void:
+func setup(p_data: BidderData, fish: FishData, freshness: float, demand: float, live: bool, cooked := false) -> void:
 	data = p_data
 	budget = randi_range(data.budget_min, data.budget_max)
 	mood = randf_range(0.9, 1.1)
@@ -26,21 +26,23 @@ func setup(p_data: BidderData, fish: FishData, freshness: float, demand: float, 
 			var e := randi_range(0, Element.NAMES.size() - 1)
 			if e not in collection:
 				collection.append(e)
-	taste = taste_for(data.kind, fish, collection, live)
+	taste = taste_for(data.kind, fish, collection, live, cooked)
 	valuation = float(fish.base_price) * freshness * taste * demand * mood
 	max_bid = mini(int(valuation), budget)
 
 
-static func taste_for(kind: BidderData.Kind, fish: FishData, collection_elements: Array[int], live: bool) -> float:
+## `cooked` (Steam Cast): Chefs pay 60% more, Aquarium Owners want a live fish
+## (-60%), Collectors barely care (-10%).
+static func taste_for(kind: BidderData.Kind, fish: FishData, collection_elements: Array[int], live: bool, cooked := false) -> float:
 	match kind:
 		BidderData.Kind.COLLECTOR:
-			return 1.6 if fish.element in collection_elements else 0.8
+			return (1.6 if fish.element in collection_elements else 0.8) * (0.9 if cooked else 1.0)
 		BidderData.Kind.CHEF:
 			var t := 0.4 if fish.element in [Element.Type.TOXIC, Element.Type.VOID] else 1.0
-			return t * (0.85 if live else 1.0)  # chefs would rather not pay for a live fish
+			return t * (0.85 if live else 1.0) * (1.6 if cooked else 1.0)  # chefs would rather not pay for a live fish
 		BidderData.Kind.AQUARIUM_OWNER:
 			var t := 1.3 if fish.rarity >= Rarity.Type.RARE else 1.0
-			return t * (1.15 if live else 1.0)
+			return t * (1.15 if live else 1.0) * (0.4 if cooked else 1.0)
 	return 1.0
 
 

@@ -49,6 +49,19 @@ func _ready() -> void:
 	GameState.region_changed.connect(_on_region_changed)
 
 
+## Debug builds only (running from the editor): F9 gives gold and essence so
+## you can try the elements without hours of play. (Lightning essence can't be
+## earned until the Storm Archipelago exists.)
+func _unhandled_key_input(event: InputEvent) -> void:
+	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo \
+			and (event as InputEventKey).keycode == KEY_F9:
+		GameState.gold += 20000
+		for e in GameState.tree_elements():
+			Inventory.essence[e] = Inventory.essence_of(e) + 100
+			Inventory.essence_changed.emit(e, Inventory.essence_of(e))
+		GameState.notice.emit("[debug] +20000 gold, +100 essence of every tree element")
+
+
 func _process(_delta: float) -> void:
 	_tint.color = _tint_gradient.sample(GameState.time_of_day)
 

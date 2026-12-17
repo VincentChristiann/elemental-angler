@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"current_rider"
+element = 4
+tier = 2
+display_name = "Current Rider"
+description = "Boat trips take 30% less time."
+cost = 30
+effect = &"current_rider"
+implemented = true

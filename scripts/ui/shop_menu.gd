@@ -27,6 +27,7 @@ var _reserve_spin: SpinBox
 var _live_check: CheckBox
 var _store_btn: Button
 var _start_btn: Button
+var _cook_btn: Button
 
 # Auction view
 var _auction_view: VBoxContainer
@@ -37,6 +38,7 @@ var _timer_bar: ProgressBar
 var _cards_row: HBoxContainer
 var _cards: Dictionary = {}  # AuctionBidder -> BidderCard
 var _hype_btns: Array[Button] = []
+var _gavel_btn: Button
 var _log: Label
 var _log_lines: Array[String] = []
 
@@ -103,6 +105,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var k := (event as InputEventKey).keycode
 		if k >= KEY_1 and k <= KEY_3:
 			_mgr.use_hype(k - KEY_1)
+		elif k == KEY_4:
+			_mgr.quick_gavel()
 
 
 func _show_view(v: Control) -> void:
@@ -235,6 +239,10 @@ func _build_list_view(root: Control) -> void:
 	_store_btn = Button.new()
 	_store_btn.pressed.connect(_on_store_pressed)
 	right.add_child(_store_btn)
+	_cook_btn = Button.new()
+	_cook_btn.text = "Flash-cook (Steam Cast)"
+	_cook_btn.pressed.connect(_on_cook_pressed)
+	right.add_child(_cook_btn)
 	_start_btn = Button.new()
 	_start_btn.text = "Start auction"
 	_start_btn.pressed.connect(_on_start_pressed)
@@ -261,7 +269,7 @@ func _refresh() -> void:
 	_records.assign(Inventory.catches)
 	_item_list.clear()
 	for r in _records:
-		var idx := _item_list.add_item("%s  %dg  %d%%%s" % [r.fish.display_name, r.fish.base_price,
+		var idx := _item_list.add_item("%s%s  %dg  %d%%%s" % ["Steamed " if r.cooked else "", r.fish.display_name, r.fish.base_price,
 				roundi(r.freshness() * 100.0), "  [shop tank]" if r.in_good_tank else ""])
 		_item_list.set_item_custom_fg_color(idx, Rarity.color_of(r.fish.rarity))
 	_tank_label.text = "Carried %d/%d   Shop tank %d/%d   Demand today x%.2f" % [
@@ -298,7 +306,9 @@ func _update_detail() -> void:
 	_store_btn.disabled = not has
 	_open_spin.editable = has
 	_reserve_spin.editable = has
-	_live_check.disabled = not has
+	_live_check.disabled = not has or (has and _selected.cooked)
+	_cook_btn.visible = GameState.fusion_active(&"steam_cast")
+	_cook_btn.disabled = not has or (has and _selected.cooked)
 	if not has:
 		_detail.text = "No fish to sell.\nCatch some first!"
 		_store_btn.text = "Move to shop tank"
@@ -309,7 +319,19 @@ func _update_detail() -> void:
 		f.display_name, Rarity.name_of(f.rarity), Element.name_of(f.element),
 		f.base_price, roundi(_selected.freshness() * 100.0), roundi(est)]
 	_detail.add_theme_color_override("font_color", Rarity.color_of(f.rarity))
+	if _selected.cooked:
+		_detail.text += "\nSteamed: Chefs love it. Never goes stale."
 	_store_btn.text = "Take out of shop tank" if _selected.in_good_tank else "Move to shop tank (stays fresh)"
+
+
+func _on_cook_pressed() -> void:
+	if _selected == null or _selected.cooked:
+		return
+	_selected.cooked = true
+	_live_check.button_pressed = false
+	Inventory.tanks_changed.emit()
+	GameState.notice.emit("Flash-cooked the %s!" % _selected.fish.display_name)
+	_refresh()
 
 
 func _on_store_pressed() -> void:
@@ -373,6 +395,11 @@ func _build_auction_view(root: Control) -> void:
 		b.pressed.connect(func() -> void: _mgr.use_hype(k))
 		hype_row.add_child(b)
 		_hype_btns.append(b)
+	_gavel_btn = Button.new()
+	_gavel_btn.text = "[4] Quick Gavel"
+	_gavel_btn.focus_mode = Control.FOCUS_NONE
+	_gavel_btn.pressed.connect(func() -> void: _mgr.quick_gavel())
+	hype_row.add_child(_gavel_btn)
 	_log = Label.new()
 	_log.custom_minimum_size = Vector2(0, 40)
 	_log.add_theme_color_override("font_color", Color("#9aa0c0"))
@@ -398,6 +425,9 @@ func _process(_delta: float) -> void:
 	_timer_bar.value = _mgr.round_progress()
 	for k in _hype_btns.size():
 		_hype_btns[k].disabled = not _mgr.hype_available(k)
+	_gavel_btn.visible = GameState.power_active(&"quick_gavel")
+	_gavel_btn.disabled = not _mgr.gavel_available()
+	_gavel_btn.text = "[4] Quick Gavel (%dg)" % _mgr.gavel_price() if _mgr.leader != null else "[4] Quick Gavel"
 
 
 func _on_arrived(b: AuctionBidder) -> void:

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"static_snap"
+element = 3
+tier = 1
+display_name = "Static Snap"
+description = "Hook window +0.3 seconds."
+cost = 10
+effect = &"static_snap"
+implemented = true

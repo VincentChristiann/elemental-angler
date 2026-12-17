@@ -10,6 +10,7 @@ var _player: Player
 var _shop_menu: ShopMenu
 var _travel_menu: TravelMenu
 var _pause_menu: PauseMenu
+var _attune_menu: AttunementMenu
 var _root: Control
 var _top_label: Label
 var _prompt: Label
@@ -63,6 +64,12 @@ func _ready() -> void:
 	_root.add_child(_travel_menu)
 	_pause_menu = PauseMenu.new()
 	_root.add_child(_pause_menu)
+	_attune_menu = AttunementMenu.new()
+	_root.add_child(_attune_menu)
+	var badges := ElementBadges.new()
+	badges.set_anchors_preset(Control.PRESET_FULL_RECT)
+	badges.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(badges)
 	GameState.notice.connect(show_notice)
 	GameState.travel_opened.connect(func(boat: Node) -> void: _travel_menu.open(boat))
 	GameState.shop_opened.connect(func(shop: Node) -> void: _shop_menu.open(shop as Shop))
@@ -98,6 +105,9 @@ func show_notice(text: String) -> void:
 
 func _process(delta: float) -> void:
 	_refresh_top()
+	if Input.is_action_just_pressed("attunement") and not GameState.modal_open \
+			and _fisher != null and _fisher.state == FishingController.State.IDLE:
+		_attune_menu.open()
 	if Input.is_action_just_pressed("toggle_catches") and not GameState.modal_open:
 		_toggle_list()
 	if _notice_t > 0.0:
@@ -116,8 +126,8 @@ func _prompt_text() -> String:
 	match _fisher.state:
 		FishingController.State.IDLE:
 			if _player != null and _player.current_interactable != null:
-				return "[F] %s   |   [Space] cast   |   [Tab] catches" % _player.current_interactable.call("prompt_text")
-			return "Face the water and hold [Space] to cast   |   [Tab] catches"
+				return "[F] %s  |  [Space] cast  |  [Tab] catches  |  [T] powers" % _player.current_interactable.call("prompt_text")
+			return "Face the water and hold [Space] to cast  |  [Tab] catches  |  [T] powers"
 		FishingController.State.CHARGING:
 			return "Release to cast!"
 		FishingController.State.WAITING:

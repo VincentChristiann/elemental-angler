@@ -69,13 +69,14 @@ func _refresh() -> void:
 		name_l.add_theme_color_override("font_color", Element.color_of(r.main_element))
 		info.add_child(name_l)
 		var d := Label.new()
-		d.text = "%s\nFuel %dg, %s day%s%s" % [r.description, r.travel_fuel, _days(r.travel_days),
-				"" if r.travel_days == 1.0 else "s", "   (shop built)" if r.id in GameState.owned_shops else ""]
+		var days := GameState.travel_time(r)
+		d.text = "%s\nFuel %dg, %s day%s%s" % [r.description, GameState.travel_fuel(r), _days(days),
+				"" if days == 1.0 else "s", "   (shop built)" if r.id in GameState.owned_shops else ""]
 		d.add_theme_color_override("font_color", Color("#9aa0c0"))
 		info.add_child(d)
 		var b := Button.new()
 		b.text = "Sail"
-		b.disabled = GameState.gold < r.travel_fuel
+		b.disabled = GameState.gold < GameState.travel_fuel(r)
 		b.pressed.connect(func() -> void:
 			close()  # release the modal first: the region swap re-locks it for the fade
 			GameState.travel_to(r.id))
@@ -83,4 +84,4 @@ func _refresh() -> void:
 
 
 func _days(d: float) -> String:
-	return str(int(d)) if is_equal_approx(d, floorf(d)) else "%.1f" % d
+	return str(int(d)) if is_equal_approx(d, floorf(d)) else "%.2f" % d if d < 0.5 else "%.1f" % d

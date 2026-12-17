@@ -69,6 +69,15 @@ func remove_catch(rec: CatchRecord) -> void:
 	tanks_changed.emit()
 
 
+## Spend banked essence; false (and nothing spent) if you don't have enough.
+func spend_essence(element: int, amount: int) -> bool:
+	if essence_of(element) < amount:
+		return false
+	essence[element] = essence_of(element) - amount
+	essence_changed.emit(element, essence_of(element))
+	return true
+
+
 func essence_of(element: int) -> int:
 	return int(essence.get(element, 0))
 
@@ -89,5 +98,5 @@ func _on_day_changed(day: int) -> void:
 	if elapsed <= 0:
 		return
 	for r in catches:
-		if not r.in_good_tank:
+		if not r.in_good_tank and not r.cooked:
 			r.days_outside += elapsed

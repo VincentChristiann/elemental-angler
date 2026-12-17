@@ -1,0 +1,32 @@
+class_name ElementBadges
+extends Control
+## Top-right readout: the active elements and the rod's element.
+
+
+func _process(_delta: float) -> void:
+	queue_redraw()
+
+
+func _draw() -> void:
+	var font := ThemeDB.fallback_font
+	var x := 476.0
+	var rod_el := GameState.effective_rod_element()
+	var parts: Array = []  # [label, color]
+	for e in GameState.active_elements:
+		parts.append([Element.name_of(e), Element.color_of(e)])
+	if rod_el != Element.NONE:
+		parts.append(["rod: %s" % Element.name_of(rod_el), Element.color_of(rod_el)])
+	var fusion := GameState.active_fusion()
+	if fusion != null:
+		parts.append([fusion.display_name, Color("#f5d93a")])
+	# Right-aligned chips, drawn right to left.
+	for i in range(parts.size() - 1, -1, -1):
+		var text: String = parts[i][0]
+		var col: Color = parts[i][1]
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
+		x -= w
+		draw_string(font, Vector2(x, 20), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col, 2)
+		x -= 9
+		draw_rect(Rect2(x, 13, 6, 6), col)
+		draw_rect(Rect2(x, 13, 6, 6), Color("#1b1b2f"), false, 1.0)
+		x -= 6

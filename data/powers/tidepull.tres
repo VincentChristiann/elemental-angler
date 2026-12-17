@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"tidepull"
+element = 4
+tier = 1
+display_name = "Tidepull"
+description = "The line holds a third longer under strain."
+cost = 10
+effect = &"tidepull"
+implemented = true

@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"quick_gavel"
+element = 3
+tier = 3
+display_name = "Quick Gavel"
+description = "End an auction early at 90% of the top bid."
+cost = 80
+effect = &"quick_gavel"
+implemented = true

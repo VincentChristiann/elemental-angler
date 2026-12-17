@@ -195,6 +195,43 @@ func _ready() -> void:
 	_check(live_maps.size() == 1 and (live_maps[0] as IslandMap).region.id == &"ember_coast", "old map replaced by the Ember Coast map")
 	await _shot("11_ember")
 
+	# --- Attunement menu (T), rod element and reel matchup text
+	GameState.gold += 20000
+	for e in [Element.Type.FIRE, Element.Type.WATER, Element.Type.LIGHTNING]:
+		Inventory.essence[e] = 100
+	var t_key := InputEventKey.new()
+	t_key.keycode = KEY_T
+	t_key.physical_keycode = KEY_T
+	t_key.pressed = true
+	Input.parse_input_event(t_key)
+	await _frames(3)
+	var att := _find(main, "AttunementMenu")[0] as AttunementMenu
+	_check(att.visible and GameState.modal_open, "T opens the attunement menu")
+	var unlock_btns: Array = []
+	for b in _find(att, "Button"):
+		if not (b as Button).disabled and (b as Button).text.ends_with(")") and not (b as Button).text.begins_with("["):
+			unlock_btns.append(b)
+	_check(unlock_btns.size() >= 3, "attunement menu offers unlock buttons (%d)" % unlock_btns.size())
+	if unlock_btns.size() > 0:
+		(unlock_btns[0] as Button).pressed.emit()
+	await _frames(2)
+	_check(GameState.unlocked_powers.size() == 1, "clicking Unlock learns a power")
+	GameState.unlock_power(&"searing_hook")
+	GameState.unlock_power(&"tidepull")
+	att.open()
+	await _frames(2)
+	await _shot("13_attunement")
+	att.close()
+	await _frames(2)
+	var fc := _find(main, "FishingController")[0] as FishingController
+	fc.current_fish = FishDatabase.get_by_id(&"ripple_guppy")
+	fc.begin_reel()
+	await _frames(6)
+	await _shot("14_reel_matchup")
+	fc.set_process(false)
+	fc.state = FishingController.State.IDLE
+	await _frames(2)
+
 	# --- Pause menu
 	var esc := InputEventKey.new()
 	esc.keycode = KEY_ESCAPE

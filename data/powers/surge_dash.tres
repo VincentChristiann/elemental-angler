@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="PowerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/power_data.gd" id="1_power"]
+
+[resource]
+script = ExtResource("1_power")
+id = &"surge_dash"
+element = 3
+tier = 2
+display_name = "Surge Dash"
+description = "Sail to a region where you own a shop: no fuel, almost no time."
+cost = 30
+effect = &"surge_dash"
+implemented = true

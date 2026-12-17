@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="FusionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/fusion_data.gd" id="1_fusion"]
+
+[resource]
+script = ExtResource("1_fusion")
+id = &"plasma_line"
+display_name = "Plasma Line"
+element_a = 0
+element_b = 3
+effect = &"plasma_line"
+description = "Heat pulses are half as strong and the hook window grows by 0.15s."

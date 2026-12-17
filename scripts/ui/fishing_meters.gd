@@ -51,6 +51,17 @@ func _draw_reel() -> void:
 	var mc := Color("#ff4040") if danger else Color.WHITE
 	draw_rect(Rect2(bar.position.x - 4, my - 1, bar.size.x + 8, 3), mc)
 
+	# Element matchup and status effects.
+	var font := ThemeDB.fallback_font
+	if fisher.matchup != 1.0:
+		var strong := fisher.matchup > 1.0
+		draw_string(font, Vector2(bar.position.x - 14, bar.end.y + 14), "x%.1f %s" % [fisher.matchup, "STRONG" if strong else "WEAK"],
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#6cc060") if strong else Color("#e8573a"), 2)
+	if fisher.reel_status != &"":
+		var txt := "FROZEN!" if fisher.reel_status == &"frozen" else "REVERSED!"
+		draw_string(font, Vector2(bar.position.x - 30, bar.position.y - 8), txt,
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#8fe3f0") if fisher.reel_status == &"frozen" else Color("#b05cf0"), 2)
+
 	# Progress bar.
 	var pb := Rect2(454, 70, 6, 130)
 	draw_rect(pb.grow(2), Color("#1b1b2f"))

@@ -9,6 +9,7 @@ signal round_started(round_index: int, round_count: int)
 signal bid_placed(bidder: AuctionBidder, amount: int)
 signal bidder_dropped(bidder: AuctionBidder)
 signal hype_used(kind: int, text: String)
+signal gavel_struck
 signal auction_finished(sale: AuctionSale)
 
 enum State { IDLE, GATHER, ROUNDS, DONE }
@@ -66,6 +67,8 @@ func start(rec: CatchRecord, opening_price: int, reserve_price: int, as_live: bo
 	current_price = opening
 	round_index = 0
 	round_count = randi_range(MIN_ROUNDS, MAX_ROUNDS)
+	if GameState.power_active(&"smooth_talker"):
+		round_count += 1  # bidders stay for one extra round
 	elapsed = 0.0
 	_t = 0.0
 	_events.clear()
@@ -89,7 +92,7 @@ func _gather(slots: int) -> void:
 	for i in n:
 		var data := BidderDatabase.get_by_id(pool.pick_random())
 		var b := AuctionBidder.new()
-		b.setup(data, fish, record.freshness(), _demand, live)
+		b.setup(data, fish, record.freshness(), _demand, live and not record.cooked, record.cooked)
 		bidders.append(b)
 		_arrivals.append(Evt.new(float(i + 1) * GATHER_TIME / float(n + 1), b))
 
@@ -182,6 +185,8 @@ func _run_event(e: Evt) -> void:
 		bidder_dropped.emit(b)
 		return
 	var pct := lerpf(0.05, 0.12, b.data.aggression) + randf_range(0.0, 0.04)
+	if round_index == 1 and GameState.power_active(&"heat_of_bidding"):
+		pct += 0.08  # first-round bids rise faster
 	var target := maxi(floor_price, ceili(current_price * (1.0 + pct)))
 	if leader == null:
 		target = maxi(opening, ceili(opening * (1.0 + randf_range(0.0, pct))))
@@ -229,6 +234,29 @@ func _hype_all(factor: float, only_kinds: Array) -> void:
 		# A bidder priced out earlier may jump back in.
 		if not b.active and b.max_bid >= _bid_floor():
 			b.active = true
+
+
+# --- Quick Gavel -------------------------------------------------------------
+
+## The price a Quick Gavel would close at: 90% of the top bid.
+func gavel_price() -> int:
+	return floori(current_price * 0.9)
+
+
+## Quick Gavel (Lightning power): end the auction now at 90% of the top bid,
+## as long as that still meets your reserve.
+func gavel_available() -> bool:
+	return state == State.ROUNDS and leader != null and GameState.power_active(&"quick_gavel") \
+			and gavel_price() >= reserve
+
+
+func quick_gavel() -> bool:
+	if not gavel_available():
+		return false
+	current_price = gavel_price()
+	gavel_struck.emit()
+	_close()
+	return true
 
 
 # --- Close -------------------------------------------------------------------
