@@ -86,7 +86,7 @@ func _ready() -> void:
 	GameState.gold_changed.connect(func(_g: int) -> void: _refresh_top())
 	GameState.auction_finished.connect(func(sale: AuctionSale) -> void:
 		if sale.sold:
-			float_text("+%d gold" % sale.net, Vector2(6, 26), Color("#f5d93a")))
+			float_text("+%d Fish Coins" % sale.net, Vector2(6, 26), Color("#f5d93a")))
 	GameState.day_changed.connect(func(_d: int) -> void: _refresh_top())
 	_refresh_top()
 
@@ -183,8 +183,8 @@ func _prompt_text() -> String:
 func _refresh_top() -> void:
 	var region := GameState.current_region.display_name if GameState.current_region else ""
 	var region_id := GameState.current_region.id if GameState.current_region else &""
-	_top_label.text = "%s   Gold: %d   Day %d %s   Demand x%.2f   Carried %d/%d" % [
-		region, GameState.gold, GameState.day, GameState.clock_text(),
+	_top_label.text = "%s   Coins: %d  Gems: %d   Day %d %s %s   Demand x%.2f   Carried %d/%d" % [
+		region, GameState.gold, GameState.gems, GameState.day, GameState.clock_text(), TimeManager.period_name(),
 		GameState.demand_for(region_id), Inventory.carried_count(), Inventory.carry_capacity]
 	var ev := WorldState.active_event(region_id)
 	_world_label.text = ("PRISM TIDE!  " if WorldState.prism_tide_active() else "") + WorldState.weather_name() + (
@@ -218,7 +218,7 @@ func _show_catch(fish: FishData) -> void:
 	_popup_name.text = "Caught: %s!" % fish.display_name
 	_popup_name.add_theme_color_override("font_color", Rarity.color_of(fish.rarity))
 	_popup_info.text = "%s  -  %s" % [Rarity.name_of(fish.rarity), fish.element_text()]
-	_popup_price.text = "Base price: %d gold" % fish.base_price
+	_popup_price.text = "Base price: %d Fish Coins" % fish.base_price
 	_popup_essence.text = "+%d %s essence" % [fish.essence_value(), fish.element_text()]
 	_popup.visible = true
 	_place(_popup, 50.0)

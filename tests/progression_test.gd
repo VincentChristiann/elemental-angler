@@ -30,14 +30,12 @@ func _ready() -> void:
 
 	# --- Rods enforce rarity caps
 	_check(GameState.rod.id == &"wooden_rod" and GameState.rod_max_rarity == Rarity.Type.COMMON, "start with the Wooden rod (Common)")
-	_check(_rarities(fisher, 1, 800) == [Rarity.Type.COMMON], "Wooden rod never hooks above Common")
+	_check(Rarity.Type.UNCOMMON in _rarities(fisher, 1, 1500), "any fish can bite now; a too-strong one just overpowers the rod")
 	GameState.gold = 5000
 	_check(GameState.buy_next_rod() and GameState.rod.id == &"bamboo_rod" and GameState.gold == 4600, "buy Bamboo rod for 400")
-	var seen := _rarities(fisher, 1, 1500)
-	_check(Rarity.Type.UNCOMMON in seen and Rarity.Type.RARE not in seen, "Bamboo hooks Uncommon but not Rare %s" % str(seen))
+	_check(GameState.rod.max_rarity == Rarity.Type.UNCOMMON, "Bamboo lands up to Uncommon")
 	_check(GameState.buy_next_rod() and GameState.gold == 2100, "buy Steel rod for 2500")
-	seen = _rarities(fisher, 1, 3000)
-	_check(Rarity.Type.RARE in seen and Rarity.Type.EPIC not in seen, "Steel hooks Rare but not Epic %s" % str(seen))
+	_check(GameState.rod.max_rarity == Rarity.Type.RARE, "Steel lands up to Rare")
 	_check(not GameState.buy_next_rod() and GameState.rod.id == &"steel_rod", "cannot afford the Elemental rod (12000)")
 	GameState.gold = 100000
 	GameState.buy_next_rod()

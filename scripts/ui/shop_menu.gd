@@ -26,6 +26,7 @@ var _open_spin: SpinBox
 var _reserve_spin: SpinBox
 var _live_check: CheckBox
 var _store_btn: Button
+var _sleep_btn: Button
 var _start_btn: Button
 var _cook_btn: Button
 
@@ -162,15 +163,11 @@ func _build_upgrades_view(root: Control) -> void:
 
 
 func _refresh_upgrades() -> void:
-	_gold_label.text = "Gold: %d" % GameState.gold
+	_gold_label.text = "Coins: %d   Gems: %d" % [GameState.gold, GameState.gems]
 	for c in _upgrade_rows.get_children():
 		c.queue_free()
 	var rod := GameState.rod
-	var next_rod := GameState.next_rod()
-	_upgrade_row("Rod: %s (hooks up to %s)" % [rod.display_name, Rarity.name_of(rod.max_rarity)],
-			"" if next_rod == null else "Next: %s - %s" % [next_rod.display_name, next_rod.description],
-			"" if next_rod == null else "Buy %s - %dg" % [next_rod.display_name, next_rod.cost],
-			0 if next_rod == null else next_rod.cost, GameState.buy_next_rod)
+	_upgrade_rows.add_child(_rod_panel())
 	var boat := GameState.boat
 	var next_boat := GameState.next_boat()
 	_upgrade_row("Boat: %s" % ("none yet" if boat == null else "%s (%d tank slots)" % [boat.display_name, GameState.carry_capacity()]),
@@ -182,6 +179,56 @@ func _refresh_upgrades() -> void:
 			GameState.owned_shops.size(), GameState.next_shop_cost()]
 	shops.add_theme_color_override("font_color", Color("#8fe3f0"))
 	_upgrade_rows.add_child(shops)
+
+
+## Rod rack: equip any rod you own, or buy the next rank in any style.
+func _rod_panel() -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 1)
+	var rod := GameState.rod
+	var t := Label.new()
+	t.text = "Rod: %s (%s)  Rank %d, lands up to %s   Line %d%%  Reel %d%%  Luck +%d%%  Slots %d" % [
+			rod.display_name, GameState.FAMILIES[GameState.rod_family]["name"], rod.rank(), Rarity.name_of(rod.max_rarity),
+			roundi(GameState.line_strength() * 100.0), roundi(GameState.reel_speed() * 100.0), roundi(GameState.luck() * 100.0), rod.element_slots]
+	t.add_theme_font_size_override("font_size", 8)
+	box.add_child(t)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	for o in GameState.owned_rods:  # the rack
+		var tier: int = o["tier"]
+		var fam: StringName = o["family"]
+		var b := Button.new()
+		b.text = "%s %s" % [GameState.rod_for_tier(tier).display_name.replace(" Rod", ""), String(GameState.FAMILIES[fam]["name"]).left(1)]
+		b.disabled = tier == rod.tier and fam == GameState.rod_family
+		b.tooltip_text = "Equip"
+		b.pressed.connect(func() -> void:
+			GameState.equip_rod(tier, fam)
+			_refresh_upgrades())
+		row.add_child(b)
+	var next_rod := GameState.next_rod()
+	if next_rod == null:
+		var m := Label.new()
+		m.text = "No better rod for sale."
+		m.add_theme_color_override("font_color", Color("#6cc060"))
+		box.add_child(m)
+		return box
+	var n := Label.new()
+	n.text = "Next: %s - %s" % [next_rod.display_name, next_rod.description]
+	n.add_theme_font_size_override("font_size", 8)
+	n.add_theme_color_override("font_color", Color("#9aa0c0"))
+	box.add_child(n)
+	var buy := HBoxContainer.new()
+	box.add_child(buy)
+	var fams: Array = [&"balanced"] if next_rod.tier == 0 else [&"balanced", &"heavy", &"light"]
+	for fam: StringName in fams:
+		var b := Button.new()
+		b.text = "Buy %s %s - %dg" % [next_rod.display_name.replace(" Rod", ""), GameState.FAMILIES[fam]["name"], next_rod.cost]
+		b.disabled = GameState.gold < next_rod.cost
+		b.pressed.connect(func() -> void:
+			GameState.buy_rod(next_rod.tier, fam)
+			_refresh_upgrades())
+		buy.add_child(b)
+	return box
 
 
 func _upgrade_row(title: String, next_text: String, button_text: String, cost: int, buy: Callable) -> void:
@@ -254,6 +301,11 @@ func _build_list_view(root: Control) -> void:
 	_start_btn.text = "Start auction"
 	_start_btn.pressed.connect(_on_start_pressed)
 	right.add_child(_start_btn)
+	_sleep_btn = Button.new()
+	_sleep_btn.pressed.connect(func() -> void:
+		TimeManager.sleep_to_next_period()
+		_refresh())
+	right.add_child(_sleep_btn)
 
 
 func _spin_row(parent: Control, text: String) -> SpinBox:
@@ -279,6 +331,7 @@ func _refresh() -> void:
 		var idx := _item_list.add_item("%s%s  %dg  %d%%%s" % ["Steamed " if r.cooked else "", r.fish.display_name, r.fish.base_price,
 				roundi(r.freshness() * 100.0), "  [shop tank]" if r.in_good_tank else ""])
 		_item_list.set_item_custom_fg_color(idx, Rarity.color_of(r.fish.rarity))
+	_sleep_btn.text = "Sleep until %s" % TimeManager.next_period_name().to_lower()
 	_tank_label.text = "Carried %d/%d   Shop tank %d/%d   Demand today x%.2f" % [
 		Inventory.carried_count(), Inventory.carry_capacity,
 		Inventory.stored_count(), Inventory.good_tank_capacity,
@@ -507,7 +560,7 @@ func _on_finished(sale: AuctionSale) -> void:
 	if sale.sold:
 		_result_head.text = "SOLD!"
 		_result_head.add_theme_color_override("font_color", Color("#f5d93a"))
-		_result_body.text = "%s sold to the %s for %dg\nListing fee (5%%): -%dg\nYou earn %dg\n\nGold: %d" % [
+		_result_body.text = "%s sold to the %s for %dg\nListing fee (5%%): -%dg\nYou earn %dg\n\nCoins: %d" % [
 			sale.fish.display_name, sale.winner.data.display_name, sale.price, sale.fee, sale.net, GameState.gold]
 	else:
 		_result_head.text = "Unsold"

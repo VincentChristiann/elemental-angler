@@ -17,6 +17,7 @@ var catches: Array[CatchRecord] = []
 var essence: Dictionary = {}
 
 var _last_day := 1
+var _essence_frac: Dictionary = {}
 
 
 func _ready() -> void:
@@ -28,6 +29,7 @@ func _ready() -> void:
 func reset() -> void:
 	catches.clear()
 	essence.clear()
+	_essence_frac.clear()
 	_last_day = 1
 	tanks_changed.emit()
 
@@ -78,6 +80,15 @@ func spend_essence(element: int, amount: int) -> bool:
 	return true
 
 
+## Adds essence, carrying fractions so the +10% night bonus is not rounded away.
+func _add_essence(element: int, amount: float) -> void:
+	var total: float = amount + float(_essence_frac.get(element, 0.0))
+	var whole := int(floor(total + 0.0001))
+	_essence_frac[element] = total - float(whole)
+	essence[element] = essence_of(element) + whole
+	essence_changed.emit(element, essence_of(element))
+
+
 func essence_of(element: int) -> int:
 	return int(essence.get(element, 0))
 
@@ -88,8 +99,7 @@ func _on_fish_caught(fish: FishData) -> void:
 	catch_added.emit(record)
 	tanks_changed.emit()
 	for e in fish.elements():  # dual-element fish drop essence of both
-		essence[e] = essence_of(e) + fish.essence_value()
-		essence_changed.emit(e, essence_of(e))
+		_add_essence(e, float(fish.essence_value()) * TimeManager.essence_mult())
 
 
 ## Ages carried fish by the days that actually passed (travel can skip several).

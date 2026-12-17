@@ -28,7 +28,7 @@ func bidder_slots() -> int:
 func prompt_text() -> String:
 	if is_built():
 		return "Open shop"
-	return "Build shop (%d gold)" % GameState.next_shop_cost()
+	return "Build shop (%d Fish Coins)" % GameState.next_shop_cost()
 
 
 func interact(_player: Node) -> void:

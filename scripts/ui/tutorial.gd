@@ -10,9 +10,9 @@ const STEPS: Array[String] = [
 	"Wait for the bobber to flash, then press [Space] before the window closes!",
 	"Reel it in: HOLD [Space] to raise tension, release to lower it. Keep the marker inside the coloured zone.",
 	"Nice catch! Press [Tab] to see your fish and the essence they gave you.",
-	"Walk to the FOR SALE sign and press [F] to build your shop (300 gold). Shops are where you sell.",
+	"Walk to the FOR SALE sign and press [F] to build your shop (300 Fish Coins). Shops are where you sell.",
 	"Press [F] at your shop, pick a fish and start an auction. Use [1] [2] [3] to hype the bidders.",
-	"Fish go stale over time, so sell soon. Save up 400 gold for a Bamboo Rod in the shop's Upgrades tab.",
+	"Fish go stale over time, so sell soon. Save up 400 Fish Coins for a Bamboo Rod in the shop's Upgrades tab.",
 	"That's the basics! [T] opens your powers, [M] the world map. A Skiff lets you sail to new waters.",
 ]
 

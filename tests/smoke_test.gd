@@ -39,7 +39,7 @@ func _ready() -> void:
 	for i in 2000:
 		var f := fisher.pick_fish(0)
 		counts[f.id] = int(counts.get(f.id, 0)) + 1
-	_check(counts.size() == 1 and counts.has(&"ripple_guppy"), "Wooden rod only hooks Common fish %s" % str(counts))
+	_check(counts.has(&"ripple_guppy") and int(counts[&"ripple_guppy"]) > 1000, "shallows are mostly Common fish %s" % str(counts))
 
 	# Walking south down the dock into the sea must be stopped at the dock's end or water.
 	Input.action_press("move_down")

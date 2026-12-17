@@ -74,7 +74,7 @@ func _ready() -> void:
 	var kraken := FishDatabase.get_by_id(&"prism_kraken")
 	_check(kraken != null and kraken.is_dual() and kraken.rarity == Rarity.Type.MYTHIC and kraken.base_price == 25000, "Prism Kraken is a 25,000g Mythic")
 	_check(kraken.elements() == [E.FIRE, E.ICE] and kraken.element_text() == "Fire / Ice", "it is Fire and Ice")
-	GameState.rod = GameState.rods[4]
+	GameState.rod = GameState.rods[5]
 	GameState.unlocked_powers.append(&"tidepull")
 	GameState.rod_element = E.WATER
 	_check(is_equal_approx(GameState.reel_multiplier(kraken), 1.25), "dual-element matchup averages both (Water rod: x%.2f)" % GameState.reel_multiplier(kraken))
@@ -111,8 +111,8 @@ func _ready() -> void:
 		var f := ff.pick_fish(1)
 		if f != null and f.id == &"prism_kraken":
 			hits += 1
-	_check(hits > 5 and hits < 200, "Relic Rod can hook the Kraken during the tide (%d/600)" % hits)
-	GameState.rod = GameState.rods[3]
+	_check(hits > 5 and hits < 200, "Prism Rod can hook the Kraken during the tide (%d/600)" % hits)
+	GameState.rod = GameState.rods[4]
 	hits = 0
 	for i in 300:
 		var f2 := ff.pick_fish(1)
@@ -122,7 +122,7 @@ func _ready() -> void:
 	GameState.advance_days(1.5)
 	_check(not WorldState.prism_tide_active(), "the tide passes after a day")
 	WorldState.reset()
-	GameState.rod = GameState.rods[4]
+	GameState.rod = GameState.rods[5]
 	for id in GameState.regions:
 		GameState.discover_region(id)
 	var started: Array[int] = [0]

@@ -14,6 +14,23 @@ extends Resource
 @export var zone_bonus := 0.0
 ## Extra cast distance in pixels.
 @export var cast_bonus := 0.0
-## Elemental rods get an attunement slot (used from milestone 4).
-@export var element_slot := false
+## Stats as multipliers of the Rank 1 rod (Addendum 1: shown as percentages).
+@export var line_strength := 1.0
+@export var reel_speed := 1.0
+## Added weight for Rare and above, and to the chance of a non-Standard variant.
+@export var luck := 0.0
+## Essence-crystal slots: each makes the rod count as that element in the ring.
+@export var element_slots := 0
+## False for the Prism Rod, which is a quest reward.
+@export var sold := true
 @export var description: String
+
+
+## Compatibility: true when the rod can be attuned at all.
+var element_slot: bool:
+	get:
+		return element_slots > 0
+
+
+func rank() -> int:
+	return tier + 1

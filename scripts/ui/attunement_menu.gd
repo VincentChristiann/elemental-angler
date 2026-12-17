@@ -79,8 +79,11 @@ func _pages() -> int:
 func _refresh() -> void:
 	var rod := GameState.rod
 	var rod_text := "Rod: %s" % rod.display_name
-	if rod.element_slot:
-		rod_text += " (element: %s)" % Element.name_of(GameState.rod_element)
+	if rod.element_slots > 0:
+		var names: PackedStringArray = []
+		for e in GameState.effective_rod_elements():
+			names.append(Element.name_of(e))
+		rod_text += " (%d slot%s: %s)" % [rod.element_slots, "" if rod.element_slots == 1 else "s", ", ".join(names) if not names.is_empty() else "empty"]
 	else:
 		rod_text += " (needs Elemental Rod for an element)"
 	_header.text = "Attunement ([T] close)  %s" % rod_text
@@ -146,8 +149,7 @@ func _column(element: int) -> Control:
 	rod_cb.text = "Rod"
 	rod_cb.focus_mode = Control.FOCUS_NONE
 	rod_cb.disabled = not GameState.rod.element_slot or not GameState.attuned(element)
-	rod_cb.button_pressed = GameState.rod_element == element and GameState.rod.element_slot
-	rod_cb.toggled.connect(func(on: bool) -> void:
-		GameState.set_rod_element(element if on else Element.NONE))
+	rod_cb.button_pressed = element in GameState.effective_rod_elements()
+	rod_cb.toggled.connect(func(on: bool) -> void: GameState.set_rod_slot(element, on))
 	row.add_child(rod_cb)
 	return col

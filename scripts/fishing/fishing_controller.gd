@@ -53,6 +53,8 @@ var current_fish: FishData
 var depth := 0
 var bite_time_left := 0.0
 var matchup := 1.0
+## True when the hooked fish is rarer than the rod can land (Addendum 1): it snaps almost at once.
+var overpowered := false
 ## True shortly before a Fire fish's heat pulse hits (the HUD flashes).
 var pulse_warning := false
 ## Reel status effect from the fish's element: &"frozen" (Ice), &"reversed" (Void) or &"".
@@ -92,7 +94,7 @@ func zone_half() -> float:
 
 ## How long strain can build before the line snaps (Tidepull: a third longer).
 func snap_time() -> float:
-	return SNAP_TIME * (1.33 if GameState.power_active(&"tidepull") else 1.0)
+	return SNAP_TIME * GameState.line_strength() * (1.33 if GameState.power_active(&"tidepull") else 1.0)
 
 
 func blocks_movement() -> bool:
@@ -204,7 +206,7 @@ func _tick_flight(delta: float) -> void:
 
 
 func _void_waters_need_rod() -> bool:
-	for f in FishDatabase.for_region(GameState.current_region.id, GameState.rod_max_rarity):
+	for f in FishDatabase.for_region(GameState.current_region.id, Rarity.Type.MYTHIC):
 		if f.element == Element.Type.VOID:
 			return true
 	return false
@@ -214,13 +216,13 @@ func _void_waters_need_rod() -> bool:
 ## fish of that rarity), then deeper water shifts weight toward rarer fish.
 func pick_fish(water_depth: int) -> FishData:
 	var pool: Array[FishData] = []
-	for f in FishDatabase.for_region(GameState.current_region.id, GameState.rod_max_rarity):
+	for f in FishDatabase.for_region(GameState.current_region.id, Rarity.Type.MYTHIC):
 		# Void fish can only be hooked with a Void-attuned rod.
-		if f.element != Element.Type.VOID or GameState.effective_rod_element() == Element.Type.VOID:
+		if not f.has_element(Element.Type.VOID) or Element.Type.VOID in GameState.effective_rod_elements():
 			pool.append(f)
-	# Prism Tide: with the Relic Rod the Mythic Prism Kraken can bite anywhere.
+	# Prism Tide: with the Prism Rod the Mythic Prism Kraken can bite anywhere.
 	var kraken := FishDatabase.get_by_id(&"prism_kraken")
-	var kraken_on := kraken != null and WorldState.prism_tide_active() and GameState.rod.tier >= 4
+	var kraken_on := kraken != null and WorldState.prism_tide_active() and GameState.rod.tier >= 5
 	if kraken_on:
 		pool.append(kraken)
 	if pool.is_empty():
@@ -235,7 +237,10 @@ func pick_fish(water_depth: int) -> FishData:
 		if f == kraken:
 			w = KRAKEN_WEIGHT
 		w *= Rarity.depth_weight(f.rarity, water_depth)
-		w *= WorldState.fish_odds_mult(f)  # weather and events
+		if f.rarity >= Rarity.Type.RARE:
+			w *= 1.0 + GameState.luck()  # rod luck
+		# Weather, events and time of day stack, capped at +100% on any fish weight.
+		w *= minf(WorldState.fish_odds_mult(f) * TimeManager.fish_weight_mult(f), TimeManager.WEIGHT_CAP)
 		if f.element == Element.Type.VOID and GameState.power_active(&"rift_cast"):
 			w *= 2.0
 		weights.append(w)
@@ -257,7 +262,7 @@ func _tick_waiting(delta: float) -> void:
 		return
 	_wait_t -= delta
 	if _wait_t <= 0.0:
-		bite_time_left = Rarity.HOOK_WINDOW[current_fish.rarity] + GameState.hook_window_bonus()
+		bite_time_left = Rarity.HOOK_WINDOW[current_fish.rarity] + GameState.hook_window_bonus() + TimeManager.hook_bonus(current_fish)
 		bite_started.emit(current_fish.element)
 		_set_state(State.BITE)
 
@@ -280,6 +285,7 @@ func begin_reel() -> void:
 	_reel_t = 0.0
 	_phase = randf() * TAU
 	matchup = GameState.reel_multiplier(current_fish)
+	overpowered = current_fish.rarity > GameState.rod.max_rarity
 	pulse_warning = false
 	reel_status = &""
 	_status_t = 0.0
@@ -308,8 +314,10 @@ func _tick_reeling(delta: float) -> void:
 	tension = clampf(tension + pull, 0.0, 1.0)
 
 	var rate := delta / Rarity.REEL_TIME[current_fish.rarity]
+	if overpowered:
+		tension = minf(1.0, tension + 3.0 * delta)  # too strong for the rod: the line goes at once
 	if absf(tension - zone_center) <= zone_half():
-		progress += rate * matchup
+		progress += rate * matchup * GameState.reel_speed()
 	else:
 		progress -= rate * OFF_ZONE_DRAIN
 
@@ -420,7 +428,9 @@ func _land() -> void:
 
 
 func _lose(reason: String) -> void:
-	if reason.begins_with("The line snapped"):
+	if overpowered:
+		reason = "Too strong for your rod! The line snapped."
+	if reason.begins_with("The line snapped") or overpowered:
 		Audio.play(&"snap")
 		_player.shake(3.0, 0.3)
 	else:

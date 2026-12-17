@@ -57,10 +57,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo \
 			and (event as InputEventKey).keycode == KEY_F9:
 		GameState.gold += 20000
+		GameState.gems += 50
 		for e in GameState.tree_elements():
 			Inventory.essence[e] = Inventory.essence_of(e) + 100
 			Inventory.essence_changed.emit(e, Inventory.essence_of(e))
-		GameState.notice.emit("[debug] +20000 gold, +100 essence of every tree element")
+		GameState.notice.emit("[debug] +20000 Fish Coins, +50 Gems, +100 essence of every tree element")
 
 
 func _process(_delta: float) -> void:

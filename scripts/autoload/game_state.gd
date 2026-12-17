@@ -2,6 +2,7 @@ extends Node
 ## Autoload: gold, day clock, regions, gear, shops, reputation and global signals.
 
 signal gold_changed(gold: int)
+signal gems_changed(gems: int)
 signal day_changed(day: int)
 signal fish_caught(fish: FishData)
 signal notice(text: String)
@@ -19,8 +20,8 @@ const STARTING_GOLD := 300
 const START_REGION := &"coral_isles"
 ## Shop 1, 2, 3 (shop 4+ is previous cost x 2.5).
 const SHOP_COSTS: Array[int] = [300, 800, 2000]
-## Real seconds per in-game day.
-const DAY_LENGTH := 300.0
+## Real seconds per in-game day: one real minute is one in-game hour (Addendum 1).
+const DAY_LENGTH := 1440.0
 const BASE_CARRY := 6
 ## Elements that can be active (and so power you up) at the same time.
 const MAX_ACTIVE := 2
@@ -29,6 +30,11 @@ var gold := STARTING_GOLD:
 	set(v):
 		gold = v
 		gold_changed.emit(gold)
+## Gems: slow convenience currency (about 5 an hour), never sold for real money.
+var gems := 0:
+	set(v):
+		gems = maxi(0, v)
+		gems_changed.emit(gems)
 var day := 1:
 	set(v):
 		day = v
@@ -57,8 +63,19 @@ var fusions: Array[FusionData] = []
 var unlocked_powers: Array[StringName] = []
 ## Up to MAX_ACTIVE elements whose unlocked powers are in effect (oldest first).
 var active_elements: Array[int] = []
-## Element chosen for the rod's attunement slot (only used by rods with a slot).
-var rod_element: int = Element.NONE
+## Elements loaded into the rod's attunement slots (Elemental rod: 1, Relic and Prism: 2).
+var rod_elements: Array[int] = []
+## Element in the first slot (Element.NONE when empty); kept for convenience.
+var rod_element: int:
+	get:
+		return rod_elements[0] if not rod_elements.is_empty() else Element.NONE
+	set(v):
+		rod_elements.clear()
+		if v != Element.NONE:
+			rod_elements.append(v)
+## Rods you own (rank + style). Style only matters from Rank 2 up.
+var owned_rods: Array[Dictionary] = []
+var rod_family: StringName = &"balanced"
 ## Day of the last Rift Step (it works once per in-game day).
 var rift_step_day := -1
 ## Onboarding progress: index of the current tip, or -1 when finished/hidden.
@@ -88,6 +105,7 @@ func _ready() -> void:
 
 ## Back to a brand-new game.
 func reset() -> void:
+	gems = 0
 	gold = STARTING_GOLD
 	day = 1
 	time_of_day = 0.35
@@ -101,7 +119,9 @@ func reset() -> void:
 	boat = null
 	unlocked_powers = []
 	active_elements = []
-	rod_element = Element.NONE
+	rod_elements.clear()
+	owned_rods = [{"tier": 0, "family": &"balanced"}]
+	rod_family = &"balanced"
 	rift_step_day = -1
 	tutorial_step = 0
 	shops_changed.emit()
@@ -191,7 +211,7 @@ func buy_shop(region_id: StringName) -> bool:
 		return false
 	var cost := next_shop_cost()
 	if gold < cost:
-		notice.emit("You need %d gold to build a shop." % cost)
+		notice.emit("You need %d Fish Coins to build a shop." % cost)
 		return false
 	gold -= cost
 	owned_shops.append(region_id)
@@ -202,11 +222,95 @@ func buy_shop(region_id: StringName) -> bool:
 
 # --- Gear --------------------------------------------------------------------
 
-func next_rod() -> RodData:
+## Rod families (Addendum 1): Balanced as listed, Heavy +20% line / -10% reel,
+## Light -15% line / +20% reel. Rank 1 only comes Balanced.
+const FAMILIES := {
+	&"balanced": {"name": "Balanced", "line": 1.0, "reel": 1.0},
+	&"heavy": {"name": "Heavy", "line": 1.2, "reel": 0.9},
+	&"light": {"name": "Light", "line": 0.85, "reel": 1.2},
+}
+
+
+func _family_mod(key: String) -> float:
+	return float((FAMILIES.get(rod_family, FAMILIES[&"balanced"]) as Dictionary)[key])
+
+
+## Line strength / reel speed / luck of the equipped rod, with its family.
+func line_strength() -> float:
+	return rod.line_strength * _family_mod("line")
+
+
+func reel_speed() -> float:
+	return rod.reel_speed * _family_mod("reel")
+
+
+func luck() -> float:
+	return rod.luck
+
+
+func rod_for_tier(tier: int) -> RodData:
 	for r in rods:
-		if r.tier == rod.tier + 1:
+		if r.tier == tier:
 			return r
 	return null
+
+
+func highest_owned_rod_tier() -> int:
+	var t := rod.tier
+	for o in owned_rods:
+		t = maxi(t, int(o["tier"]))
+	return t
+
+
+func owns_rod(tier: int, family: StringName) -> bool:
+	for o in owned_rods:
+		if int(o["tier"]) == tier and o["family"] == family:
+			return true
+	return false
+
+
+## The next rank up (null when you own the last one that is sold).
+func next_rod() -> RodData:
+	var r := rod_for_tier(highest_owned_rod_tier() + 1)
+	return r if r != null and r.sold else null
+
+
+## Buy a rod of any rank up to the next one, in any style you don't own yet.
+func buy_rod(tier: int, family: StringName) -> bool:
+	var r := rod_for_tier(tier)
+	if r == null or not r.sold or tier > highest_owned_rod_tier() + 1 or not FAMILIES.has(family):
+		return false
+	if tier == 0 and family != &"balanced":
+		return false
+	if owns_rod(tier, family):
+		return false
+	if gold < r.cost:
+		notice.emit("You need %d Fish Coins for the %s." % [r.cost, r.display_name])
+		return false
+	gold -= r.cost
+	owned_rods.append({"tier": tier, "family": family})
+	equip_rod(tier, family)
+	notice.emit("You bought the %s (%s)!" % [r.display_name, FAMILIES[family]["name"]])
+	return true
+
+
+func equip_rod(tier: int, family: StringName) -> bool:
+	if not owns_rod(tier, family):
+		return false
+	rod = rod_for_tier(tier)
+	rod_family = family
+	while rod_elements.size() > rod.element_slots:
+		rod_elements.pop_back()
+	equipment_changed.emit()
+	powers_changed.emit()
+	return true
+
+
+## Quest rewards and the like: add a rod without paying.
+func grant_rod(tier: int, family: StringName = &"balanced") -> void:
+	if not owns_rod(tier, family):
+		owned_rods.append({"tier": tier, "family": family})
+	equip_rod(tier, family)
 
 
 func next_boat() -> BoatData:
@@ -219,16 +323,7 @@ func next_boat() -> BoatData:
 
 func buy_next_rod() -> bool:
 	var r := next_rod()
-	if r == null:
-		return false
-	if gold < r.cost:
-		notice.emit("You need %d gold for the %s." % [r.cost, r.display_name])
-		return false
-	gold -= r.cost
-	rod = r
-	equipment_changed.emit()
-	notice.emit("You bought the %s!" % r.display_name)
-	return true
+	return r != null and buy_rod(r.tier, &"balanced")
 
 
 func buy_next_boat() -> bool:
@@ -236,7 +331,7 @@ func buy_next_boat() -> bool:
 	if b == null:
 		return false
 	if gold < b.cost:
-		notice.emit("You need %d gold for the %s." % [b.cost, b.display_name])
+		notice.emit("You need %d Fish Coins for the %s." % [b.cost, b.display_name])
 		return false
 	gold -= b.cost
 	boat = b
@@ -338,7 +433,7 @@ func travel_to(region_id: StringName) -> bool:
 		return false
 	var fuel := travel_fuel(r)
 	if gold < fuel:
-		notice.emit("Not enough gold for fuel (%d)." % fuel)
+		notice.emit("Not enough Fish Coins for fuel (%d)." % fuel)
 		return false
 	gold -= fuel
 	if rift_step_ready(r):
@@ -438,9 +533,37 @@ func set_rod_element(element: int) -> bool:
 	return true
 
 
-## The element the rod actually fishes with (NONE without an attunement slot).
+## Load or unload one element from the rod's slots (the UI's Rod checkbox).
+func set_rod_slot(element: int, on: bool) -> bool:
+	if rod.element_slots <= 0 or (on and not attuned(element)):
+		return false
+	if on:
+		if element in rod_elements:
+			return true
+		rod_elements.append(element)
+		while rod_elements.size() > rod.element_slots:
+			rod_elements.pop_front()  # a full rod swaps out its oldest element
+	else:
+		rod_elements.erase(element)
+	powers_changed.emit()
+	equipment_changed.emit()
+	return true
+
+
+## The elements the rod actually fishes with (empty without an attunement slot).
+func effective_rod_elements() -> Array[int]:
+	var out: Array[int] = []
+	if rod.element_slots > 0:
+		for e in rod_elements:
+			if out.size() < rod.element_slots:
+				out.append(e)
+	return out
+
+
+## The first slot's element (NONE without one).
 func effective_rod_element() -> int:
-	return rod_element if rod.element_slot else Element.NONE
+	var l := effective_rod_elements()
+	return l[0] if not l.is_empty() else Element.NONE
 
 
 func power_active(effect: StringName) -> bool:
@@ -469,9 +592,13 @@ func fusion_active(effect: StringName) -> bool:
 ## Reel progress multiplier against a fish: rod/fish element chart, then powers.
 func reel_multiplier(fish: FishData) -> float:
 	var m := 0.0
+	var rod_els := effective_rod_elements()
+	if rod_els.is_empty():
+		rod_els = [Element.NONE]
 	for e in fish.elements():
-		m += Element.matchup(effective_rod_element(), e)
-	m /= float(fish.elements().size())  # dual-element: average of both matchups
+		for r in rod_els:
+			m += Element.matchup(r, e)
+	m /= float(fish.elements().size() * rod_els.size())  # averages dual fish and two-slot rods
 	if fish.has_element(Element.Type.ICE) and power_active(&"searing_hook"):
 		m *= 1.5
 	return m

@@ -99,23 +99,33 @@ func _gather(slots: int) -> void:
 	if pool.is_empty():
 		pool = (GameState.regions[_region_id] as RegionData).bidder_ids.duplicate()
 	for i in n:
-		var data := BidderDatabase.get_by_id(pool.pick_random())
+		var data := BidderDatabase.get_by_id(_pick_bidder(pool))
 		var b := AuctionBidder.new()
 		b.setup(data, fish, record.freshness(), _demand, live and not record.cooked, record.cooked)
 		bidders.append(b)
 		_arrivals.append(Evt.new(float(i + 1) * GATHER_TIME / float(n + 1), b))
 
 
-## Evenings draw crowds, the dead of night doesn't.
+## Picks a bidder type, weighting by who is around at this hour (Chefs by day,
+## Collectors at dusk, Alchemists at night).
+func _pick_bidder(pool: Array[StringName]) -> StringName:
+	var total := 0.0
+	var weights: Array[float] = []
+	for id in pool:
+		var w := TimeManager.bidder_weight(BidderDatabase.get_by_id(id).kind)
+		weights.append(w)
+		total += w
+	var roll := randf() * total
+	for i in pool.size():
+		roll -= weights[i]
+		if roll <= 0.0:
+			return pool[i]
+	return pool[pool.size() - 1]
+
+
+## Dusk draws bigger crowds (Addendum 1: +15%).
 func _time_bonus() -> float:
-	var h := GameState.hour()
-	if h >= 18.0 and h < 22.0:
-		return 0.15
-	if h >= 10.0 and h < 18.0:
-		return 0.1
-	if h >= 22.0 or h < 6.0:
-		return -0.2
-	return 0.0
+	return TimeManager.crowd_bonus()
 
 
 func advance(delta: float) -> void:

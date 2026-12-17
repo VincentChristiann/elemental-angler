@@ -4,6 +4,7 @@ extends PanelContainer
 
 var _rows: VBoxContainer
 var _gold: Label
+var _sleep: Button
 
 
 func _ready() -> void:
@@ -27,8 +28,13 @@ func _ready() -> void:
 	_gold = Label.new()
 	_gold.add_theme_color_override("font_color", Color("#f5d93a"))
 	col.add_child(_gold)
+	_sleep = Button.new()
+	_sleep.pressed.connect(func() -> void:
+		TimeManager.sleep_to_next_period()
+		_refresh())
+	col.add_child(_sleep)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(380, 170)
+	scroll.custom_minimum_size = Vector2(380, 150)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	col.add_child(scroll)
 	_rows = VBoxContainer.new()
@@ -54,7 +60,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _refresh() -> void:
-	_gold.text = "Gold: %d   (you are at %s)" % [GameState.gold, GameState.current_region.display_name]
+	_sleep.text = "Sleep on the boat until %s" % TimeManager.next_period_name().to_lower()
+	_gold.text = "Coins: %d   (you are at %s)" % [GameState.gold, GameState.current_region.display_name]
 	for c in _rows.get_children():
 		c.queue_free()
 	var dests := GameState.destinations()

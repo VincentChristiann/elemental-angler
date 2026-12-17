@@ -5,12 +5,15 @@
 [resource]
 script = ExtResource("1_rod")
 id = &"wooden_rod"
-display_name = "Wooden Rod"
+display_name = "Driftwood Rod"
 tier = 0
 cost = 0
 max_rarity = 0
 hook_bonus = 0.0
 zone_bonus = 0.0
 cast_bonus = 0.0
-element_slot = false
+line_strength = 1.0
+reel_speed = 1.0
+luck = 0.0
+element_slots = 0
 description = "Catches Common fish."

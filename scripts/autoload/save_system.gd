@@ -72,6 +72,7 @@ func save_game() -> bool:
 	var data := {
 		"version": SAVE_VERSION,
 		"gold": GameState.gold,
+		"gems": GameState.gems,
 		"day": GameState.day,
 		"time_of_day": GameState.time_of_day,
 		"reputation": GameState.reputation,
@@ -83,7 +84,9 @@ func save_game() -> bool:
 		"boat": String(GameState.boat.id) if GameState.boat != null else "",
 		"unlocked_powers": GameState.unlocked_powers.map(func(s: StringName) -> String: return String(s)),
 		"active_elements": GameState.active_elements,
-		"rod_element": GameState.rod_element,
+		"rod_elements": GameState.rod_elements,
+		"owned_rods": GameState.owned_rods.map(func(o: Dictionary) -> Array: return [o["tier"], String(o["family"])]),
+		"rod_family": String(GameState.rod_family),
 		"rift_step_day": GameState.rift_step_day,
 		"tutorial_step": GameState.tutorial_step,
 		"prism_tide_until": WorldState.prism_tide_until,
@@ -128,6 +131,7 @@ func load_game() -> bool:
 	GameState.reset()
 	Inventory.reset()
 	GameState.gold = int(d.get("gold", GameState.STARTING_GOLD))
+	GameState.gems = int(d.get("gems", 0))
 	GameState.day = int(d.get("day", 1))
 	GameState.time_of_day = clampf(float(d.get("time_of_day", 0.35)), 0.0, 0.999)
 	GameState.reputation = float(d.get("reputation", 0.0))
@@ -154,7 +158,16 @@ func load_game() -> bool:
 	for e in d.get("active_elements", []):
 		if GameState.attuned(int(e)) and GameState.active_elements.size() < GameState.MAX_ACTIVE:
 			GameState.active_elements.append(int(e))
-	GameState.rod_element = int(d.get("rod_element", Element.NONE))
+	GameState.rod_elements.clear()
+	for e in d.get("rod_elements", [d.get("rod_element", Element.NONE)]):
+		if int(e) != Element.NONE:
+			GameState.rod_elements.append(int(e))
+	GameState.owned_rods.clear()
+	for o in d.get("owned_rods", []):
+		GameState.owned_rods.append({"tier": int(o[0]), "family": StringName(str(o[1]))})
+	GameState.rod_family = StringName(str(d.get("rod_family", "balanced")))
+	if not GameState.owns_rod(GameState.rod.tier, GameState.rod_family):
+		GameState.owned_rods.append({"tier": GameState.rod.tier, "family": GameState.rod_family})
 
 	GameState.rift_step_day = int(d.get("rift_step_day", -1))
 	GameState.tutorial_step = int(d.get("tutorial_step", -1))  # saves from before the tutorial: no tips
