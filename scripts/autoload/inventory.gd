@@ -10,8 +10,6 @@ signal essence_changed(element: int, amount: int)
 var carry_capacity: int:
 	get:
 		return GameState.carry_capacity()
-## Slots in the shop's good tank (only reachable at the shop).
-var good_tank_capacity := 4
 var catches: Array[CatchRecord] = []
 ## Element.Type -> banked essence.
 var essence: Dictionary = {}
@@ -42,6 +40,7 @@ func carried_count() -> int:
 	return n
 
 
+## Fish sitting in tanks (all shops).
 func stored_count() -> int:
 	return catches.size() - carried_count()
 
@@ -50,10 +49,50 @@ func can_carry_more() -> bool:
 	return carried_count() < carry_capacity
 
 
-func move_to_shop_tank(rec: CatchRecord) -> bool:
-	if rec.in_good_tank or stored_count() >= good_tank_capacity:
+## The tank key used when none is given: the first shop in the current region (else the first shop at all).
+func default_shop_key() -> String:
+	var rid: StringName = GameState.current_region.id if GameState.current_region != null else &""
+	if GameState.has_shop(rid, 0):
+		return ShopState.make_key(rid, 0)
+	if not GameState.owned_shops.is_empty():
+		return ShopState.make_key(GameState.owned_shops[0], 0)
+	return ShopState.make_key(&"coral_isles", 0)
+
+
+## Tank slots used in one shop tank (Rare takes 2, Epic 3, Legendary+ 5; Giant/Primal +1).
+func tank_used(key: String) -> int:
+	var n := 0
+	for r in catches:
+		if r.shop_key == key:
+			n += r.slots()
+	return n
+
+
+func tank_capacity(key: String) -> int:
+	var parts := key.split("#")
+	var st := GameState.shop_state(StringName(parts[0]), int(parts[1])) if parts.size() == 2 else null
+	return st.tank_capacity() if st != null else ShopState.TANK_SLOTS[0]
+
+
+func tank_free(key: String) -> int:
+	return tank_capacity(key) - tank_used(key)
+
+
+func records_in(key: String) -> Array[CatchRecord]:
+	var out: Array[CatchRecord] = []
+	for r in catches:
+		if r.shop_key == key:
+			out.append(r)
+	return out
+
+
+## Moves a fish into a shop tank if its slots fit.
+func move_to_shop_tank(rec: CatchRecord, key := "") -> bool:
+	if key == "":
+		key = default_shop_key()
+	if rec.in_good_tank or tank_free(key) < rec.slots():
 		return false
-	rec.in_good_tank = true
+	rec.shop_key = key
 	tanks_changed.emit()
 	return true
 
@@ -61,7 +100,7 @@ func move_to_shop_tank(rec: CatchRecord) -> bool:
 func take_from_shop_tank(rec: CatchRecord) -> bool:
 	if not rec.in_good_tank or not can_carry_more():
 		return false
-	rec.in_good_tank = false
+	rec.shop_key = ""
 	tanks_changed.emit()
 	return true
 

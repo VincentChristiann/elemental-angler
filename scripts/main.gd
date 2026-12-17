@@ -83,11 +83,13 @@ func _build_region(pos: Vector2) -> void:
 	add_child(map)
 	_region_nodes.append(map)
 
-	var shop := Shop.new()
-	shop.region_id = region.id
-	shop.position = map.shop_position
-	add_child(shop)
-	_region_nodes.append(shop)
+	for slot in GameState.SHOP_SLOTS:
+		var shop := Shop.new()
+		shop.region_id = region.id
+		shop.slot = slot
+		shop.position = map.shop_positions[slot]
+		add_child(shop)
+		_region_nodes.append(shop)
 
 	var boat := Boat.new()
 	boat.position = map.boat_position

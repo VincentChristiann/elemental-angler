@@ -6,8 +6,17 @@ const FRESHNESS_LOSS_PER_DAY := 0.05
 
 var fish: FishData
 var day_caught: int
-## True while the fish sits in a good (shop) tank: no freshness decay.
-var in_good_tank := false
+## Key of the shop tank the fish sits in ("" = carried). In a good tank there is no freshness decay.
+var shop_key := ""
+## True while the fish sits in any shop tank.
+var in_good_tank: bool:
+	get:
+		return shop_key != ""
+	set(v):
+		if not v:
+			shop_key = ""
+		elif shop_key == "":
+			shop_key = Inventory.default_shop_key()
 ## In-game days spent outside a good tank.
 var days_outside := 0
 ## Flash-cooked with Steam Cast: Chefs love it, Aquarium Owners don't, and it

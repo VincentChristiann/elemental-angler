@@ -60,7 +60,7 @@ func save_game() -> bool:
 			"fish": String(r.fish.id),
 			"day_caught": r.day_caught,
 			"days_outside": r.days_outside,
-			"in_good_tank": r.in_good_tank,
+			"shop_key": r.shop_key,
 			"cooked": r.cooked,
 			"variant": String(r.variant),
 			"extra_element": r.extra_element,
@@ -80,6 +80,9 @@ func save_game() -> bool:
 		"reputation": GameState.reputation,
 		"demand": demand,
 		"owned_shops": GameState.owned_shops.map(func(s: StringName) -> String: return String(s)),
+		"shop_states": GameState.all_shop_states().map(func(st: ShopState) -> Dictionary: return {
+			"region": String(st.region_id), "slot": st.slot, "tank_level": st.tank_level, "bonus_slots": st.bonus_slots,
+			"building_level": st.building_level, "paid": st.paid, "vault": st.vault, "auctioneer": st.auctioneer}),
 		"discovered_regions": GameState.discovered_regions.map(func(s: StringName) -> String: return String(s)),
 		"region": String(GameState.current_region.id),
 		"rod": String(GameState.rod.id),
@@ -148,6 +151,17 @@ func load_game() -> bool:
 	GameState.owned_shops.clear()
 	for id in d.get("owned_shops", []):
 		GameState.owned_shops.append(StringName(id))
+	GameState.shop_states.clear()
+	for sd: Dictionary in d.get("shop_states", []):
+		var st := GameState.shop_state(StringName(str(sd.get("region", ""))), int(sd.get("slot", 0)))
+		if st == null:
+			continue
+		st.tank_level = clampi(int(sd.get("tank_level", 1)), 1, ShopState.TANK_SLOTS.size())
+		st.bonus_slots = int(sd.get("bonus_slots", 0))
+		st.building_level = int(sd.get("building_level", 0))
+		st.paid = int(sd.get("paid", 0))
+		st.vault = int(sd.get("vault", 0))
+		st.auctioneer = sd.get("auctioneer", {})
 	GameState.discovered_regions.clear()
 	for id in d.get("discovered_regions", [String(GameState.START_REGION)]):
 		GameState.discovered_regions.append(StringName(id))
@@ -216,7 +230,9 @@ func load_game() -> bool:
 			continue  # content removed since this save
 		var rec := CatchRecord.new(fish, int(c.get("day_caught", GameState.day)))
 		rec.days_outside = int(c.get("days_outside", 0))
-		rec.in_good_tank = bool(c.get("in_good_tank", false))
+		rec.shop_key = str(c.get("shop_key", ""))
+		if rec.shop_key == "" and bool(c.get("in_good_tank", false)):  # older saves
+			rec.in_good_tank = true
 		rec.cooked = bool(c.get("cooked", false))
 		rec.variant = StringName(str(c.get("variant", "standard")))
 		rec.extra_element = int(c.get("extra_element", -1))

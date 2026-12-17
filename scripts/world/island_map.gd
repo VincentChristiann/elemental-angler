@@ -18,6 +18,8 @@ var layer: TileMapLayer
 var spawn_position := Vector2.ZERO
 ## Bottom-centre of the plot where the player can build a shop.
 var shop_position := Vector2.ZERO
+## The four shop plots (slots 0-3); slot 0 is shop_position.
+var shop_positions: Array[Vector2] = []
 ## Where the boat is moored: just past the end of the dock.
 var boat_position := Vector2.ZERO
 var pixel_rect := Rect2(Vector2.ZERO, Vector2(MAP_SIZE * TILE))
@@ -79,6 +81,12 @@ func _generate_layout() -> void:
 	spawn_position = Vector2(DOCK_X * TILE + TILE / 2.0, (shore_y - 1) * TILE + TILE / 2.0)
 	boat_position = Vector2(DOCK_X * TILE, (shore_y + DOCK_LENGTH) * TILE + 10.0)
 	shop_position = Vector2((DOCK_X - 5) * TILE + TILE / 2.0, (shore_y - 3) * TILE + TILE)
+	shop_positions = [
+		shop_position,
+		Vector2((DOCK_X + 5) * TILE + TILE / 2.0, (shore_y - 3) * TILE + TILE),
+		Vector2((DOCK_X - 5) * TILE + TILE / 2.0, (shore_y - 8) * TILE + TILE),
+		Vector2((DOCK_X + 5) * TILE + TILE / 2.0, (shore_y - 8) * TILE + TILE),
+	]
 
 
 # --- Placeholder tileset -----------------------------------------------------

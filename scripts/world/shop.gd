@@ -5,6 +5,8 @@ extends Node2D
 ## Interact with [F] to buy it, then to open the auction menu.
 
 @export var region_id: StringName = &"coral_isles"
+## Plot number in the region: 0-1 cost Fish Coins, 2-3 cost Gems.
+@export var slot := 0
 
 var interact_range := 40.0
 var _body: StaticBody2D
@@ -17,25 +19,33 @@ func _ready() -> void:
 
 
 func is_built() -> bool:
-	return region_id in GameState.owned_shops
+	return GameState.has_shop(region_id, slot)
 
 
-## Bidder slots: 3 at Shop 1 (upgrades raise this to 8 later).
+func state() -> ShopState:
+	return GameState.shop_state(region_id, slot)
+
+
+func key() -> String:
+	return ShopState.make_key(region_id, slot)
+
+
+## Bidder slots: 3, plus one per building upgrade (up to 8).
 func bidder_slots() -> int:
-	return 3
+	return state().bidder_slots() if is_built() else ShopState.BASE_BIDDER_SLOTS
 
 
 func prompt_text() -> String:
 	if is_built():
 		return "Open shop"
-	return "Build shop (%d Fish Coins)" % GameState.next_shop_cost()
+	return "Build shop %d (%s)" % [slot + 1, GameState.shop_price_text(region_id, slot)]
 
 
 func interact(_player: Node) -> void:
 	if is_built():
 		GameState.shop_opened.emit(self)
 	else:
-		GameState.buy_shop(region_id)
+		GameState.buy_shop(region_id, slot)
 
 
 func _refresh() -> void:
@@ -58,7 +68,7 @@ func _draw() -> void:
 		draw_rect(Rect2(-1, -16, 2, 16), Color("#6b4423"))
 		draw_rect(Rect2(-17, -28, 34, 13), Color("#a8743c"))
 		draw_rect(Rect2(-17, -28, 34, 13), outline, false, 1.0)
-		draw_string(font, Vector2(-15, -18), "FOR SALE", HORIZONTAL_ALIGNMENT_LEFT, -1, 7, outline)
+		draw_string(font, Vector2(-15, -18), "FOR SALE" if slot < 2 else "GEM PLOT", HORIZONTAL_ALIGNMENT_LEFT, -1, 6 if slot >= 2 else 7, outline)
 		return
 	# Stage platform in front.
 	draw_rect(Rect2(-24, -4, 48, 4), Color("#8b5a2b"))

@@ -123,6 +123,7 @@ func reset() -> void:
 	time_of_day = 0.35
 	discovered_regions = [START_REGION]
 	owned_shops = []
+	shop_states.clear()
 	reputation = 0.0
 	modal_open = false
 	demand = {}
@@ -217,24 +218,133 @@ func carry_capacity() -> int:
 
 # --- Shops -------------------------------------------------------------------
 
+const SHOP_SLOTS := 4
+const SECOND_SHOP_MULT := 1.5
+const GEM_SHOP_COSTS := [150, 300]
+## Region id -> Array of ShopState for the shops built there (see owned_shops for the id list).
+var shop_states: Dictionary = {}
+
+
+## Regions that have at least one shop, counted once each.
+func regions_with_shops() -> int:
+	var seen := {}
+	for id in owned_shops:
+		seen[id] = true
+	return seen.size()
+
+
+## Fish Coin price ladder for the first shop in a new region.
 func next_shop_cost() -> int:
-	var n := owned_shops.size()
+	var n := regions_with_shops()
 	if n < SHOP_COSTS.size():
 		return SHOP_COSTS[n]
 	return roundi(SHOP_COSTS[-1] * pow(2.5, n - SHOP_COSTS.size() + 1))
 
 
-func buy_shop(region_id: StringName) -> bool:
-	if region_id in owned_shops:
+func shop_count(region_id: StringName) -> int:
+	return owned_shops.count(region_id)
+
+
+func has_shop(region_id: StringName, slot := 0) -> bool:
+	return shop_count(region_id) > slot
+
+
+## The state of a built shop, created on demand for shops added by older saves or tests.
+func shop_state(region_id: StringName, slot := 0) -> ShopState:
+	if not has_shop(region_id, slot):
+		return null
+	var list: Array = shop_states.get(region_id, [])
+	for st: ShopState in list:
+		if st.slot == slot:
+			return st
+	var st := ShopState.new(region_id, slot)
+	list.append(st)
+	shop_states[region_id] = list
+	return st
+
+
+func all_shop_states() -> Array[ShopState]:
+	var out: Array[ShopState] = []
+	for rid in shop_states:
+		for st: ShopState in shop_states[rid]:
+			if has_shop(rid, st.slot):
+				out.append(st)
+	return out
+
+
+## {"coins": n, "gems": n} for the shop on a plot (slot 0-3).
+func shop_price(region_id: StringName, slot: int) -> Dictionary:
+	match slot:
+		0:
+			return {"coins": next_shop_cost(), "gems": 0}
+		1:
+			var first := shop_state(region_id, 0)
+			return {"coins": roundi(float(first.paid if first != null and first.paid > 0 else next_shop_cost()) * SECOND_SHOP_MULT), "gems": 0}
+	return {"coins": 0, "gems": int(GEM_SHOP_COSTS[clampi(slot - 2, 0, 1)])}
+
+
+func shop_price_text(region_id: StringName, slot: int) -> String:
+	var p := shop_price(region_id, slot)
+	return "%d Gems" % p["gems"] if p["gems"] > 0 else "%d Fish Coins" % p["coins"]
+
+
+func buy_shop(region_id: StringName, slot := 0) -> bool:
+	if slot < 0 or slot >= SHOP_SLOTS or has_shop(region_id, slot):
 		return false
-	var cost := next_shop_cost()
-	if gold < cost:
-		notice.emit("You need %d Fish Coins to build a shop." % cost)
+	if slot > 0 and not has_shop(region_id, slot - 1):
+		notice.emit("Build the earlier shop in this region first.")
 		return false
-	gold -= cost
+	var price := shop_price(region_id, slot)
+	if gold < int(price["coins"]) or gems < int(price["gems"]):
+		notice.emit("You need %s to build this shop." % shop_price_text(region_id, slot))
+		return false
+	gold -= int(price["coins"])
+	gems -= int(price["gems"])
 	owned_shops.append(region_id)
+	var st := shop_state(region_id, slot)
+	st.paid = int(price["coins"])
 	shops_changed.emit()
 	notice.emit("Shop built! Press [F] at the shop to run auctions.")
+	return true
+
+
+## Tank level 2-3 for Fish Coins; level 4 for Fish Coins or Gems.
+func upgrade_tank(st: ShopState, with_gems := false) -> bool:
+	if st.tank_level >= ShopState.TANK_SLOTS.size():
+		return false
+	var next := st.tank_level + 1
+	if with_gems:
+		if next != 4 or gems < ShopState.TANK_GEMS_LEVEL4:
+			return false
+		gems -= ShopState.TANK_GEMS_LEVEL4
+	else:
+		var cost: int = ShopState.TANK_COINS[next - 1]
+		if gold < cost:
+			return false
+		gold -= cost
+	st.tank_level = next
+	shops_changed.emit()
+	return true
+
+
+## Gems buy extra slots on top of tank level 4, up to 10 more.
+func buy_bonus_slot(st: ShopState) -> bool:
+	if st.tank_level < ShopState.TANK_SLOTS.size() or st.bonus_slots >= ShopState.MAX_BONUS_SLOTS or gems < ShopState.BONUS_SLOT_GEMS:
+		return false
+	gems -= ShopState.BONUS_SLOT_GEMS
+	st.bonus_slots += 1
+	shops_changed.emit()
+	return true
+
+
+## Building upgrade: more tank slots, bidder slots and vault space.
+func upgrade_building(st: ShopState) -> bool:
+	var cost := st.next_building_cost()
+	if cost < 0 or gold < cost:
+		return false
+	gold -= cost
+	st.building_level += 1
+	shops_changed.emit()
 	return true
 
 

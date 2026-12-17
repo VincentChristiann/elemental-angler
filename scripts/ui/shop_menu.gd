@@ -157,9 +157,13 @@ func _build_upgrades_view(root: Control) -> void:
 	_gold_label = Label.new()
 	_gold_label.add_theme_color_override("font_color", Color("#f5d93a"))
 	_upgrades_view.add_child(_gold_label)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(440, 170)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_upgrades_view.add_child(scroll)
 	_upgrade_rows = VBoxContainer.new()
 	_upgrade_rows.add_theme_constant_override("separation", 6)
-	_upgrades_view.add_child(_upgrade_rows)
+	scroll.add_child(_upgrade_rows)
 
 
 func _refresh_upgrades() -> void:
@@ -167,6 +171,7 @@ func _refresh_upgrades() -> void:
 	for c in _upgrade_rows.get_children():
 		c.queue_free()
 	var rod := GameState.rod
+	_upgrade_rows.add_child(_shop_panel())
 	_upgrade_rows.add_child(_rod_panel())
 	var boat := GameState.boat
 	var next_boat := GameState.next_boat()
@@ -180,6 +185,58 @@ func _refresh_upgrades() -> void:
 			GameState.owned_shops.size(), GameState.next_shop_cost()]
 	shops.add_theme_color_override("font_color", Color("#8fe3f0"))
 	_upgrade_rows.add_child(shops)
+
+
+## This shop's tank level, extra slots and building level.
+func _shop_panel() -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 1)
+	var st := _shop.state()
+	var t := Label.new()
+	t.text = "This shop (plot %d): tank level %d, %d/%d slots used   Building level %d (%d bidder slots, vault %d)" % [
+			_shop.slot + 1, st.tank_level, Inventory.tank_used(_shop.key()), st.tank_capacity(), st.building_level,
+			st.bidder_slots(), st.vault_capacity()]
+	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.custom_minimum_size = Vector2(430, 0)
+	t.add_theme_font_size_override("font_size", 8)
+	box.add_child(t)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	if st.tank_level < ShopState.TANK_SLOTS.size():
+		var nxt := st.tank_level + 1
+		var b := Button.new()
+		b.text = "Tank L%d (%d slots) - %dg" % [nxt, ShopState.TANK_SLOTS[nxt - 1], ShopState.TANK_COINS[nxt - 1]]
+		b.disabled = GameState.gold < int(ShopState.TANK_COINS[nxt - 1])
+		b.pressed.connect(func() -> void:
+			GameState.upgrade_tank(st)
+			_refresh_upgrades())
+		row.add_child(b)
+		if nxt == 4:
+			var g := Button.new()
+			g.text = "or %d Gems" % ShopState.TANK_GEMS_LEVEL4
+			g.disabled = GameState.gems < ShopState.TANK_GEMS_LEVEL4
+			g.pressed.connect(func() -> void:
+				GameState.upgrade_tank(st, true)
+				_refresh_upgrades())
+			row.add_child(g)
+	elif st.bonus_slots < ShopState.MAX_BONUS_SLOTS:
+		var s := Button.new()
+		s.text = "+1 slot - %d Gems (%d/%d)" % [ShopState.BONUS_SLOT_GEMS, st.bonus_slots, ShopState.MAX_BONUS_SLOTS]
+		s.disabled = GameState.gems < ShopState.BONUS_SLOT_GEMS
+		s.pressed.connect(func() -> void:
+			GameState.buy_bonus_slot(st)
+			_refresh_upgrades())
+		row.add_child(s)
+	if st.next_building_cost() >= 0:
+		var bb := Button.new()
+		bb.text = "Building L%d - %dg" % [st.building_level + 1, st.next_building_cost()]
+		bb.tooltip_text = "+%d tank slots, +1 bidder slot, more vault space" % ShopState.BUILDING_TANK_BONUS
+		bb.disabled = GameState.gold < st.next_building_cost()
+		bb.pressed.connect(func() -> void:
+			GameState.upgrade_building(st)
+			_refresh_upgrades())
+		row.add_child(bb)
+	return box
 
 
 ## Spot gear: one-off charms that clear the debuffs of harder fishing spots.
@@ -351,16 +408,19 @@ func _spin_row(parent: Control, text: String) -> SpinBox:
 
 
 func _refresh() -> void:
-	_records.assign(Inventory.catches)
+	_records.clear()
+	for r in Inventory.catches:  # carried fish, plus what sits in this shop's own tank
+		if r.shop_key == "" or r.shop_key == _shop.key():
+			_records.append(r)
 	_item_list.clear()
 	for r in _records:
 		var idx := _item_list.add_item("%s%s  %dg  %d%%%s" % ["Steamed " if r.cooked else "", r.title(), r.base_value(),
 				roundi(r.freshness() * 100.0), "  [shop tank]" if r.in_good_tank else ""])
 		_item_list.set_item_custom_fg_color(idx, Rarity.color_of(r.fish.rarity))
 	_sleep_btn.text = "Sleep until %s" % TimeManager.next_period_name().to_lower()
-	_tank_label.text = "Carried %d/%d   Shop tank %d/%d   Demand today x%.2f" % [
+	_tank_label.text = "Carried %d/%d   Shop tank %d/%d slots   Demand x%.2f" % [
 		Inventory.carried_count(), Inventory.carry_capacity,
-		Inventory.stored_count(), Inventory.good_tank_capacity,
+		Inventory.tank_used(_shop.key()), Inventory.tank_capacity(_shop.key()),
 		GameState.demand_for(_shop.region_id)]
 	if _records.is_empty():
 		_selected = null
@@ -407,7 +467,7 @@ func _update_detail() -> void:
 	_detail.add_theme_color_override("font_color", Rarity.color_of(f.rarity))
 	if _selected.cooked:
 		_detail.text += "\nSteamed: Chefs love it. Never goes stale."
-	_store_btn.text = "Take out of shop tank" if _selected.in_good_tank else "Move to shop tank (stays fresh)"
+	_store_btn.text = "Take out of shop tank" if _selected.in_good_tank else "Move to shop tank (%d slot%s)" % [_selected.slots(), "" if _selected.slots() == 1 else "s"]
 
 
 func _on_cook_pressed() -> void:
@@ -424,9 +484,9 @@ func _on_store_pressed() -> void:
 	if _selected == null:
 		return
 	var ok := Inventory.take_from_shop_tank(_selected) if _selected.in_good_tank \
-			else Inventory.move_to_shop_tank(_selected)
+			else Inventory.move_to_shop_tank(_selected, _shop.key())
 	if not ok:
-		GameState.notice.emit("No room in that tank.")
+		GameState.notice.emit("No room in that tank (%d slots needed, %d free)." % [_selected.slots(), Inventory.tank_free(_shop.key())])
 	_refresh()
 
 

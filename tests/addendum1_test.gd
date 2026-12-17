@@ -297,5 +297,83 @@ func _ready() -> void:
 	_check(spot_hits > base_hits * 3, "the Emberjaw Eel is far likelier at the Lava Vent Shelf (%d -> %d)" % [base_hits, spot_hits])
 	GameState.current_region = GameState.regions[GameState.START_REGION]
 
+	# --- A1.5 Shops, tanks and building upgrades
+	_reset()
+	GameState.gold = 100000
+	GameState.gems = 1000
+	_check(GameState.buy_shop(&"coral_isles", 0) and GameState.gold == 100000 - 300, "shop 1 costs the ladder price (300)")
+	_check(not GameState.buy_shop(&"coral_isles", 0), "a plot can't be bought twice")
+	_check(not GameState.buy_shop(&"coral_isles", 3), "plots must be bought in order")
+	var goldb := GameState.gold
+	_check(GameState.shop_price(&"coral_isles", 1)["coins"] == 450, "the second shop costs 1.5x the first")
+	_check(GameState.buy_shop(&"coral_isles", 1) and goldb - GameState.gold == 450, "second shop bought for Fish Coins")
+	var gemsb := GameState.gems
+	_check(GameState.buy_shop(&"coral_isles", 2) and gemsb - GameState.gems == 150, "third shop costs 150 Gems")
+	_check(GameState.buy_shop(&"coral_isles", 3) and GameState.gems == gemsb - 450, "fourth shop costs 300 Gems")
+	_check(GameState.shop_count(&"coral_isles") == 4 and not GameState.buy_shop(&"coral_isles", 4), "at most four shops per region")
+	_check(GameState.regions_with_shops() == 1 and GameState.next_shop_cost() == 800, "the coin ladder counts regions, not shops")
+	var st0 := GameState.shop_state(&"coral_isles", 0)
+	_check(st0.tank_capacity() == 10 and st0.tank_level == 1, "tank level 1 holds 10 slots")
+	# Slot sizes
+	var wr2 := FishDatabase.get_by_id(&"reef_wrasse")
+	var rare := CatchRecord.new(FishDatabase.get_by_id(&"tidecaller_turtle"), 1)
+	var epic := CatchRecord.new(FishDatabase.get_by_id(&"pearl_octopus"), 1)
+	var legend := CatchRecord.new(FishDatabase.get_by_id(&"skyfork_serpent"), 1)
+	var common := CatchRecord.new(FishDatabase.get_by_id(&"ripple_guppy"), 1)
+	_check([common.slots(), rare.slots(), epic.slots(), legend.slots()] == [1, 2, 3, 5], "slot sizes: Common 1, Rare 2, Epic 3, Legendary 5")
+	for r in [common, rare, epic, legend]:
+		Inventory.catches.append(r)
+	var key := ShopState.make_key(&"coral_isles", 0)
+	_check(Inventory.move_to_shop_tank(legend, key) and Inventory.move_to_shop_tank(epic, key) and Inventory.tank_used(key) == 8, "tank use adds up slot sizes (8/10)")
+	_check(Inventory.move_to_shop_tank(rare, key) and Inventory.tank_free(key) == 0, "a Rare (2 slots) fills the last two slots (10/10)")
+	_check(not Inventory.move_to_shop_tank(common, key), "a full tank takes nothing more")
+	var giant := CatchRecord.new(FishDatabase.get_by_id(&"ripple_guppy"), 1)
+	giant.variant = &"giant"
+	Inventory.catches.append(giant)
+	_check(giant.slots() == 2 and not Inventory.move_to_shop_tank(giant, key), "Giant fish need an extra slot, so they no longer fit")
+	# Separate tanks per shop
+	var key1 := ShopState.make_key(&"coral_isles", 1)
+	_check(Inventory.move_to_shop_tank(giant, key1) and Inventory.tank_used(key1) == 2 and Inventory.tank_used(key) == 10, "each shop has its own tank")
+	# Tank upgrades
+	_check(GameState.upgrade_tank(st0) and st0.tank_capacity() == 20, "tank level 2: 20 slots for 1,500")
+	_check(GameState.upgrade_tank(st0) and st0.tank_capacity() == 35, "tank level 3: 35 slots for 8,000")
+	var coins_before := GameState.gold
+	_check(GameState.upgrade_tank(st0, true) and st0.tank_capacity() == 50 and GameState.gold == coins_before, "tank level 4 can be bought with 120 Gems")
+	_check(not GameState.upgrade_tank(st0), "no level 5")
+	var g2 := GameState.gems
+	_check(GameState.buy_bonus_slot(st0) and st0.tank_capacity() == 51 and g2 - GameState.gems == 10, "Gems buy extra slots on top of level 4")
+	for i in 20:
+		GameState.buy_bonus_slot(st0)
+	_check(st0.bonus_slots == 10, "extra slots stop at 10")
+	var st1 := GameState.shop_state(&"coral_isles", 1)
+	_check(not GameState.buy_bonus_slot(st1), "extra slots need tank level 4 first")
+	# Building upgrades
+	var cap_before := st1.tank_capacity()
+	_check(st1.bidder_slots() == 3 and GameState.upgrade_building(st1), "building upgrade bought")
+	_check(st1.tank_capacity() == cap_before + 3 and st1.bidder_slots() == 4 and st1.vault_capacity() > 2000, "a building upgrade adds tank slots, a bidder slot and vault space")
+	var prev := 0
+	var steep := true
+	for c in ShopState.BUILDING_COSTS:
+		steep = steep and c >= prev * 2.5 or prev == 0
+		prev = c
+	_check(steep, "building upgrades get steeply more expensive")
+	# Save and load keep shop state and tank placement
+	SaveSystem.enabled = true
+	SaveSystem.save_path = "user://a1_test_save.json"
+	SaveSystem.save_game()
+	var saved_cap := st0.tank_capacity()
+	GameState.reset()
+	Inventory.reset()
+	SaveSystem.load_game()
+	var st0b := GameState.shop_state(&"coral_isles", 0)
+	_check(GameState.shop_count(&"coral_isles") == 4 and st0b != null and st0b.tank_capacity() == saved_cap and st0b.bonus_slots == 10, "shops and their tanks survive a save")
+	var back := 0
+	for r in Inventory.catches:
+		if r.shop_key == key:
+			back += 1
+	_check(back == 3, "tank placement survives a save (%d)" % back)
+	SaveSystem.enabled = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a1_test_save.json"))
+
 	print("RESULT: %s" % ("OK" if _fails == 0 else "%d FAILED" % _fails))
 	get_tree().quit(1 if _fails > 0 else 0)
