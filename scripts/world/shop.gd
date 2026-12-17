@@ -15,7 +15,13 @@ var _body: StaticBody2D
 func _ready() -> void:
 	add_to_group("interactable")
 	GameState.shops_changed.connect(_refresh)
+	set_process(true)
 	_refresh()
+
+
+func _process(_delta: float) -> void:
+	if is_built() and Auctioneers.has_auctioneer(state()):
+		queue_redraw()  # the auctioneer's Zzz / gavel animation
 
 
 func is_built() -> bool:
@@ -85,3 +91,29 @@ func _draw() -> void:
 		draw_rect(Rect2(-24 + i * 6, -40, 6, 10), Color("#e8573a") if i % 2 == 0 else Color("#f4f4f8"))
 	draw_rect(Rect2(-24, -40, 48, 10), outline, false, 1.0)
 	draw_string(font, Vector2(-17, -43), "AUCTION", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#f5d93a"), 2)
+	_draw_auctioneer(font, outline)
+
+
+## A little figure on the stage: standing with a gavel while working, curled up with Zzz while sleeping.
+func _draw_auctioneer(font: Font, outline: Color) -> void:
+	var st := state()
+	if not Auctioneers.has_auctioneer(st):
+		return
+	var t := Time.get_ticks_msec() / 1000.0
+	var status := Auctioneers.status(st)
+	if status == &"working":
+		draw_rect(Rect2(-3, -14, 6, 10), Color("#3a4470"))   # body
+		draw_circle(Vector2(0, -17), 3.0, Color("#f0c9a0"))  # head
+		var swing := sin(t * 6.0) * 3.0
+		draw_line(Vector2(3, -12), Vector2(7, -16 + swing), Color("#8b5a2b"), 1.0)  # gavel arm
+		draw_rect(Rect2(6, -19 + swing, 4, 3), Color("#6b4423"))
+	else:
+		draw_rect(Rect2(-6, -7, 12, 4), Color("#3a4470"))    # lying down
+		draw_circle(Vector2(-8, -6), 3.0, Color("#f0c9a0"))
+		var zt := fmod(t, 3.0) / 3.0
+		draw_string(font, Vector2(2 + zt * 6.0, -14 - zt * 10.0), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color(1, 1, 1, 1.0 - zt))
+		draw_string(font, Vector2(8 + zt * 5.0, -20 - zt * 8.0), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1, 1.0 - zt))
+	if status == &"vault_full":
+		draw_string(font, Vector2(-14, -46), "VAULT FULL", HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#f5d93a"))
+	elif st.vault > 0:
+		draw_string(font, Vector2(-12, -46), "%dg" % st.vault, HORIZONTAL_ALIGNMENT_LEFT, -1, 6, Color("#f5d93a"))

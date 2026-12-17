@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AuctioneerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/auctioneer_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"journeyman"
+display_name = "Journeyman"
+hire_cost = 1500
+wage_cut = 0.12
+price_factor = 0.95
+max_rarity = 2
+tier = 2
+steadies_moods = false
+attracts_nobles = false
+description = "Sells up to Rare."

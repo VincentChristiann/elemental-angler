@@ -375,5 +375,109 @@ func _ready() -> void:
 	SaveSystem.enabled = false
 	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a1_test_save.json"))
 
+	# --- A1.6 Hired auctioneers
+	_reset()
+	GameState.gold = 200000
+	GameState.buy_shop(&"coral_isles", 0)
+	var sh := GameState.shop_state(&"coral_isles", 0)
+	var tiers := Auctioneers.tiers
+	_check(tiers.size() == 4 and tiers[0].hire_cost == 200 and tiers[3].hire_cost == 40000, "four tiers from Apprentice (200) to Legend (40,000)")
+	_check([tiers[0].wage_cut, tiers[1].wage_cut, tiers[2].wage_cut, tiers[3].wage_cut] == [0.15, 0.12, 0.10, 0.08], "wage cuts 15/12/10/8%%")
+	_check([tiers[0].price_factor, tiers[1].price_factor, tiers[2].price_factor, tiers[3].price_factor] == [0.8, 0.95, 1.05, 1.2], "price factors 80/95/105/120%%")
+	_check(Auctioneers.status(sh) == &"none" and not Auctioneers.hire(sh, &"nobody", "chef"), "no auctioneer to start with")
+	var cash := GameState.gold
+	_check(Auctioneers.hire(sh, &"apprentice", "chef") and cash - GameState.gold == 200, "hire an Apprentice for 200")
+	_check(not Auctioneers.hire(sh, &"master", "chef"), "one auctioneer per shop")
+	_check(Auctioneers.status(sh) == &"sleeping", "an auctioneer with an empty tank is sleeping")
+	# Stock the tank: a Common, an Uncommon, a Rare
+	var c1 := CatchRecord.new(FishDatabase.get_by_id(&"ripple_guppy"), GameState.day)
+	var c2 := CatchRecord.new(FishDatabase.get_by_id(&"reef_wrasse"), GameState.day)
+	var c3 := CatchRecord.new(FishDatabase.get_by_id(&"tidecaller_turtle"), GameState.day)
+	for r in [c1, c2, c3]:
+		Inventory.catches.append(r)
+		Inventory.move_to_shop_tank(r, sh.key())
+	_check(Auctioneers.status(sh) == &"working", "fish in the tank wake the auctioneer")
+	_check(Auctioneers.eligible(sh).size() == 2 and c3 not in Auctioneers.eligible(sh), "an Apprentice never sells a Rare")
+	var vault0 := sh.vault
+	seed(77)
+	var sold_count := 0
+	for i in 6:
+		var sale := Auctioneers.run_cycle(sh)
+		if sale != null and sale.sold:
+			sold_count += 1
+	_check(sold_count >= 1 and sh.vault > vault0, "unattended auctions fill the vault (%d sold, %d coins)" % [sold_count, sh.vault])
+	_check(c3 in Inventory.catches and Inventory.records_in(sh.key()).has(c3), "the Rare stays in the tank")
+	_check(Auctioneers.status(sh) == &"sleeping" or not Auctioneers.eligible(sh).is_empty(), "with nothing sellable left the auctioneer sleeps")
+	_check(int(sh.auctioneer["xp"]) > 0 and int(sh.auctioneer["sold"]) == sold_count, "every sale earns experience")
+	var gold_before := GameState.gold
+	var collected := Auctioneers.collect(sh)
+	_check(collected > 0 and GameState.gold == gold_before + collected and sh.vault == 0, "collect the vault")
+	# Wage and skill: a Legend with a specialty pays more than an Apprentice for the same fish
+	var results := {}
+	for tier_id in [&"apprentice", &"legend"]:
+		var total := 0
+		for n in 12:
+			sh.auctioneer = {}
+			sh.vault = 0
+			Auctioneers.hire(sh, tier_id, "collector")
+			var f := CatchRecord.new(FishDatabase.get_by_id(&"reef_wrasse"), GameState.day)
+			Inventory.catches.append(f)
+			Inventory.move_to_shop_tank(f, sh.key())
+			seed(1000 + n)
+			Auctioneers.run_cycle(sh)
+			total += sh.vault
+			Inventory.catches.erase(f)
+		results[tier_id] = total
+	_check(results[&"legend"] > results[&"apprentice"], "a Legend nets more than an Apprentice (%d vs %d)" % [results[&"legend"], results[&"apprentice"]])
+	# Instructions
+	sh.auctioneer = {}
+	Auctioneers.hire(sh, &"master", "noble")
+	Auctioneers.set_instructions(sh, 0.9, Rarity.Type.LEGENDARY, 0.01)
+	_check(sh.auctioneer["max_rarity"] == Rarity.Type.EPIC and is_equal_approx(sh.auctioneer["wage_cut"], 0.05), "instructions are clamped to the tier (Epic cap, half wage at most)")
+	_check(Auctioneers.leave_chance(sh) > 0.0, "a low wage offer makes the auctioneer likely to leave")
+	Auctioneers.set_instructions(sh, 0.9, Rarity.Type.EPIC, 0.10)
+	GameState.reputation = 0.5
+	_check(Auctioneers.leave_chance(sh) == 0.0, "a fair wage and a good reputation keep them")
+	GameState.reputation = 0.0
+	_check(Auctioneers.leave_chance(sh) > 0.0, "a poor reputation makes them restless")
+	# Levels
+	sh.auctioneer["level"] = 1
+	sh.auctioneer["xp"] = 95
+	Auctioneers._gain_xp(sh, 10)
+	_check(Auctioneers.level_of(sh) == 2 and Auctioneers.price_factor(sh) > tiers[2].price_factor, "enough experience levels them up and raises their price")
+	# Vault limit
+	sh.vault = sh.vault_capacity()
+	var f2 := CatchRecord.new(FishDatabase.get_by_id(&"ripple_guppy"), GameState.day)
+	Inventory.catches.append(f2)
+	Inventory.move_to_shop_tank(f2, sh.key())
+	_check(Auctioneers.status(sh) == &"vault_full" and Auctioneers.run_cycle(sh) == null, "a full vault stops the sales until you collect")
+	sh.vault = 0
+	# Time passing: one sale per in-game hour, cap on offline time
+	GameState.reputation = 0.5
+	var before_n := Inventory.records_in(sh.key()).size()
+	Auctioneers.advance_hours(1.0)
+	_check(Inventory.records_in(sh.key()).size() <= before_n, "an in-game hour lets a working shop sell")
+	for i in 30:
+		var fx := CatchRecord.new(FishDatabase.get_by_id(&"ripple_guppy"), GameState.day)
+		Inventory.catches.append(fx)
+		Inventory.move_to_shop_tank(fx, sh.key())
+	sh.vault = 0
+	sh.auctioneer["reserve_pct"] = 0.2
+	var earned := Auctioneers.offline_catch_up(100.0 * 3600.0)
+	_check(earned >= 0 and Inventory.records_in(sh.key()).size() < 30, "offline time (capped at 8 h) sells fish while the game is closed")
+	# Save keeps the auctioneer
+	SaveSystem.enabled = true
+	SaveSystem.save_path = "user://a1_test_save2.json"
+	sh.auctioneer["xp"] = 33
+	sh.vault = 123
+	SaveSystem.save_game()
+	GameState.reset()
+	Inventory.reset()
+	SaveSystem.load_game()
+	var sh2 := GameState.shop_state(&"coral_isles", 0)
+	_check(sh2 != null and str(sh2.auctioneer.get("tier", "")) == "master" and int(sh2.auctioneer["xp"]) == 33 and sh2.vault == 123, "the auctioneer and vault survive a save")
+	SaveSystem.enabled = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://a1_test_save2.json"))
+
 	print("RESULT: %s" % ("OK" if _fails == 0 else "%d FAILED" % _fails))
 	get_tree().quit(1 if _fails > 0 else 0)

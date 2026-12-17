@@ -44,6 +44,12 @@ var _events: Array = []    # of Evt
 var _hype_used: Array[bool] = [false, false, false]
 var _demand := 1.0
 var _region_id: StringName
+## Hired-auctioneer runs: no player hype, no payout here (Auctioneers pays out), and the
+## tier's price factor / mood handling apply. See Auctioneers.run_cycle.
+var unattended := false
+var price_factor := 1.0
+var steady_moods := false
+var noble_boost := false
 
 
 class Evt extends RefCounted:
@@ -102,6 +108,10 @@ func _gather(slots: int) -> void:
 		var data := BidderDatabase.get_by_id(_pick_bidder(pool))
 		var b := AuctionBidder.new()
 		b.setup(data, fish, record.freshness(), _demand, live and not record.cooked, record.cooked, record)
+		if steady_moods and b.mood < 0.98:
+			b.valuation *= 0.98 / b.mood  # Masters and Legends handle bidder moods well
+			b.mood = 0.98
+			b.max_bid = mini(int(b.valuation), b.budget)
 		if record.variant == &"golden" and data.kind == BidderData.Kind.NOBLE:
 			# Nobles can't resist a golden fish: they always pay over the reserve.
 			var floor_bid := ceili(float(reserve) * 1.1)
@@ -119,6 +129,8 @@ func _pick_bidder(pool: Array[StringName]) -> StringName:
 	var weights: Array[float] = []
 	for id in pool:
 		var w := TimeManager.bidder_weight(BidderDatabase.get_by_id(id).kind)
+		if noble_boost and BidderDatabase.get_by_id(id).kind == BidderData.Kind.NOBLE:
+			w *= 3.0
 		weights.append(w)
 		total += w
 	var roll := randf() * total
@@ -313,6 +325,11 @@ func _close() -> void:
 	sale.winner = leader
 	sale.price = current_price if leader != null else 0
 	sale.sold = leader != null and current_price >= reserve
+	if unattended:
+		if sale.sold:
+			sale.price = roundi(float(sale.price) * price_factor)
+		auction_finished.emit(sale)
+		return
 	if sale.sold:
 		sale.fee = roundi(sale.price * LISTING_FEE)
 		sale.net = sale.price - sale.fee
@@ -322,3 +339,16 @@ func _close() -> void:
 		GameState.reputation += 0.02 + (0.02 if sale.price > record.base_value() else 0.0)
 	auction_finished.emit(sale)
 	GameState.auction_finished.emit(sale)
+
+
+## Runs a whole auction instantly (used for hired auctioneers).
+func run_to_end() -> AuctionSale:
+	var result: Array[AuctionSale] = []
+	var cb := func(s: AuctionSale) -> void: result.append(s)
+	auction_finished.connect(cb)
+	var guard := 0
+	while state != State.DONE and guard < 4000:
+		advance(1.0)
+		guard += 1
+	auction_finished.disconnect(cb)
+	return result[0] if not result.is_empty() else null

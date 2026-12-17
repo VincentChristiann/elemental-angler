@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="AuctioneerData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/auctioneer_data.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = &"apprentice"
+display_name = "Apprentice"
+hire_cost = 200
+wage_cut = 0.15
+price_factor = 0.8
+max_rarity = 1
+tier = 1
+steadies_moods = false
+attracts_nobles = false
+description = "Sells only Common and Uncommon."

@@ -14,6 +14,10 @@ var _tabs: HBoxContainer
 var _tab_auction: Button
 var _tab_upgrades: Button
 var _upgrades_view: VBoxContainer
+var _tab_staff: Button
+var _staff_view: VBoxContainer
+var _staff_rows: VBoxContainer
+var _specialty := 0
 var _gold_label: Label
 var _upgrade_rows: VBoxContainer
 
@@ -68,6 +72,7 @@ func _ready() -> void:
 	_build_tabs(root)
 	_build_list_view(root)
 	_build_upgrades_view(root)
+	_build_staff_view(root)
 	_build_auction_view(root)
 	_build_result_view(root)
 
@@ -104,7 +109,7 @@ func close() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
-	if event.is_action_pressed("ui_cancel") and (_list_view.visible or _upgrades_view.visible):
+	if event.is_action_pressed("ui_cancel") and (_list_view.visible or _upgrades_view.visible or _staff_view.visible):
 		close()
 		get_viewport().set_input_as_handled()
 	elif _auction_view.visible and event is InputEventKey and event.pressed and not event.echo:
@@ -118,11 +123,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _show_view(v: Control) -> void:
-	_tabs.visible = v == _list_view or v == _upgrades_view
+	_tabs.visible = v == _list_view or v == _upgrades_view or v == _staff_view
 	_tab_auction.disabled = v == _list_view
 	_tab_upgrades.disabled = v == _upgrades_view
+	_tab_staff.disabled = v == _staff_view
 	if v == _upgrades_view:
 		_refresh_upgrades()
+	if v == _staff_view:
+		_refresh_staff()
+	_staff_view.visible = v == _staff_view
 	_list_view.visible = v == _list_view
 	_upgrades_view.visible = v == _upgrades_view
 	_auction_view.visible = v == _auction_view
@@ -144,10 +153,115 @@ func _build_tabs(root: Control) -> void:
 	_tab_upgrades.text = "Upgrades"
 	_tab_upgrades.pressed.connect(func() -> void: _show_view(_upgrades_view))
 	_tabs.add_child(_tab_upgrades)
+	_tab_staff = Button.new()
+	_tab_staff.text = "Auctioneer"
+	_tab_staff.pressed.connect(func() -> void: _show_view(_staff_view))
+	_tabs.add_child(_tab_staff)
 	var hint := Label.new()
 	hint.text = "   [Esc] close"
 	hint.add_theme_color_override("font_color", Color("#9aa0c0"))
 	_tabs.add_child(hint)
+
+
+func _build_staff_view(root: Control) -> void:
+	_staff_view = VBoxContainer.new()
+	_staff_view.visible = false
+	root.add_child(_staff_view)
+	var scroll := ScrollContainer.new()
+	scroll.custom_minimum_size = Vector2(440, 190)
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_staff_view.add_child(scroll)
+	_staff_rows = VBoxContainer.new()
+	_staff_rows.add_theme_constant_override("separation", 4)
+	scroll.add_child(_staff_rows)
+
+
+func _label(text: String, color := Color.WHITE, size := 0) -> Label:
+	var l := Label.new()
+	l.text = text
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size = Vector2(430, 0)
+	l.add_theme_color_override("font_color", color)
+	if size > 0:
+		l.add_theme_font_size_override("font_size", size)
+	return l
+
+
+## Hire and manage this shop's auctioneer (they sell fish from this shop's tank while you are away).
+func _refresh_staff() -> void:
+	for c in _staff_rows.get_children():
+		c.queue_free()
+	var st := _shop.state()
+	_staff_rows.add_child(_label("Coins: %d   Vault: %d / %d" % [GameState.gold, st.vault, st.vault_capacity()], Color("#f5d93a")))
+	if st.vault > 0:
+		var collect := Button.new()
+		collect.text = "Collect %d Fish Coins" % st.vault
+		collect.pressed.connect(func() -> void:
+			Auctioneers.collect(st)
+			_refresh_staff())
+		_staff_rows.add_child(collect)
+	if not Auctioneers.has_auctioneer(st):
+		_staff_rows.add_child(_label("Hire an auctioneer to sell this shop's tank fish while you fish elsewhere. They only sell fish stored in this shop's tank.", Color("#9aa0c0"), 8))
+		var spec := OptionButton.new()
+		for n in Auctioneers.specialty_names():
+			spec.add_item("Specialty: %s" % n.replace("_", " "))
+		spec.select(_specialty)
+		spec.item_selected.connect(func(i: int) -> void: _specialty = i)
+		_staff_rows.add_child(spec)
+		for t in Auctioneers.tiers:
+			var b := Button.new()
+			b.text = "%s - %dg  (wage %d%%, %d%% of your price, up to %s)" % [t.display_name, t.hire_cost, roundi(t.wage_cut * 100.0), roundi(t.price_factor * 100.0), Rarity.name_of(t.max_rarity)]
+			b.add_theme_font_size_override("font_size", 8)
+			b.disabled = GameState.gold < t.hire_cost
+			b.pressed.connect(func() -> void:
+				Auctioneers.hire(st, t.id, Auctioneers.specialty_names()[_specialty])
+				_refresh_staff())
+			_staff_rows.add_child(b)
+		return
+	var t := Auctioneers.tier_of(st)
+	var a := st.auctioneer
+	_staff_rows.add_child(_label("%s auctioneer, level %d (%d/%d xp), specialty %s (+10%% from that bidder)" % [
+			t.display_name, Auctioneers.level_of(st), int(a["xp"]), Auctioneers.level_of(st) * Auctioneers.XP_PER_LEVEL, str(a["specialty"]).replace("_", " ")]))
+	var status := Auctioneers.status(st)
+	_staff_rows.add_child(_label("%s   Sold %d fish   Price %d%% of yours" % [Auctioneers.status_text(st), int(a["sold"]), roundi(Auctioneers.price_factor(st) * 100.0)],
+			Color("#6cc060") if status == &"working" else Color("#9aa0c0")))
+	var row := HBoxContainer.new()
+	_staff_rows.add_child(row)
+	row.add_child(_label("Reserve (% of base):", Color.WHITE, 8))
+	var res := SpinBox.new()
+	res.min_value = 20
+	res.max_value = 150
+	res.step = 5
+	res.value = roundi(float(a["reserve_pct"]) * 100.0)
+	row.add_child(res)
+	row.add_child(_label("Sell up to:", Color.WHITE, 8))
+	var cap := OptionButton.new()
+	for r in range(0, t.max_rarity + 1):
+		cap.add_item(Rarity.name_of(r), r)
+	cap.select(clampi(int(a["max_rarity"]), 0, t.max_rarity))
+	row.add_child(cap)
+	var row2 := HBoxContainer.new()
+	_staff_rows.add_child(row2)
+	row2.add_child(_label("Wage cut (%):", Color.WHITE, 8))
+	var wage := SpinBox.new()
+	wage.min_value = t.wage_cut * Auctioneers.WAGE_MIN_MULT * 100.0
+	wage.max_value = t.wage_cut * Auctioneers.WAGE_MAX_MULT * 100.0
+	wage.step = 1
+	wage.value = roundf(float(a["wage_cut"]) * 100.0)
+	row2.add_child(wage)
+	var apply := Button.new()
+	apply.text = "Apply instructions"
+	apply.pressed.connect(func() -> void:
+		Auctioneers.set_instructions(st, res.value / 100.0, cap.get_selected_id(), wage.value / 100.0)
+		_refresh_staff())
+	row2.add_child(apply)
+	_staff_rows.add_child(_label("A wage offer far below the going rate, or a poor shop reputation, makes them leave for a rival shop.", Color("#9aa0c0"), 8))
+	var fire := Button.new()
+	fire.text = "Let them go"
+	fire.pressed.connect(func() -> void:
+		Auctioneers.fire(st)
+		_refresh_staff())
+	_staff_rows.add_child(fire)
 
 
 func _build_upgrades_view(root: Control) -> void:

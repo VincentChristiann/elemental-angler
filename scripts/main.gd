@@ -18,7 +18,12 @@ func _ready() -> void:
 	y_sort_enabled = true  # the player walks behind the shop building
 
 	if SaveSystem.enabled and SaveSystem.has_save():
-		SaveSystem.load_game()
+		if SaveSystem.load_game() and SaveSystem.offline_seconds > 60.0:
+			var earned := Auctioneers.offline_catch_up(SaveSystem.offline_seconds)
+			if earned > 0:  # the HUD does not exist yet: say it once the world is up
+				var msg := "While you were away your auctioneers earned %d Fish Coins. Collect them at the shop." % earned
+				get_tree().create_timer(1.5).timeout.connect(func() -> void: GameState.notice.emit(msg))
+		SaveSystem.offline_seconds = 0.0
 
 	player = PLAYER_SCENE.instantiate() as Player
 	add_child(player)

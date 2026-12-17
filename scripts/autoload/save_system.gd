@@ -9,6 +9,8 @@ var enabled := true
 var save_path := "user://save.json"
 ## Where the player stood when the loaded save was written (Vector2.INF = none).
 var loaded_player_pos := Vector2.INF
+## Real seconds since the loaded save was written (hired auctioneers sell for up to 8 hours of it).
+var offline_seconds := 0.0
 
 var _debounce: Timer
 
@@ -73,6 +75,7 @@ func save_game() -> bool:
 		demand[String(id)] = GameState.demand[id]
 	var data := {
 		"version": SAVE_VERSION,
+		"saved_at": Time.get_unix_time_from_system(),
 		"gold": GameState.gold,
 		"gems": GameState.gems,
 		"day": GameState.day,
@@ -241,6 +244,8 @@ func load_game() -> bool:
 		Inventory.essence[int(e)] = int(d["essence"][e])
 
 	var pos: Array = d.get("player_pos", [])
+	offline_seconds = maxf(0.0, Time.get_unix_time_from_system() - float(d.get("saved_at", Time.get_unix_time_from_system())))
+	Auctioneers.resync()
 	loaded_player_pos = Vector2(float(pos[0]), float(pos[1])) if pos.size() == 2 else Vector2.INF
 	GameState.shops_changed.emit()
 	GameState.equipment_changed.emit()
