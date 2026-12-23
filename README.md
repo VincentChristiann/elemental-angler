@@ -27,7 +27,7 @@ Open the folder in Godot 4.8 and press **F5**. (Project targets 4.8; tested head
 | Esc | B | Pause menu (save, tips, Options, Help, new game, quit); closes any open menu |
 | H | - | Hide the tutorial tips |
 | F9 | - | Debug builds only: +20000 gold and +100 essence of each tree element |
-| F10 | - | Debug builds only: switch between placeholder art and sprites (sprite pass) |
+| F10 | - | Debug builds only: switch between sprites and the old placeholder art |
 
 Touch screens show an on-screen stick and a CAST button automatically. Every
 action except the menus' number keys can be rebound in **Esc > Options**.
@@ -189,7 +189,7 @@ exists the game keeps drawing its code-drawn placeholder.
 - The `Art` autoload reads the manifest. Drawing code asks `Art.texture("icon_element_fire")`
   or `Art.frame("player_default_walk", i)` and draws its old placeholder when that returns `null`.
 - **F10** (debug builds) flips `Settings.placeholder_art` so you can compare old and new art.
-  It defaults to *placeholders*; wiring a sprite in is what makes the flag matter.
+  It defaults to *sprites*.
 - Import defaults (project settings): lossless, no mipmaps, nearest filter, fixed alpha border.
 - `Art.validate()` checks names, categories, folders, the 8 px grid and that each image is
   exactly `frames x size` wide; `tests/art_test.tscn` runs it on the real manifest.
@@ -206,7 +206,7 @@ python tools/art/boats.py
 
 `tools/art/pixelize.py` holds the shared 32-colour palette and navy outline. The
 palette is a first proposal. In the manifest these sprites use `blender:<script>`
-as their `id`. All four boats are wired in where the boat is moored (F10 shows them).
+as their `id`. All four boats are wired in where the boat is moored.
 
 ## Placeholder art
 

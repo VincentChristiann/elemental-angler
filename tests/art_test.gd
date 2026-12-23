@@ -28,6 +28,7 @@ func _entry(name: String, path: String, size: Array, frames: int) -> Dictionary:
 
 func _ready() -> void:
 	Settings.enabled = false
+	var default_flag := Settings.placeholder_art
 	var real_manifest := Art.manifest_path
 
 	# --- the real manifest must always be valid (it is empty until sprites are generated)
@@ -89,9 +90,8 @@ func _ready() -> void:
 	_check(text.contains("icon_wrong_folder: path must start with"), "sprites outside the art folders are rejected")
 	_check(text.contains("icon_incomplete: missing"), "missing manifest fields are reported")
 
-	# --- the F10 flag really switches
-	Settings.placeholder_art = true
-	_check(Settings.placeholder_art, "placeholders stay the default until sprites are wired in")
+	# --- sprites are what a normal launch shows
+	_check(default_flag == false, "sprites are on by default")
 
 	# clean up and restore
 	Art.manifest_path = real_manifest
