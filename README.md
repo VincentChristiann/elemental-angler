@@ -201,12 +201,12 @@ which cost no SpriteCook credits. They need a Python with the `bpy` and `pillow`
 packages (`pip install bpy pillow`; `bpy` requires a matching Python version):
 
 ```bash
-python tools/art/rowboat.py
+python tools/art/boats.py
 ```
 
 `tools/art/pixelize.py` holds the shared 32-colour palette and navy outline. The
 palette is a first proposal. In the manifest these sprites use `blender:<script>`
-as their `id`. Only the moored Rowboat is wired in so far (F10 shows it).
+as their `id`. All four boats are wired in where the boat is moored (F10 shows them).
 
 ## Placeholder art
 
