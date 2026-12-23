@@ -35,6 +35,12 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	var ink := Color("#1b1b2f")
 	var bob := roundf(sin(Time.get_ticks_msec() / 520.0))
+	var tex := Art.texture("boat_market")
+	if tex != null:
+		draw_rect(Rect2(-48, -1, 14, 4), Color("#8a5a32"))  # gangplank to the dock
+		draw_texture(tex, Vector2(-tex.get_width() / 2.0, 12.0 - tex.get_height() + bob))
+		_draw_sign(-tex.get_height() + 9.0 + bob)
+		return
 	draw_rect(Rect2(-42, -1, 8, 4), Color("#8a5a32"))  # gangplank to the dock
 	var hull := PackedVector2Array([Vector2(-36, -8 + bob), Vector2(36, -8 + bob), Vector2(28, 9 + bob), Vector2(-28, 9 + bob)])
 	draw_colored_polygon(hull, Color("#8a5a32"))
@@ -49,6 +55,10 @@ func _draw() -> void:
 			draw_rect(Rect2(x + i * 4, -33 + bob, 4, 8), Color("#e8573a") if i % 2 == 0 else Color("#f4f4f8"))
 		draw_rect(Rect2(x, -33 + bob, 24, 8), ink, false, 1.0)
 		draw_rect(Rect2(x + 4, -17 + bob, 16, 6), Color("#6b4423"))
+	_draw_sign(-36.0 + bob)
+
+
+func _draw_sign(y: float) -> void:
 	var font := ThemeDB.fallback_font
-	draw_string_outline(font, Vector2(-18, -36 + bob), "MARKET", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 3, ink)
-	draw_string(font, Vector2(-18, -36 + bob), "MARKET", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#f5d93a"))
+	draw_string_outline(font, Vector2(-18, y), "MARKET", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 3, Color("#1b1b2f"))
+	draw_string(font, Vector2(-18, y), "MARKET", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#f5d93a"))

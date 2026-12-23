@@ -57,10 +57,14 @@ func frame(sprite: String, index: int) -> Texture2D:
 	var e: Dictionary = entries[sprite]
 	var fs := frame_size(sprite)
 	var count := int(e.get("frames", 1))
-	var at := AtlasTexture.new()
-	at.atlas = tex
-	at.region = Rect2(Vector2(fs.x * posmod(index, maxi(count, 1)), 0), fs)
-	return at
+	var i := posmod(index, maxi(count, 1))
+	var key := "%s#%d" % [sprite, i]
+	if not _cache.has(key):  # asked for every frame by every animal: build once
+		var at := AtlasTexture.new()
+		at.atlas = tex
+		at.region = Rect2(Vector2(fs.x * i, 0), fs)
+		_cache[key] = at
+	return _cache[key]
 
 
 func frame_size(sprite: String) -> Vector2:

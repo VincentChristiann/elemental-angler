@@ -244,7 +244,7 @@ func _sprite_frame() -> Texture2D:
 	var act: Array = fishing.pose()
 	if not act.is_empty() and aboard == null:
 		var body := "player_default_%s_%s" % [act[0], side]
-		if Art.texture(body) != null:  # no art facing up: keep standing
+		if Art.texture(body) != null:  # no art for this direction: keep standing
 			return SpriteLook.frame(body, act[1], _look())
 	var walking := _moving and aboard == null  # you sit still while the boat moves
 	var sprite := "player_default_%s_%s" % ["walk" if walking else "idle", side]

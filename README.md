@@ -250,6 +250,13 @@ the same store: a board of every species (with how many you have landed), a
 12-slot fish tank that ages fish like a basic shop tank, your rods and bait,
 and a tally of coins, gems, essence and materials.
 
+## Wildlife and water effects
+
+Each island has fish (that region's species) and sea animals in the water, small
+and medium animals on land, and birds, bats and insects overhead; some only come
+out at night. They are decoration: you can't catch or collide with them. The
+rosters are in `scripts/world/wildlife.gd`.
+
 ## Sprite pipeline
 
 Real sprites arrive one asset at a time (see `docs/SPRITES.md`). Until a sprite

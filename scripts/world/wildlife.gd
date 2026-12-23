@@ -1,0 +1,303 @@
+class_name Wildlife
+extends Node
+## The living things around an island: fish and sea animals in the water, small
+## and medium animals on land, birds and insects overhead. Decoration only.
+## Each shows only while its sprite is in use.
+
+## Per region: land animals, sea animals, flyers by day and by night.
+const ROSTER := {
+	&"coral_isles": {"land": ["crab", "crab", "crab", "rabbit", "rabbit", "boar"],
+			"sea": ["turtle", "turtle", "dolphin", "jellyfish", "leap"],
+			"day": ["seagull", "seagull", "parrot", "butterfly", "butterfly"], "night": ["bat", "bat", "owl"]},
+	&"ember_coast": {"land": ["lizard", "lizard", "lizard", "goat", "crab"],
+			"sea": ["manta", "fin", "turtle"],
+			"day": ["raven", "raven", "seagull", "dragonfly"], "night": ["bat", "bat", "bat"]},
+	&"mangrove_delta": {"land": ["frog", "frog", "frog", "crab", "boar"],
+			"sea": ["turtle", "jellyfish", "jellyfish"],
+			"day": ["dragonfly", "dragonfly", "parrot", "butterfly"], "night": ["bat", "bat", "owl"]},
+	&"storm_archipelago": {"land": ["goat", "goat", "crab", "crab"],
+			"sea": ["fin", "shark", "dolphin", "leap", "whale"],
+			"day": ["seagull", "seagull", "pelican", "raven"], "night": ["raven", "bat"]},
+	&"glacier_shelf": {"land": ["penguin", "penguin", "penguin", "fox", "rabbit", "seal"],
+			"sea": ["whale", "seal", "seal"],
+			"day": ["seagull", "seagull", "pelican"], "night": ["owl", "owl"]},
+	&"midnight_trench": {"land": ["crab", "crab", "lizard", "frog"],
+			"sea": ["jellyfish", "jellyfish", "jellyfish", "manta", "shark"],
+			"day": ["raven", "bat", "bat"], "night": ["bat", "bat", "owl"]},
+}
+const FISH_COUNT := 34
+const SMALL_LAND: Array[String] = ["crab", "frog", "lizard", "rabbit"]
+
+var map: IslandMap
+var player: Player
+
+
+## Creates the critters. They join `world` (the y-sorted scene root), and are
+## returned so the caller can free them when the region changes.
+func populate(world: Node) -> Array[Node]:
+	var made: Array[Node] = []
+	var roster: Dictionary = ROSTER.get(map.region.id, ROSTER[&"coral_isles"])
+	var species: Array[FishData] = []
+	for f in FishDatabase.all():
+		if map.region.id in f.region_ids and f.rarity < Rarity.Type.MYTHIC:
+			for i in maxi(1, 3 - int(f.rarity)):  # common fish are seen more often
+				species.append(f)
+	var half := FISH_COUNT / 2
+	for i in FISH_COUNT:
+		if species.is_empty():
+			break
+		var fish := Swimmer.new()
+		fish.sprite = "fish_%s_portrait" % species[i % species.size()].id
+		fish.is_fish = true
+		# Half stay around the island, the rest are out at sea.
+		fish.around = map.spawn_position + Vector2(0, -60)
+		fish.reach = Vector2(230, 190) if i < half else Vector2(620, 460)
+		made.append(fish)
+	for n: String in roster["sea"]:
+		var beast := Swimmer.new()
+		beast.sprite = "world_sea_%s" % n
+		beast.kind = StringName(n)
+		beast.around = map.spawn_position + Vector2(0, -60)
+		beast.reach = Vector2(330, 270)
+		made.append(beast)
+	for n: String in roster["land"]:
+		var animal := LandAnimal.new()
+		animal.sprite = "world_sea_seal" if n == "seal" else "world_land_%s" % n
+		animal.small = n in SMALL_LAND
+		animal.beach = n in ["crab", "seal", "penguin"]
+		made.append(animal)
+	for when: String in ["day", "night"]:
+		for n: String in roster[when]:
+			var bird := Flyer.new()
+			bird.sprite = "world_air_%s" % n
+			bird.insect = n in ["butterfly", "dragonfly"]
+			bird.night = when == "night"
+			made.append(bird)
+	for c: Node in made:
+		c.set("map", map)
+		c.set("player", player)
+		world.add_child(c)
+	return made
+
+
+## Shared by the three kinds: a two-frame sprite that shows only when in use.
+class Critter extends Node2D:
+	var map: IslandMap
+	var player: Player
+	var sprite := ""
+	var _t := randf() * 10.0
+	var _face := 1.0
+
+	func art(index: int) -> Texture2D:
+		if Art.frame_count(sprite) > 1:
+			return Art.frame(sprite, index)
+		return Art.texture(sprite)
+
+	func stamp(tex: Texture2D, at: Vector2, scale_by: float, tint := Color.WHITE, turn := 0.0, faces := 1.0) -> void:
+		draw_set_transform(at, turn, Vector2(scale_by * _face * faces, scale_by))
+		draw_texture(tex, -tex.get_size() / 2.0, tint)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+## A fish or sea animal. It stays in the water and turns back from the shore.
+class Swimmer extends Critter:
+	var kind: StringName
+	var is_fish := false
+	var around := Vector2.ZERO
+	var reach := Vector2(300, 200)
+	var _vel := Vector2.ZERO
+	var _placed := false
+	var _leap := 0.0        ## > 0 while out of the water
+	var _next_leap := randf_range(3.0, 9.0)
+
+	func _ready() -> void:
+		z_index = -1  # above the sea, below boats and the player
+		_vel = Vector2.from_angle(randf() * TAU) * _speed()
+		for i in 60:
+			position = around + Vector2(randf_range(-reach.x, reach.x), randf_range(-reach.y, reach.y))
+			if _wet(position):
+				_placed = true
+				break
+		visible = _placed
+
+	func _speed() -> float:
+		if kind == &"jellyfish":
+			return 4.0
+		if kind == &"whale":
+			return 8.0
+		return 26.0 if kind == &"fin" or kind == &"leap" else 16.0
+
+	func _wet(at: Vector2) -> bool:
+		var side := 18.0 if kind == &"whale" else 10.0
+		return map.depth_at(at) >= 0 and map.depth_at(at + Vector2(side, 0)) >= 0 \
+				and map.depth_at(at - Vector2(side, 0)) >= 0 and map.depth_at(at + Vector2(0, 8)) >= 0
+
+	func _process(delta: float) -> void:
+		if not _placed:
+			return
+		_t += delta
+		# Fish dart away from your bobber's side of the boat or dock.
+		var hurry := 1.0
+		if is_fish and position.distance_to(player.global_position) < 26.0:
+			hurry = 2.4
+		var next := position + _vel * hurry * delta
+		if _wet(next + _vel.normalized() * 8.0):
+			position = next
+		else:
+			_vel = _vel.rotated(PI + randf_range(-0.7, 0.7))
+		_vel = _vel.rotated(sin(_t * 0.7) * 0.4 * delta)
+		if absf(_vel.x) > 1.0:
+			_face = signf(_vel.x)
+		if kind == &"leap":
+			_next_leap -= delta
+			if _next_leap <= 0.0:
+				_leap = 0.9
+				_next_leap = randf_range(5.0, 12.0)
+			_leap = maxf(0.0, _leap - delta)
+		queue_redraw()
+
+	func _draw() -> void:
+		var tex := art(int(_t * 2.5) % 2)
+		if tex == null:
+			return
+		var wiggle := sin(_t * 7.0) * 0.12
+		if is_fish:  # seen through the water; portraits face left
+			stamp(tex, Vector2.ZERO, 0.6, Color(0.62, 0.8, 1.0, 0.72), wiggle * _face, -1.0)
+			return
+		match kind:
+			&"fin":
+				stamp(tex, Vector2.ZERO, 1.0)
+			&"leap":
+				if _leap <= 0.0:  # a shadow until it jumps
+					stamp(tex, Vector2.ZERO, 0.8, Color(0.2, 0.35, 0.7, 0.55))
+					return
+				var p := 1.0 - _leap / 0.9
+				stamp(tex, Vector2(0, -sin(p * PI) * 22.0), 1.0, Color.WHITE, (p - 0.5) * 1.6 * _face)
+				if p < 0.25 or p > 0.75:
+					var splash := Art.frame("effect_splash", int(fmod(p * 4.0, 1.0) * 4.0))
+					if splash != null:
+						draw_texture(splash, Vector2(-splash.get_width() / 2.0, -splash.get_height() + 6.0))
+			&"seal":
+				stamp(tex, Vector2(0, sin(_t * 2.0)), 0.9, Color(0.8, 0.9, 1.0, 0.95))
+			&"whale":
+				stamp(tex, Vector2.ZERO, 1.8, Color(0.6, 0.75, 1.0, 0.75))
+			_:
+				var deep := Color(0.65, 0.82, 1.0, 0.8)
+				stamp(tex, Vector2(0, sin(_t * 2.0) * 1.5), 1.0, deep)
+
+
+## Wanders about on land, pausing often, and hops away when you come close.
+class LandAnimal extends Critter:
+	var small := false
+	var beach := false  ## stays on the sand near the water
+	var _home := Vector2.ZERO
+	var _goal := Vector2.ZERO
+	var _rest := randf_range(0.5, 3.0)
+	var _placed := false
+
+	func _ready() -> void:
+		for i in 300:
+			var at := map.spawn_position + Vector2(randf_range(-190, 190), randf_range(-230, 10))
+			if _dry(at) and (not beach or _near_water(at)):
+				_home = at
+				_placed = true
+				break
+		position = _home
+		_goal = _home
+		visible = _placed
+
+	func _near_water(at: Vector2) -> bool:
+		for d: Vector2 in [Vector2(40, 0), Vector2(-40, 0), Vector2(0, 40), Vector2(0, -40)]:
+			if map.depth_at(at + d) >= 0:
+				return true
+		return false
+
+	func _dry(at: Vector2) -> bool:
+		return map.depth_at(at) == -1 and map.depth_at(at + Vector2(10, 4)) == -1 \
+				and map.depth_at(at + Vector2(-10, 4)) == -1 and absf(at.x - map.spawn_position.x) > 22.0
+
+	func _process(delta: float) -> void:
+		if not _placed:
+			return
+		_t += delta
+		var near := position.distance_to(player.global_position)
+		var speed := 14.0
+		if near < 30.0:
+			var away := position + (position - player.global_position).normalized() * 34.0
+			if _dry(away):
+				_goal = away
+				_rest = 0.0
+			speed = 48.0
+		if _rest > 0.0:
+			_rest -= delta
+		elif position.distance_to(_goal) < 1.5:
+			_rest = randf_range(1.0, 4.0)
+			for i in 8:
+				var at := _home + Vector2(randf_range(-44, 44), randf_range(-30, 30))
+				if _dry(at):
+					_goal = at
+					break
+		else:
+			var next := position.move_toward(_goal, speed * delta)
+			if absf(next.x - position.x) > 0.01:
+				_face = signf(next.x - position.x)
+			if _dry(next):
+				position = next
+			else:
+				_goal = position
+		queue_redraw()
+
+	func _draw() -> void:
+		var moving := _rest <= 0.0
+		var tex := art(int(_t * 6.0) % 2 if moving else 0)
+		if tex == null:
+			return
+		var k := 0.75 if small else 1.0
+		draw_circle(Vector2(0, -1), 5.0 * k, Color(0, 0, 0, 0.18))
+		stamp(tex, Vector2(0, -tex.get_height() * k / 2.0 + (1.0 if moving else 0.0)), k)
+
+
+## A bird, bat or insect. Crosses the sky near you, with its shadow below.
+class Flyer extends Critter:
+	var insect := false
+	var night := false
+	var _vel := Vector2.ZERO
+	var _ground := Vector2.ZERO
+	var _high := 30.0
+
+	func _ready() -> void:
+		z_index = 5
+		_high = 14.0 if insect else randf_range(34.0, 60.0)
+		_start(true)
+
+	func _start(anywhere: bool) -> void:
+		var side := -1.0 if randf() < 0.5 else 1.0
+		var speed := randf_range(10.0, 18.0) if insect else randf_range(28.0, 46.0)
+		var from_x := randf_range(-240, 240) if anywhere else -side * randf_range(280, 420)
+		var centre := map.spawn_position + Vector2(0, -60) if anywhere else player.global_position
+		_ground = centre + Vector2(from_x, randf_range(-130, 130))
+		_vel = Vector2(side * speed, randf_range(-6, 6))
+
+	func _process(delta: float) -> void:
+		_t += delta
+		var out := TimeManager.period() == TimeManager.Period.NIGHT
+		visible = out == night
+		if not visible:
+			return
+		_ground += _vel * delta
+		if insect:  # flits about
+			_ground += Vector2(sin(_t * 2.3), cos(_t * 3.1)) * 14.0 * delta
+		_face = signf(_vel.x)
+		var d := _ground - player.global_position
+		if absf(d.x) > 440.0 or absf(d.y) > 300.0:
+			_start(false)
+		position = _ground
+		queue_redraw()
+
+	func _draw() -> void:
+		var tex := art(int(_t * (9.0 if insect else 5.0)) % 2)
+		if tex == null:
+			return
+		var k := 0.6 if insect else 1.0
+		draw_circle(Vector2.ZERO, 3.0 * k + 1.0, Color(0, 0, 0, 0.14))
+		stamp(tex, Vector2(0, -_high + sin(_t * 3.0) * 3.0), k)

@@ -88,6 +88,8 @@ var _jolt_t := 0.0
 var _jolt_target := 0.5
 var _jolt_center := 0.5
 var _splash_t := 0.0
+var _splash_at := Vector2.ZERO
+var _bite_t := 0.0
 var _tick_t := 0.0
 var _warn_t := 0.0
 
@@ -122,6 +124,7 @@ func _process(delta: float) -> void:
 	_clock += delta
 	_pose_t += delta
 	_splash_t = maxf(0.0, _splash_t - delta)
+	_bite_t += delta
 	match state:
 		State.IDLE:
 			_tick_idle()
@@ -144,6 +147,8 @@ func _process(delta: float) -> void:
 
 
 func _set_state(s: State) -> void:
+	# Where a fish on the line breaks the surface (read before the state changes).
+	var surfaced := _bobber_pos() if state == State.REELING and _player != null else _target
 	state = s
 	_pose_t = 0.0
 	match s:
@@ -152,11 +157,18 @@ func _set_state(s: State) -> void:
 		State.WAITING:
 			Audio.play(&"splash")
 			_splash_t = 0.5
+			_splash_at = _target
 		State.BITE:
+			_bite_t = 0.0
 			if not cue_hidden():
 				Audio.bite(current_fish.element if current_fish != null else -1)
 		State.REELING:
 			Audio.play(&"hook")
+			_splash_t = 0.5
+			_splash_at = _target
+		State.RESULT:
+			_splash_t = 0.5  # the fish breaks the surface, landed or lost
+			_splash_at = surfaced
 	state_changed.emit(s)
 
 
@@ -718,6 +730,30 @@ func _draw_rod(hand: Vector2, tip: Vector2, rod_el: int) -> void:
 		draw_circle(tip, 1.5, tint)
 
 
+## One frame of a water effect, standing on `at` (or centred on it). False if
+## there is no sprite, so the caller can draw its own.
+func _effect(sprite: String, index: int, at: Vector2, scale_by: float, centred: bool) -> bool:
+	var tex := Art.frame(sprite, index)
+	if tex == null:
+		return false
+	var size := tex.get_size() * scale_by
+	draw_texture_rect(tex, Rect2(at - Vector2(size.x / 2.0, size.y / 2.0 if centred else size.y), size), false)
+	return true
+
+
+func _draw_splash() -> void:
+	if _splash_t <= 0.0:
+		return
+	var sp := 1.0 - _splash_t / 0.5
+	if _effect("effect_splash", int(sp * 4.0), _splash_at + Vector2(0, 5), 0.85, false):
+		return
+	draw_arc(_splash_at + Vector2(0, 1), 2.0 + sp * 9.0, 0.0, TAU, 16, Color(1, 1, 1, 0.8 * (1.0 - sp)), 1.0)
+	for i in 7:
+		var ang := TAU * float(i) / 7.0
+		var dpos := _splash_at + Vector2(cos(ang) * sp * 8.0, -sin(sp * PI) * 9.0 * (0.6 + 0.4 * sin(i * 2.1)) + 1.0)
+		draw_circle(dpos, 1.0, Color(0.85, 0.95, 1.0, 1.0 - sp))
+
+
 func _draw() -> void:
 	if _player == null:
 		return
@@ -736,20 +772,24 @@ func _draw() -> void:
 		draw_arc(aim, 3.0 + sin(_clock * 8.0), 0.0, TAU, 16, c, 1.0)
 		return
 	if state == State.RESULT:
+		_draw_splash()
 		return
 
 	var b := _bobber_pos()
 	# Water rings around a resting bobber, and a splash when it lands.
-	if state == State.WAITING or state == State.BITE:
-		var rp := fmod(_clock, 1.6) / 1.6
-		draw_arc(_target + Vector2(0, 1), 2.0 + rp * 7.0, 0.0, TAU, 16, Color(1, 1, 1, 0.45 * (1.0 - rp)), 1.0)
-	if _splash_t > 0.0:
-		var sp := 1.0 - _splash_t / 0.5
-		draw_arc(_target + Vector2(0, 1), 2.0 + sp * 9.0, 0.0, TAU, 16, Color(1, 1, 1, 0.8 * (1.0 - sp)), 1.0)
-		for i in 7:
-			var ang := TAU * float(i) / 7.0
-			var dpos := _target + Vector2(cos(ang) * sp * 8.0, -sin(sp * PI) * 9.0 * (0.6 + 0.4 * sin(i * 2.1)) + 1.0)
-			draw_circle(dpos, 1.0, Color(0.85, 0.95, 1.0, 1.0 - sp))
+	if state == State.WAITING:
+		if not _effect("effect_ripple", int(fmod(_clock, 1.6) * 2.5), _target + Vector2(0, 2), 0.7, true):
+			var rp := fmod(_clock, 1.6) / 1.6
+			draw_arc(_target + Vector2(0, 1), 2.0 + rp * 7.0, 0.0, TAU, 16, Color(1, 1, 1, 0.45 * (1.0 - rp)), 1.0)
+		if fmod(_clock, 4.0) < 0.8:  # something stirs below
+			_effect("effect_bubbles", int(fmod(_clock, 4.0) * 5.0), _target + Vector2(9, 3), 0.6, true)
+	_draw_splash()
+	if state == State.BITE and not cue_hidden():  # the strike: a burst, then churning water
+		var frame := int(_bite_t * 10.0)
+		_effect("effect_bite", frame if frame < 4 else 1 + frame % 3, b + Vector2(0, 5), 0.8, false)
+	if state == State.REELING:
+		_effect("effect_bite", 1 + int(_clock * 8.0) % 3, b + Vector2(0, 5), 0.55, false)
+		_effect("effect_bubbles", int(_clock * 6.0) % 4, b + Vector2(-8, 2), 0.6, true)
 	draw_line(tip, b, Color(0.95, 0.95, 0.85, 0.9), 1.0)
 	var bobber := Art.texture("item_bobber")
 	if bobber != null:
