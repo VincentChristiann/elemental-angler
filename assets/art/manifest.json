@@ -104,6 +104,20 @@
     {"name": "bait_element_lightning", "path": "items/bait_element_lightning.png", "size": [24, 24], "frames": 1, "phase": 5, "id": "9e9a86e4-6071-46a4-9dfa-dd56be771e45"},
     {"name": "bait_element_earth", "path": "items/bait_element_earth.png", "size": [24, 24], "frames": 1, "phase": 5, "id": "9e9a86e4-6071-46a4-9dfa-dd56be771e45"},
     {"name": "bait_element_toxic", "path": "items/bait_element_toxic.png", "size": [24, 24], "frames": 1, "phase": 5, "id": "9e9a86e4-6071-46a4-9dfa-dd56be771e45"},
-    {"name": "bait_element_void", "path": "items/bait_element_void.png", "size": [24, 24], "frames": 1, "phase": 5, "id": "9e9a86e4-6071-46a4-9dfa-dd56be771e45"}
+    {"name": "bait_element_void", "path": "items/bait_element_void.png", "size": [24, 24], "frames": 1, "phase": 5, "id": "9e9a86e4-6071-46a4-9dfa-dd56be771e45"},
+    {"name": "tileset_ember_coast_sand", "path": "tilesets/tileset_ember_coast_sand.png", "size": [64, 64], "frames": 1, "phase": 4, "id": "9b4649b4-d446-4e21-ad23-a3ac3c0d6654"},
+    {"name": "tileset_ember_coast_grass", "path": "tilesets/tileset_ember_coast_grass.png", "size": [64, 64], "frames": 1, "phase": 4, "id": "e6c396ec-6f3f-4218-877f-066467f5412c"},
+    {"name": "tileset_ember_coast_dock", "path": "tilesets/tileset_ember_coast_dock.png", "size": [32, 32], "frames": 1, "phase": 4, "id": "01ec657f-cb71-4697-8287-d3eb2c8a7652"},
+    {"name": "prop_lava_rock", "path": "buildings/prop_lava_rock.png", "size": [24, 24], "frames": 1, "phase": 4, "id": "bd674f9a-1247-4b31-9659-b63a8bfd57cb"},
+    {"name": "prop_obsidian", "path": "buildings/prop_obsidian.png", "size": [24, 24], "frames": 1, "phase": 4, "id": "bd674f9a-1247-4b31-9659-b63a8bfd57cb"},
+    {"name": "prop_vent", "path": "buildings/prop_vent.png", "size": [24, 24], "frames": 1, "phase": 4, "id": "bd674f9a-1247-4b31-9659-b63a8bfd57cb"},
+    {"name": "prop_lava_pool", "path": "buildings/prop_lava_pool.png", "size": [24, 24], "frames": 1, "phase": 4, "id": "bd674f9a-1247-4b31-9659-b63a8bfd57cb"},
+    {"name": "prop_bones", "path": "buildings/prop_bones.png", "size": [24, 24], "frames": 1, "phase": 4, "id": "bd674f9a-1247-4b31-9659-b63a8bfd57cb"},
+    {"name": "prop_deadbush", "path": "buildings/prop_deadbush.png", "size": [24, 24], "frames": 1, "phase": 4, "id": "bd674f9a-1247-4b31-9659-b63a8bfd57cb"},
+    {"name": "prop_embers", "path": "buildings/prop_embers.png", "size": [24, 24], "frames": 1, "phase": 4, "id": "bd674f9a-1247-4b31-9659-b63a8bfd57cb"},
+    {"name": "prop_log", "path": "buildings/prop_log.png", "size": [24, 24], "frames": 1, "phase": 4, "id": "bd674f9a-1247-4b31-9659-b63a8bfd57cb"},
+    {"name": "prop_brazier", "path": "buildings/prop_brazier.png", "size": [24, 24], "frames": 1, "phase": 4, "id": "bd674f9a-1247-4b31-9659-b63a8bfd57cb"},
+    {"name": "prop_deadtree", "path": "buildings/prop_deadtree.png", "size": [48, 64], "frames": 1, "phase": 4, "id": "2512c8c4-ca63-41da-91aa-82fb77ce50e4"},
+    {"name": "prop_volcano", "path": "buildings/prop_volcano.png", "size": [64, 64], "frames": 1, "phase": 4, "id": "e86b89fc-7dc7-40ab-8c13-f25933340e21"}
   ]
 }

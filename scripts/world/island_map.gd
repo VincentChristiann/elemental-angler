@@ -37,6 +37,31 @@ const CORAL_DECOR: Array = [
 	["prop_coral_purple", Vector2(-4.5, 3), 0, Vector2.ZERO, true],
 ]
 
+const EMBER_DECOR: Array = [
+	["prop_deadtree", Vector2(-9, -4), -1, Vector2(10, 5), false],
+	["prop_deadtree", Vector2(8.5, -5), -1, Vector2(10, 5), false],
+	["prop_deadtree", Vector2(-3, -12), -1, Vector2(10, 5), false],
+	["prop_vent", Vector2(3.5, -12.5), -1, Vector2(12, 6), false],
+	["prop_obsidian", Vector2(-7.5, -9.5), -1, Vector2(12, 6), false],
+	["prop_volcano", Vector2(0, -8), -1, Vector2(48, 20), false],
+	["prop_lava_rock", Vector2(7.5, -2), -1, Vector2(14, 8), false],
+	["prop_obsidian", Vector2(-8, -2), -1, Vector2(12, 6), false],
+	["prop_deadbush", Vector2(-2.5, -6), -1, Vector2.ZERO, false],
+	["prop_embers", Vector2(2.5, -5), -1, Vector2(10, 5), false],
+	["prop_deadbush", Vector2(6.5, -9.5), -1, Vector2.ZERO, false],
+	["prop_brazier", Vector2(-2.5, -2), -1, Vector2(4, 4), false],
+	["prop_lava_pool", Vector2(-5.5, -6), -1, Vector2(16, 8), false],
+	["prop_log", Vector2(6, -1), -1, Vector2.ZERO, true],
+	["prop_bones", Vector2(-5, -2), -1, Vector2.ZERO, true],
+	["prop_bones", Vector2(3.5, -1.5), -1, Vector2.ZERO, true],
+	["prop_embers", Vector2(-10, -2), -1, Vector2.ZERO, true],
+	["prop_lava_rock", Vector2(-9, 1), 0, Vector2.ZERO, true],
+	["prop_obsidian", Vector2(9.5, 2), 0, Vector2.ZERO, true],
+	["prop_lava_rock", Vector2(5, 3), 0, Vector2.ZERO, true],
+]
+## Which regions have decorations.
+const DECOR := {&"coral_isles": CORAL_DECOR, &"ember_coast": EMBER_DECOR}
+
 ## Set before adding to the tree.
 var region: RegionData
 var layer: TileMapLayer
@@ -77,9 +102,7 @@ func tile_at(cell: Vector2i) -> Tile:
 ## This region's decorations that landed on the right kind of ground.
 func decorations() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
-	if region.id != &"coral_isles":
-		return out
-	for d: Array in CORAL_DECOR:
+	for d: Array in DECOR.get(region.id, []):
 		var at: Vector2 = (Vector2(_dock_start) + (d[1] as Vector2)) * TILE
 		var half_w: float = (d[3] as Vector2).x / 2.0
 		if depth_at(at + Vector2(-half_w, -2)) == d[2] and depth_at(at + Vector2(half_w, -2)) == d[2]:
