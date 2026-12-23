@@ -82,6 +82,16 @@ func _draw() -> void:
 	var outline := Color("#1b1b2f")
 	var font := ThemeDB.fallback_font
 	if not is_built():
+		var gem := slot >= 2
+		var sign_art := Art.texture("building_sign_gem" if gem else "building_sign_sale")
+		if sign_art != null:
+			draw_texture(sign_art, Vector2(-20, -30))
+			var words := "GEM PLOT" if gem else "FOR SALE"
+			var size := 6 if gem else 7
+			var width := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+			draw_string(font, Vector2(-width / 2.0, -15), words, HORIZONTAL_ALIGNMENT_LEFT, -1, size,
+					Color("#f5d93a") if gem else outline)
+			return
 		draw_rect(Rect2(-1, -16, 2, 16), Color("#6b4423"))
 		draw_rect(Rect2(-17, -28, 34, 13), Color("#a8743c"))
 		draw_rect(Rect2(-17, -28, 34, 13), outline, false, 1.0)
