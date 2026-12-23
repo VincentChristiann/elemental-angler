@@ -108,23 +108,20 @@ func _draw_room(ci: CanvasItem) -> void:
 			ci.draw_rect(Rect2((i * 97) % 312, (i * 53) % 176, 6, 1), Color("#5a9cf0"))
 	var wood: Color = {&"shop": Color("#a8743c"), &"storehouse": Color("#7d5a3c"), &"market": Color("#b98a52")}[kind]
 	var area := Rect2(6, 20, SIZE.x - 12, DOOR.end.y - 20)
-	ci.draw_rect(area, wood)
-	for y in range(int(area.position.y), int(area.end.y), 12):  # floorboards
-		ci.draw_rect(Rect2(area.position.x, y, area.size.x, 1), wood.darkened(0.25))
-		for x in range(int(area.position.x) + (y * 7) % 60, int(area.end.x), 60):
-			ci.draw_rect(Rect2(x, y, 1, 12), wood.darkened(0.25))
-	if deck:  # a railing instead of walls
-		ci.draw_rect(Rect2(6, 78, area.size.x, 4), Color("#6b4423"))
-		for x in range(10, int(area.end.x), 24):
-			ci.draw_rect(Rect2(x, 72, 4, 14), Color("#8a5a32"))
+	ci.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
+	var floor_art := Art.texture("tileset_room_floor_%s" % kind)
+	if floor_art != null:
+		ci.draw_texture_rect(floor_art, area, true)
 	else:
-		var plaster: Color = Color("#d9b37a") if kind == &"shop" else Color("#8f8f9e")
-		ci.draw_rect(Rect2(6, 20, area.size.x, 62), plaster)
-		ci.draw_rect(Rect2(6, 82, area.size.x, 4), plaster.darkened(0.45))
-		for x: int in [84, 236]:  # windows
-			ci.draw_rect(Rect2(x - 10, 23, 20, 11), Color("#8fe3f0"))
-			ci.draw_rect(Rect2(x - 10, 23, 20, 11), ink, false, 1.0)
-			ci.draw_rect(Rect2(x, 23, 1, 11), ink)
+		ci.draw_rect(area, wood)
+		for y in range(int(area.position.y), int(area.end.y), 12):  # floorboards
+			ci.draw_rect(Rect2(area.position.x, y, area.size.x, 1), wood.darkened(0.25))
+			for x in range(int(area.position.x) + (y * 7) % 60, int(area.end.x), 60):
+				ci.draw_rect(Rect2(x, y, 1, 12), wood.darkened(0.25))
+	if deck:
+		_draw_rail(ci, area)
+	else:
+		_draw_wall(ci, area)
 	ci.draw_rect(Rect2(6, FLOOR.end.y, DOOR.position.x - 6, DOOR.size.y), Color("#6b4423"))
 	ci.draw_rect(Rect2(DOOR.end.x, FLOOR.end.y, area.end.x - DOOR.end.x, DOOR.size.y), Color("#6b4423"))
 	ci.draw_rect(area, ink, false, 2.0)
@@ -133,6 +130,39 @@ func _draw_room(ci: CanvasItem) -> void:
 	ci.draw_rect(mat, Color("#f5d93a"), false, 1.0)
 	var font := ThemeDB.fallback_font
 	ci.draw_string(font, Vector2(mat.position.x + 7, mat.position.y + 11), "EXIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#f4f4f8"))
+
+
+## The boat's side: open sea beyond a railing.
+func _draw_rail(ci: CanvasItem, area: Rect2) -> void:
+	var rail := Art.texture("tileset_room_rail_market")
+	if rail == null:
+		ci.draw_rect(Rect2(6, 78, area.size.x, 4), Color("#6b4423"))
+		for x in range(10, int(area.end.x), 24):
+			ci.draw_rect(Rect2(x, 72, 4, 14), Color("#8a5a32"))
+		return
+	var base := 86.0
+	ci.draw_rect(Rect2(6, 20, area.size.x, base - 22.0), Color("#2f6fd6"))
+	for i in 24:
+		ci.draw_rect(Rect2(12 + (i * 89) % 296, 24 + (i * 31) % 56, 8, 1), Color("#5a9cf0"))
+	ci.draw_texture_rect(rail, Rect2(6, base - rail.get_height(), area.size.x, rail.get_height()), true)
+
+
+func _draw_wall(ci: CanvasItem, area: Rect2) -> void:
+	var ink := Color("#1b1b2f")
+	var plaster: Color = Color("#d9b37a") if kind == &"shop" else Color("#8f8f9e")
+	var wall := Art.texture("tileset_room_wall_%s" % kind)
+	if wall != null:
+		ci.draw_texture_rect(wall, Rect2(6, 20, area.size.x, wall.get_height()), true)
+		ci.draw_rect(Rect2(6, 76, area.size.x, 10), Color("#3d2618"))  # skirting board
+		ci.draw_rect(Rect2(6, 76, area.size.x, 2), Color("#6b4423"))
+	else:
+		ci.draw_rect(Rect2(6, 20, area.size.x, 62), plaster)
+		ci.draw_rect(Rect2(6, 82, area.size.x, 4), plaster.darkened(0.45))
+	for x: int in [84, 236]:  # windows
+		ci.draw_rect(Rect2(x - 11, 22, 22, 13), Color("#6b4423"))
+		ci.draw_rect(Rect2(x - 10, 23, 20, 11), Color("#8fe3f0"))
+		ci.draw_rect(Rect2(x - 11, 22, 22, 13), ink, false, 1.0)
+		ci.draw_rect(Rect2(x, 23, 1, 11), ink)
 
 
 ## One piece of furniture you can use. Origin is where its feet meet the floor.

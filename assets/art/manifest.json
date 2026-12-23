@@ -191,6 +191,12 @@
     {"name": "furniture_chest", "path": "buildings/furniture_chest.png", "size": [32, 24], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"},
     {"name": "furniture_rack", "path": "buildings/furniture_rack.png", "size": [32, 32], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"},
     {"name": "furniture_board", "path": "buildings/furniture_board.png", "size": [64, 32], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"},
-    {"name": "furniture_crates", "path": "buildings/furniture_crates.png", "size": [40, 32], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"}
+    {"name": "furniture_crates", "path": "buildings/furniture_crates.png", "size": [40, 32], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"},
+    {"name": "tileset_room_floor_shop", "path": "tilesets/tileset_room_floor_shop.png", "size": [56, 56], "frames": 1, "phase": 5, "id": "0a5f17ef-a73c-4cd9-b4ff-c3034fb96b53"},
+    {"name": "tileset_room_floor_storehouse", "path": "tilesets/tileset_room_floor_storehouse.png", "size": [56, 56], "frames": 1, "phase": 5, "id": "0a5f17ef-a73c-4cd9-b4ff-c3034fb96b53"},
+    {"name": "tileset_room_floor_market", "path": "tilesets/tileset_room_floor_market.png", "size": [56, 56], "frames": 1, "phase": 5, "id": "0a5f17ef-a73c-4cd9-b4ff-c3034fb96b53"},
+    {"name": "tileset_room_wall_shop", "path": "tilesets/tileset_room_wall_shop.png", "size": [56, 56], "frames": 1, "phase": 5, "id": "0a5f17ef-a73c-4cd9-b4ff-c3034fb96b53"},
+    {"name": "tileset_room_wall_storehouse", "path": "tilesets/tileset_room_wall_storehouse.png", "size": [56, 56], "frames": 1, "phase": 5, "id": "0a5f17ef-a73c-4cd9-b4ff-c3034fb96b53"},
+    {"name": "tileset_room_rail_market", "path": "tilesets/tileset_room_rail_market.png", "size": [48, 40], "frames": 1, "phase": 5, "id": "0a5f17ef-a73c-4cd9-b4ff-c3034fb96b53"}
   ]
 }
