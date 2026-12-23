@@ -14,7 +14,7 @@ const WEATHER := {
 	&"clear": {"name": "Clear", "tint": Color(1.0, 1.0, 1.0), "odds": {}},
 	&"rain": {"name": "Rain", "tint": Color(0.78, 0.83, 0.92),
 			"odds": {Element.Type.WATER: 1.2}},
-	&"storm": {"name": "Thunderstorm", "tint": Color(0.62, 0.66, 0.82),
+	&"storm": {"name": "Thunderstorm", "tint": Color(0.55, 0.6, 0.76),
 			"odds": {Element.Type.LIGHTNING: 2.0}},
 	&"fog": {"name": "Fog", "tint": Color(0.86, 0.88, 0.92),
 			"odds": {}},

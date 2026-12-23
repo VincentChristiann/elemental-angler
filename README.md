@@ -257,6 +257,14 @@ and medium animals on land, and birds, bats and insects overhead; some only come
 out at night. They are decoration: you can't catch or collide with them. The
 rosters are in `scripts/world/wildlife.gd`.
 
+## Sea and storms
+
+The sea rolls with the weather: gentle in clear weather, choppy with rain rings
+in rain, and in a thunderstorm high swells, whitecaps, spray on the shore, driving
+rain, forked lightning and thunder. Boats, the market, the bobber and sea animals
+ride the waves. "No full-screen flashes" in Options also turns lightning off.
+In debug builds F8 steps through storm, clear and rain so you don't have to wait.
+
 ## Sprite pipeline
 
 Real sprites arrive one asset at a time (see `docs/SPRITES.md`). Until a sprite

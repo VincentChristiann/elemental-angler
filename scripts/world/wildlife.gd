@@ -171,12 +171,13 @@ class Swimmer extends Critter:
 		if tex == null:
 			return
 		var wiggle := sin(_t * 7.0) * 0.12
+		var ride := Sea.bob(position)
 		if is_fish:  # seen through the water; portraits face left
-			stamp(tex, Vector2.ZERO, 0.6, Color(0.62, 0.8, 1.0, 0.72), wiggle * _face, -1.0)
+			stamp(tex, Vector2(0, ride * 0.5), 0.6, Color(0.62, 0.8, 1.0, 0.72), wiggle * _face, -1.0)
 			return
 		match kind:
 			&"fin":
-				stamp(tex, Vector2.ZERO, 1.0)
+				stamp(tex, Vector2(0, ride), 1.0)
 			&"leap":
 				if _leap <= 0.0:  # a shadow until it jumps
 					stamp(tex, Vector2.ZERO, 0.8, Color(0.2, 0.35, 0.7, 0.55))
@@ -188,12 +189,12 @@ class Swimmer extends Critter:
 					if splash != null:
 						draw_texture(splash, Vector2(-splash.get_width() / 2.0, -splash.get_height() + 6.0))
 			&"seal":
-				stamp(tex, Vector2(0, sin(_t * 2.0)), 0.9, Color(0.8, 0.9, 1.0, 0.95))
+				stamp(tex, Vector2(0, ride), 0.9, Color(0.8, 0.9, 1.0, 0.95))
 			&"whale":
 				stamp(tex, Vector2.ZERO, 1.8, Color(0.6, 0.75, 1.0, 0.75))
 			_:
 				var deep := Color(0.65, 0.82, 1.0, 0.8)
-				stamp(tex, Vector2(0, sin(_t * 2.0) * 1.5), 1.0, deep)
+				stamp(tex, Vector2(0, sin(_t * 2.0) * 1.5 + ride * 0.6), 1.0, deep)
 
 
 ## Wanders about on land, pausing often, and hops away when you come close.
@@ -299,7 +300,7 @@ class Flyer extends Critter:
 	func _process(delta: float) -> void:
 		_t += delta
 		var out := TimeManager.period() == TimeManager.Period.NIGHT
-		visible = out == night
+		visible = out == night and not (insect and WorldState.weather in [&"rain", &"storm"])
 		if not visible:
 			return
 		_ground += _vel * delta

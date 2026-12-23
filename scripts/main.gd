@@ -82,8 +82,14 @@ func _open_character_creator() -> void:
 
 
 ## Debug builds only (running from the editor): F9 gives gold and essence so
-## you can try the elements without hours of play.
+## you can try the elements without hours of play; F8 steps through the weather.
 func _unhandled_key_input(event: InputEvent) -> void:
+	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo \
+			and (event as InputEventKey).keycode == KEY_F8:
+		var order: Array[StringName] = [&"storm", &"clear", &"rain"]
+		var next := order[(order.find(WorldState.weather) + 1) % order.size()]
+		WorldState.set_weather(next, 12.0)
+		GameState.notice.emit("[debug] Weather: %s" % WorldState.weather_name())
 	if OS.is_debug_build() and event is InputEventKey and event.pressed and not event.echo \
 			and (event as InputEventKey).keycode == KEY_F9:
 		GameState.gold += 20000
@@ -115,6 +121,11 @@ func _build_region(pos: Vector2) -> void:
 	map.z_index = -1
 	add_child(map)
 	_region_nodes.append(map)
+
+	var sea := Sea.new()
+	sea.map = map
+	add_child(sea)
+	_region_nodes.append(sea)
 
 	for slot in GameState.SHOP_SLOTS:
 		var shop := Shop.new()

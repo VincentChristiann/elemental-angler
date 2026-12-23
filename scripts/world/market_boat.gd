@@ -34,7 +34,7 @@ func _process(_delta: float) -> void:
 
 func _draw() -> void:
 	var ink := Color("#1b1b2f")
-	var bob := roundf(sin(Time.get_ticks_msec() / 520.0))
+	var bob := roundf(Sea.bob(global_position) * 0.6)  # heavy: rides lower than your boat
 	var tex := Art.texture("boat_market")
 	if tex != null:
 		draw_rect(Rect2(-48, -1, 14, 4), Color("#8a5a32"))  # gangplank to the dock

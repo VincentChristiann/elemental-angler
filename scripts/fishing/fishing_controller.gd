@@ -660,6 +660,14 @@ const ROD_DOWN: Array[Vector2] = [Vector2(6, -14), Vector2(6, -16), Vector2(2, -
 
 ## [hand, tip] of the rod for this moment.
 func _rod_line() -> Array[Vector2]:
+	var line := _rod_line_still()
+	if _player.aboard != null:  # the rod moves with the boat
+		var ride := Vector2(0, Sea.bob(_player.global_position))
+		return [line[0] + ride, line[1] + ride]
+	return line
+
+
+func _rod_line_still() -> Array[Vector2]:
 	var f := _player.facing
 	var now := pose()
 	if not now.is_empty() and f != Vector2.UP and Art.texture("player_default_cast_down") != null \
@@ -682,16 +690,18 @@ func _rod_tip() -> Vector2:
 
 
 func _bobber_pos() -> Vector2:
+	if state == State.FLIGHT:
+		var t := clampf(_flight_t, 0.0, 1.0)
+		return _rod_tip().lerp(_target, t) + Vector2(0, -sin(t * PI) * 20.0)
+	# Afloat: it rides the swell, and tosses about in a storm.
+	var ride := Vector2(0, Sea.bob(to_global(_target)) * 1.2 if is_inside_tree() else 0.0)
 	match state:
-		State.FLIGHT:
-			var t := clampf(_flight_t, 0.0, 1.0)
-			return _rod_tip().lerp(_target, t) + Vector2(0, -sin(t * PI) * 20.0)
 		State.REELING:
 			# The bobber is drawn in towards the shore but never onto dry land.
-			return _target.lerp(_rod_tip(), progress * 0.85 * _reel_reach()) + Vector2(0, sin(_clock * 6.0) * 0.8)
+			return _target.lerp(_rod_tip(), progress * 0.85 * _reel_reach()) + ride + Vector2(0, sin(_clock * 6.0) * 0.8)
 		State.BITE:
-			return _target + Vector2(sin(_clock * 40.0) * 0.8, 2.0)
-	return _target + Vector2(0, sin(_clock * 3.0) * 0.8)
+			return _target + ride + Vector2(sin(_clock * 40.0) * 0.8, 2.0)
+	return _target + ride + Vector2(0, sin(_clock * 3.0) * 0.8)
 
 
 ## How far along the line from the bobber to the rod tip is still water (0..1).
@@ -778,7 +788,7 @@ func _draw() -> void:
 	var b := _bobber_pos()
 	# Water rings around a resting bobber, and a splash when it lands.
 	if state == State.WAITING:
-		if not _effect("effect_ripple", int(fmod(_clock, 1.6) * 2.5), _target + Vector2(0, 2), 0.7, true):
+		if not _effect("effect_ripple", int(fmod(_clock, 1.6) * 2.5), b + Vector2(0, 2), 0.7, true):
 			var rp := fmod(_clock, 1.6) / 1.6
 			draw_arc(_target + Vector2(0, 1), 2.0 + rp * 7.0, 0.0, TAU, 16, Color(1, 1, 1, 0.45 * (1.0 - rp)), 1.0)
 		if fmod(_clock, 4.0) < 0.8:  # something stirs below

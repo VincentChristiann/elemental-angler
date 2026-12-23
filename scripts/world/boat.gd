@@ -39,7 +39,9 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	draw_set_transform(Vector2(0, Sea.bob(global_position)), Sea.tilt(global_position))  # rides the swell
 	paint(self, heading, false)
+	draw_set_transform(Vector2.ZERO)
 
 
 ## Draws the current boat at the origin of `ci`. `rowing` alternates the two

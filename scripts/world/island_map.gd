@@ -283,22 +283,17 @@ func _build_tileset() -> TileSet:
 func _make_atlas() -> Image:
 	var img := Image.create(TILE * 5, TILE * WATER_FRAMES, false, Image.FORMAT_RGBA8)
 	var r := region
-	_paint(img, Tile.DEEP, r.deep, [r.deep_accent, r.deep_dark], 0.08)
-	_paint(img, Tile.SHALLOW, r.shallow, [r.shallow_accent, r.shallow_dark], 0.08)
+	# Water is nearly flat: its movement comes from the Sea drawn over it.
+	_paint(img, Tile.DEEP, r.deep, [r.deep_accent, r.deep_dark], 0.025)
+	_paint(img, Tile.SHALLOW, r.shallow, [r.shallow_accent, r.shallow_dark], 0.025)
 	_paint(img, Tile.SAND, r.sand, [r.sand_accent, r.sand_light], 0.1)
 	_paint(img, Tile.GRASS, r.ground, [r.ground_light, r.ground_dark], 0.14)
 	_paint(img, Tile.DOCK, Color("#8b5a2b"), [Color("#a8743c")], 0.05)
-	# Water: the same speckle in every frame, with the wave highlights drifting.
+	# Every animation frame is the same still water.
 	for t in [Tile.DEEP, Tile.SHALLOW]:
-		var hi := r.shallow_wave if t == Tile.SHALLOW else r.deep_wave
 		var still := img.get_region(Rect2i(t * TILE, 0, TILE, TILE))
 		for f in WATER_FRAMES:
 			img.blit_rect(still, Rect2i(0, 0, TILE, TILE), Vector2i(t * TILE, f * TILE))
-			for x in TILE:
-				if (x + f * 2) % 8 < 3:
-					img.set_pixel(t * TILE + x, f * TILE + 4, hi)
-				if (x + 4 + f * 2) % 8 < 3:
-					img.set_pixel(t * TILE + x, f * TILE + 11, hi)
 	# Plank gaps, rails and nails on the dock.
 	var dark := Color("#5e3b1b")
 	for x in TILE:

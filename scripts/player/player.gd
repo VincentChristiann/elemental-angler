@@ -221,18 +221,22 @@ func set_camera_limits(rect: Rect2) -> void:
 
 
 func _draw() -> void:
-	if aboard != null:
+	var ride := Vector2.ZERO
+	if aboard != null:  # boat and sailor ride the swell together
+		ride = Vector2(0, Sea.bob(global_position))
+		draw_set_transform(ride, Sea.tilt(global_position))
 		Boat.paint(self, facing, _moving)
 	var sprite := _sprite_frame()
 	if sprite != null:
 		_draw_sprite(sprite)
+		draw_set_transform(Vector2.ZERO)
 		return
 	var look: Dictionary = GameState.character if GameState.has_character() else Character.default_character()
 	var step := int(_walk_t * 8.0) % 2 if _moving else 0
 	if aboard == null:
 		Character.draw(self, look, facing, step)
 		return
-	draw_set_transform(Vector2(0, Boat.SEAT[Boat.tier()]))
+	draw_set_transform(ride + Vector2(0, Boat.SEAT[Boat.tier()]), Sea.tilt(global_position))
 	Character.draw(self, look, facing, 0, true)
 	draw_set_transform(Vector2.ZERO)
 
