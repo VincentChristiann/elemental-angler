@@ -124,6 +124,13 @@ var storehouse_position: Vector2:
 		return _decor_position(Vector2(0, -8)).round()
 ## Camps to sleep, cook and eat at: one by the village, one across the island.
 var camp_positions: Array[Vector2] = []
+var inn_position := Vector2.ZERO
+var neighbour_plots: Array[Vector2] = []
+var your_plots: Array[Vector2] = []
+var ruin_positions: Array[Vector2] = []
+var pond_positions: Array[Vector2] = []
+var path_cells: Dictionary = {}  # Vector2i -> true, trodden earth between places
+var path_points := PackedVector2Array()  # the same trails, a few pixels apart
 var extra_blocked: Array[Rect2] = []  ## ground others have taken (lava)
 var pixel_rect := Rect2(Vector2.ZERO, Vector2(MAP_SIZE * TILE))
 
@@ -138,7 +145,8 @@ func _ready() -> void:
 		region = GameState.current_region
 	add_to_group("island_map")
 	_generate_layout()
-	_place_camps()
+	_dig_ponds()
+	_place_sites()
 	layer = TileMapLayer.new()
 	layer.tile_set = _build_tileset()
 	add_child(layer)
@@ -174,9 +182,80 @@ func decorations() -> Array[Dictionary]:
 	return _decor
 
 
-func _place_camps() -> void:
+## Two freshwater pools inland, shallow enough to fish from the bank.
+func _dig_ponds() -> void:
+	var middle := Vector2(MAP_SIZE) / 2.0
+	pond_positions = []
+	for off: Vector2 in [Vector2(-13, -5), Vector2(13, -10)]:
+		var heart := middle + off
+		for y in range(-6, 7):
+			for x in range(-8, 9):
+				var cell := Vector2i(heart) + Vector2i(x, y)
+				var d := Vector2(x / 1.4, y).length() + 0.5 * sin(x * 1.3 + y * 0.9 + region.island_seed)
+				if d < 3.6:
+					_grid[cell] = Tile.SHALLOW
+				elif d < 5.0 and int(_grid[cell]) == Tile.GRASS:
+					_grid[cell] = Tile.SAND
+		pond_positions.append(heart * TILE)
+
+
+func _plots() -> Array[Vector2]:
+	var out: Array[Vector2] = []
+	if inn_position != Vector2.ZERO:
+		out.append(inn_position)
+	out.append_array(neighbour_plots)
+	out.append_array(your_plots)
+	return out
+
+
+## Camps, the inn, building plots and ruins, spread across the island.
+func _place_sites() -> void:
 	var middle := Vector2(MAP_SIZE) / 2.0 * TILE
-	camp_positions = [_land_near(_decor_position(Vector2(-14, -9))), _land_near(middle + Vector2(-90, -230))]
+	camp_positions = []
+	neighbour_plots = []
+	your_plots = []
+	ruin_positions = []
+	inn_position = Vector2.ZERO
+	camp_positions.append(_land_near(_decor_position(Vector2(-14, -9))))
+	camp_positions.append(_land_near(middle + Vector2(-90, -240)))
+	inn_position = _land_near(_decor_position(Vector2(15, -11)))
+	for at: Vector2 in [Vector2(-60, -40), Vector2(40, -90), Vector2(330, 40)]:
+		neighbour_plots.append(_land_near(middle + at))
+	for at: Vector2 in [Vector2(-330, 30), Vector2(90, -190)]:
+		your_plots.append(_land_near(middle + at))
+	for at: Vector2 in [Vector2(-360, -120), Vector2(360, -110), Vector2(40, -300)]:
+		ruin_positions.append(_land_near(middle + at))
+	_tread_paths()
+
+
+## Footpaths from the dock to everywhere worth walking to.
+func _tread_paths() -> void:
+	path_cells = {}
+	path_points = PackedVector2Array()
+	var hub := _decor_position(Vector2(0, -6))
+	_path(spawn_position, hub)
+	# Each place joins the nearest one already on a path.
+	var joined: Array[Vector2] = [hub]
+	var waiting: Array[Vector2] = camp_positions + _plots() + ruin_positions
+	while not waiting.is_empty():
+		var best := [INF, hub, waiting[0]]
+		for p in waiting:
+			for q in joined:
+				if p.distance_to(q) < float(best[0]):
+					best = [p.distance_to(q), q, p]
+		_path(best[1], best[2])
+		joined.append(best[2])
+		waiting.erase(best[2])
+
+
+func _path(a: Vector2, b: Vector2) -> void:
+	var bend := (b - a).orthogonal().normalized() * 22.0
+	var steps := int(a.distance_to(b) / 4.0) + 1
+	for i in steps + 1:
+		var t := float(i) / steps
+		var at := a.lerp(b, t) + bend * sin(t * TAU)
+		path_cells[Vector2i(at / TILE)] = true
+		path_points.append(at.round())
 
 
 ## The first spot at or around `at` with dry ground all round a camp.
@@ -193,6 +272,8 @@ func _land_near(at: Vector2) -> Vector2:
 				clear = clear and p.distance_to(_decor_position(d[1])) > 56.0
 			for shop in shop_positions:
 				clear = clear and p.distance_to(shop) > 80.0
+			for other: Vector2 in camp_positions + _plots() + ruin_positions:
+				clear = clear and p.distance_to(other) > 90.0
 			if clear:
 				return p.round()
 	return at.round()
@@ -224,19 +305,31 @@ func _scatter() -> void:
 		placed.append(d["position"])
 	var middle := Vector2(MAP_SIZE) / 2.0 * TILE
 	var span := (ISLAND_RADIUS + 3.0) * TILE
-	var count := 0
-	for attempt in 1400:
-		if count >= 110:
+	var sites: Array[Vector2] = camp_positions + _plots() + ruin_positions
+	var groves: Array[Vector2] = []
+	while groves.size() < 22:
+		var at := middle + Vector2(rng.randf_range(-span * 1.3, span * 1.3), rng.randf_range(-span, span))
+		if depth_at_cell(at) == -1 and not village.has_point(at):
+			groves.append(at)
+		elif rng.randf() < 0.02:
 			break
-		var at := (middle + Vector2(rng.randf_range(-span * 1.35, span * 1.35), rng.randf_range(-span, span))).round()
+	var count := 0
+	for attempt in 5000:
+		if count >= 260:
+			break
+		# Most things grow in groves; the rest stand on their own.
+		var at := middle + Vector2(rng.randf_range(-span * 1.35, span * 1.35), rng.randf_range(-span, span))
+		if attempt % 4 != 0 and not groves.is_empty():
+			at = groves[attempt % groves.size()] + Vector2.from_angle(rng.randf() * TAU) * rng.randf_range(0.0, 62.0)
+		at = at.round()
 		var roll := rng.randi_range(0, total - 1)
-		if village.has_point(at) or depth_at_cell(at) != -1:
+		if village.has_point(at) or depth_at_cell(at) != -1 or path_cells.has(Vector2i(at / TILE)):
 			continue
 		if depth_at_cell(at + Vector2(-14, 2)) != -1 or depth_at_cell(at + Vector2(14, 2)) != -1:
 			continue
-		# Nothing on a camp, or tall enough in front of one to hide it.
-		if camp_positions.any(func(c: Vector2) -> bool: return at.distance_to(c) < 64.0 or Rect2(c + Vector2(-56, -30), Vector2(112, 110)).has_point(at)) \
-				or placed.any(func(q: Vector2) -> bool: return at.distance_to(q) < 44.0):
+		# Nothing on a site, or tall enough in front of one to hide it.
+		if sites.any(func(c: Vector2) -> bool: return at.distance_to(c) < 56.0 or Rect2(c + Vector2(-50, -34), Vector2(100, 108)).has_point(at)) \
+				or placed.any(func(q: Vector2) -> bool: return at.distance_to(q) < 27.0):
 			continue
 		for k: Array in kinds:
 			roll -= int(k[3])
@@ -293,6 +386,10 @@ func blocked_rects() -> Array[Rect2]:
 		out.append(Rect2(p + Vector2(-28, -18), Vector2(56, 22)))
 	for p in camp_positions:
 		out.append(Rect2(p + Vector2(-30, -20), Vector2(60, 28)))
+	for p in _plots():
+		out.append(Rect2(p + Vector2(-30, -26), Vector2(60, 32)))
+	for p in ruin_positions:
+		out.append(Rect2(p + Vector2(-24, -16), Vector2(48, 18)))
 	out.append_array(extra_blocked)
 	return out
 

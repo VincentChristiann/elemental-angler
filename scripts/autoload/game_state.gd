@@ -17,6 +17,7 @@ signal travel_opened(boat: Node)
 signal storehouse_opened(section: int)
 signal npc_auction_opened(region_id: StringName)
 signal camp_opened
+signal home_opened(place: Node)
 signal talk_opened(person: Node)
 ## Walk into a building: &"shop", &"storehouse" or &"market".
 signal interior_requested(kind: StringName, place: Node)
@@ -134,6 +135,9 @@ var energy := 100.0
 var meal_bonus: StringName = &""
 var meal_until := 0.0
 var friends: Dictionary = {}
+## Your houses and lodges ("region:plot" -> state, see Housing) and ruins searched.
+var homes: Dictionary = {}
+var ruins_found: Array[String] = []
 ## Spot ids you have fished at least once.
 var visited_spots: Dictionary = {}
 ## Species ids you have caught at least once (first catches pay Gems).
@@ -196,6 +200,8 @@ func reset() -> void:
 	meal_bonus = &""
 	meal_until = 0.0
 	friends = {}
+	homes = {}
+	ruins_found = []
 	gems = 0
 	gold = STARTING_GOLD
 	day = 1

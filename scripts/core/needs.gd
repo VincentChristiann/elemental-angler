@@ -6,6 +6,7 @@ const MAX := 100.0
 const PER_HOUR := 3.0
 const TIRED := 20.0
 const WAKE_HOUR := 7.0
+const CAMP_ENERGY := 75.0  ## sleeping rough: a bed does better
 const NAP_HOURS := 2.0
 const NAP_ENERGY := 25.0
 const MEAL_HOURS := 3.0  ## how long a meal's bonus lasts
@@ -32,7 +33,7 @@ static func move_mult() -> float:
 
 
 static func zone_mult() -> float:
-	return (0.9 if tired() else 1.0) * (1.1 if has_bonus(&"sharp") else 1.0)
+	return (0.9 if tired() else 1.0) * (1.1 if has_bonus(&"sharp") or has_bonus(&"rested") else 1.0)
 
 
 static func _now() -> float:
@@ -40,10 +41,10 @@ static func _now() -> float:
 
 
 ## Sleeps until the next morning.
-static func sleep() -> void:
+static func sleep(to_energy := MAX) -> void:
 	var wake := WAKE_HOUR / 24.0
 	GameState.advance_days(fposmod(wake - GameState.time_of_day, 1.0) if not is_equal_approx(wake, GameState.time_of_day) else 1.0)
-	GameState.energy = MAX
+	GameState.energy = maxf(GameState.energy, to_energy)
 
 
 static func nap() -> void:

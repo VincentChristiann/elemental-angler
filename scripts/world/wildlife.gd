@@ -26,7 +26,8 @@ const ROSTER := {
 			"day": ["raven", "bat", "bat"], "night": ["bat", "bat", "owl"]},
 }
 const FISH_COUNT := 30
-const LAND_KINDS := 3             ## one animal of each, this many kinds at most
+const LAND_KINDS := 4             ## this many kinds at most...
+const LAND_EACH := 4              ## ...and this many of each, all over the island
 const SEA_KINDS := 2
 const AIR_KINDS := 2
 const JUMP_TIME := 0.85          ## seconds a fish is out of the water
@@ -62,8 +63,14 @@ func populate(world: Node) -> Array[Node]:
 		beast.around = map.spawn_position + Vector2(0, -60)
 		beast.reach = Vector2(330, 270)
 		made.append(beast)
+	var herds: Array = []
 	for n: String in _kinds(roster["land"], LAND_KINDS):
+		for i in LAND_EACH:
+			herds.append([n, i])
+	for herd: Array in herds:
+		var n: String = herd[0]
 		var animal := LandAnimal.new()
+		animal.wild = herd[1] > 0  # the first of each keeps near the village
 		animal.sprite = "world_sea_seal" if n == "seal" else "world_land_%s" % n
 		animal.small = n in SMALL_LAND
 		animal.beach = n in ["crab", "seal", "penguin"]
@@ -292,6 +299,7 @@ class Swimmer extends Critter:
 ## Wanders about on land, pausing often, and hops away when you come close.
 class LandAnimal extends Critter:
 	var small := false
+	var wild := false  ## roams far from the village
 	var beach := false  ## stays on the sand near the water
 	var blocked: Array[Rect2] = []  ## ground taken up by solid things
 	var _home := Vector2.ZERO
@@ -302,6 +310,8 @@ class LandAnimal extends Critter:
 	func _ready() -> void:
 		for i in 300:
 			var at := map.spawn_position + Vector2(randf_range(-190, 190), randf_range(-230, 10))
+			if wild:
+				at = map.pixel_rect.get_center() + Vector2(randf_range(-520, 520), randf_range(-390, 390))
 			if _dry(at) and (not beach or _near_water(at)):
 				_home = at
 				_placed = true

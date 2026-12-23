@@ -311,6 +311,17 @@ islander and press **F** to chat, ask for tips, give a fish (friends give coins
 back) or pick their pocket. They sleep at night and stop to snack by day. Hold
 **Shift** to run. The numbers live in `needs.gd` and `chatter.gd`.
 
+## Exploring, building and lodging
+
+Inland there are footpaths, two ponds to fish, groves, herds, three ruins with a
+one-time chest each, and things to gather that grow back daily (driftwood,
+shells, berries, bottles). Each island has an inn (25 coins a night, the best
+rest), three plots where islanders build over the first week, and two plots of
+yours. A house (600 coins, 4 driftwood, 2 days) gives a free bed; a lodge (1,500,
+8 driftwood, 3 days) takes up to four paying guests a night. Set the price, stock
+the pantry with fish to draw more guests, and collect the till. The numbers are
+in `housing.gd`.
+
 ## Radar and world map
 
 The radar (a round glass, top right; **N** for large or off) shows what is around you and every swimming

@@ -16,6 +16,7 @@ var _storehouse_menu: StorehouseMenu
 var _npc_auction: NpcAuctionMenu
 var _camp_menu: CampMenu
 var _talk_menu: TalkMenu
+var _home_menu: HomeMenu
 var _skill_menu: SkillMenu
 var _quest_menu: QuestMenu
 var _options_menu: OptionsMenu
@@ -108,6 +109,8 @@ func _ready() -> void:
 	_root.add_child(_camp_menu)
 	_talk_menu = TalkMenu.new()
 	_root.add_child(_talk_menu)
+	_home_menu = HomeMenu.new()
+	_root.add_child(_home_menu)
 	_skill_menu = SkillMenu.new()
 	_root.add_child(_skill_menu)
 	_quest_menu = QuestMenu.new()
@@ -132,6 +135,8 @@ func _ready() -> void:
 	GameState.camp_opened.connect(_camp_menu.open)
 	GameState.talk_opened.connect(_talk_menu.open)
 	_camp_menu.slept.connect(_wake_up)
+	GameState.home_opened.connect(_home_menu.open)
+	_home_menu.slept.connect(_wake_up)
 	GameState.shop_opened.connect(func(shop: Node, section: StringName) -> void:
 		if shop == null:
 			_shop_menu.open_stall(section)

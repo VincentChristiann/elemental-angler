@@ -54,12 +54,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _rest(night: bool) -> void:
 	if night:
-		Needs.sleep()
+		Needs.sleep(Needs.CAMP_ENERGY)
 	else:
 		Needs.nap()
 	close()
 	slept.emit(night)
-	GameState.notice.emit("You sleep soundly and wake at dawn, fully rested." if night else "You doze by the fire for a while.")
+	GameState.notice.emit("You sleep on the bedroll and wake at dawn. A real bed would rest you better." if night else "You doze by the fire for a while.")
 	SaveSystem.request_save()
 
 

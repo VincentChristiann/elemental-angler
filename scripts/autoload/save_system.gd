@@ -117,6 +117,8 @@ func save_game() -> bool:
 		"energy": GameState.energy,
 		"meal": [String(GameState.meal_bonus), GameState.meal_until],
 		"friends": GameState.friends,
+		"homes": GameState.homes,
+		"ruins_found": GameState.ruins_found,
 		"prism_tide_until": WorldState.prism_tide_until,
 		"weather": String(WorldState.weather),
 		"weather_until": WorldState.weather_until,
@@ -284,6 +286,18 @@ func load_game() -> bool:
 		GameState.meal_until = float(meal[1])
 	var liked: Variant = d.get("friends", {})
 	GameState.friends = liked if liked is Dictionary else {}
+	var homes: Variant = d.get("homes", {})
+	GameState.homes = {}
+	if homes is Dictionary:
+		for k: Variant in homes:
+			var h: Variant = homes[k]
+			if h is Dictionary and (h as Dictionary).has_all(["kind", "start", "price", "till", "meals", "settled", "guests"]) \
+					and Housing.BUILD.has(StringName(str(h["kind"]))):
+				h["price"] = clampi(int(h["price"]), 0, Housing.PRICES.size() - 1)
+				GameState.homes[str(k)] = h
+	GameState.ruins_found = []
+	for r: Variant in d.get("ruins_found", []):
+		GameState.ruins_found.append(str(r))
 	GameState.difficulty = clampi(int(d.get("difficulty", 1)), 0, 2)
 	GameState.tips_seen = []
 	for t in d.get("tips_seen", []):

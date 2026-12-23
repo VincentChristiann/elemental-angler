@@ -54,6 +54,7 @@ func _draw() -> void:
 	_water_edge()
 	_dual_grid(Art.texture("tileset_%s_sand" % id), [IslandMap.Tile.SAND, IslandMap.Tile.GRASS])
 	_dual_grid(Art.texture("tileset_%s_grass" % id), [IslandMap.Tile.GRASS])
+	_paths()
 	_details()
 	var dock := Art.texture("tileset_%s_dock" % id)
 	for y in range(_view.position.y, _view.end.y):
@@ -137,6 +138,21 @@ const DETAIL := {
 	&"glacier_shelf": ["#8ab8d8", "#ffffff", "#8fe3f0", "#a8c0d4"],
 	&"midnight_trench": ["#5a3a8a", "#c06aff", "#5affc8", "#4a3a70"],
 }
+
+
+## Trodden earth along the footpaths.
+func _paths() -> void:
+	var colours: Array = DETAIL.get(map.region.id, DETAIL[&"coral_isles"])
+	var earth := Color(colours[3]).lerp(map.region.sand, 0.45).darkened(0.08)
+	for at in map.path_points:
+		var cell := Vector2i(at / TILE)
+		if _view.has_point(cell) and map.tile_at(cell) == IslandMap.Tile.GRASS:
+			draw_circle(at, 5.0, earth)
+	for i in range(0, map.path_points.size(), 3):  # grit
+		var at := map.path_points[i]
+		if _view.has_point(Vector2i(at / TILE)) and map.tile_at(Vector2i(at / TILE)) == IslandMap.Tile.GRASS:
+			var h := absi(hash(at))
+			draw_rect(Rect2(at + Vector2(h % 7 - 3, (h >> 4) % 7 - 3), Vector2(2, 1)), earth.darkened(0.2))
 
 
 ## Tufts, flowers, pebbles and shells strewn over open ground, the same every

@@ -112,7 +112,8 @@ func _process(_delta: float) -> void:
 func _build_region(pos: Vector2) -> void:
 	player.leave_boat()  # you arrive on foot at the new dock
 	for n in _region_nodes:
-		n.queue_free()
+		if is_instance_valid(n):  # gathered things are already gone
+			n.queue_free()
 	_region_nodes.clear()
 	var region := GameState.current_region
 
@@ -160,6 +161,8 @@ func _build_region(pos: Vector2) -> void:
 		add_child(camp)
 		_region_nodes.append(camp)
 
+	_add_places(map)
+
 	var market := MarketBoat.new()
 	market.position = map.market_position
 	add_child(market)
@@ -204,6 +207,59 @@ func _build_region(pos: Vector2) -> void:
 	player.global_position = start
 	player.set_camera_limits(map.pixel_rect)
 	player.snap_camera()
+
+
+## The inn, the building plots, ruins and things to gather.
+func _add_places(map: IslandMap) -> void:
+	var spots: Array = [[Home.Owner.INN, 0, map.inn_position]]
+	for i in map.neighbour_plots.size():
+		spots.append([Home.Owner.NEIGHBOUR, i, map.neighbour_plots[i]])
+	for i in map.your_plots.size():
+		spots.append([Home.Owner.YOU, i, map.your_plots[i]])
+	for spot: Array in spots:
+		var home := Home.new()
+		home.owner_kind = spot[0]
+		home.plot = spot[1]
+		home.region_id = map.region.id
+		home.position = spot[2]
+		add_child(home)
+		_region_nodes.append(home)
+	for i in map.ruin_positions.size():
+		var ruin := Ruin.new()
+		ruin.which = i
+		ruin.region_id = map.region.id
+		ruin.position = map.ruin_positions[i]
+		add_child(ruin)
+		_region_nodes.append(ruin)
+	# Things to gather, in the same places each day.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("forage/%s" % map.region.id)
+	var kinds: Array = Forage.KINDS.keys()
+	var blocked := map.blocked_rects()
+	var made := 0
+	for i in 900:
+		if made >= 36:
+			break
+		var at := map.pixel_rect.get_center() + Vector2(rng.randf_range(-540, 540), rng.randf_range(-400, 400))
+		if map.depth_at(at) != -1 or blocked.any(func(r: Rect2) -> bool: return r.has_point(at)):
+			continue
+		var kind: StringName = kinds[made % kinds.size()]
+		if kind in [&"shell", &"bottle"]:  # these wash up on the beach
+			var shore := false
+			for d: Vector2 in [Vector2(48, 0), Vector2(-48, 0), Vector2(0, 48), Vector2(0, -48)]:
+				shore = shore or map.depth_at(at + d) >= 0
+			if not shore:
+				continue
+		var thing := Forage.new()
+		thing.kind = kind
+		thing.id = "%s:%d" % [map.region.id, made]
+		thing.position = at.round()
+		made += 1
+		if Forage.picked(thing.id):
+			thing.free()
+			continue
+		add_child(thing)
+		_region_nodes.append(thing)
 
 
 # --- Rooms --------------------------------------------------------------------

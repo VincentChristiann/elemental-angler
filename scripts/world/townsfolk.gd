@@ -3,7 +3,7 @@ extends Node
 ## Fills an island with people: strollers, shore and boat fishers, the auction
 ## house, and every so often a thief.
 
-const STROLLERS := 3  # spread over a big island
+const STROLLERS := 6  # spread over a big island
 const SHORE_FISHERS := 2
 const BOAT_FISHERS := 1
 const THIEF_WAIT := Vector2(150.0, 300.0)  # seconds of free play between thieves
@@ -28,6 +28,7 @@ func populate(parent: Node) -> Array[Node]:
 	var rng := Town.rng_for(region, "people")
 	var taken: Array[Vector2] = [map.spawn_position, map.storehouse_position, map.boat_position, map.market_position]
 	taken.append_array(map.camp_positions)
+	taken.append_array(map.your_plots)
 
 	var house := AuctionHouse.new()
 	house.region_id = region

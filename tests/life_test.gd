@@ -15,6 +15,10 @@ func _frames(n: int) -> void:
 		await get_tree().process_frame
 
 
+func _live(group: String) -> Array:
+	return get_tree().get_nodes_in_group(group).filter(func(n: Node) -> bool: return not n.is_queued_for_deletion())
+
+
 func _ready() -> void:
 	SaveSystem.enabled = false
 	Settings.enabled = false
@@ -110,6 +114,79 @@ func _ready() -> void:
 	_check(mate.asleep() and mate.distracted() and mate.prompt_text().ends_with("asleep"), "islanders sleep at night")
 	mate.rob()
 	_check(Chatter.hearts(mate.id) == 0, "picking a pocket ends the friendship")
+
+	# --- the wild: ponds, ruins and things to gather
+	GameState.time_of_day = 0.4
+	var map := get_tree().get_nodes_in_group("island_map").back() as IslandMap
+	_check(map.pond_positions.size() == 2 and map.pond_positions.all(func(p: Vector2) -> bool: return map.depth_at(p) == 0),
+			"two freshwater ponds to fish")
+	var ruins := _live("ruin")
+	_check(ruins.size() == 3 and ruins.all(func(r: Node2D) -> bool: return map.depth_at(r.position) == -1), "three ruins on land")
+	var gems := GameState.gems
+	(ruins[0] as Ruin).interact(player)
+	(ruins[0] as Ruin).interact(player)
+	_check(GameState.gems == gems + 1, "a ruin's chest opens once")
+	var finds := _live("forage")
+	_check(finds.size() >= 25, "plenty to gather (%d)" % finds.size())
+	var wood := finds.filter(func(n: Forage) -> bool: return n.kind == &"driftwood")
+	var had := int(GameState.materials.get(&"driftwood", 0))
+	(wood[0] as Forage).interact(player)
+	_check(int(GameState.materials[&"driftwood"]) == had + 2 and Forage.picked((wood[0] as Forage).id), "driftwood goes in your hold")
+
+	# --- building and lodging
+	var homes := _live("home")
+	_check(homes.size() == 6, "an inn, three islanders' plots and two of yours")
+	var mine := homes.filter(func(h: Home) -> bool: return h.owner_kind == Home.Owner.YOU)[0] as Home
+	GameState.gold = 100
+	_check(not Housing.start(mine.region_id, mine.plot, Housing.LODGE), "a lodge costs coins and wood")
+	GameState.gold = 3000
+	GameState.materials[&"driftwood"] = 10
+	_check(Housing.start(mine.region_id, mine.plot, Housing.LODGE) and GameState.gold == 1500, "you start building a lodge")
+	_check(mine.stage() < 0.1 and Housing.days_left(Housing.at(mine.region_id, mine.plot)) == 3, "it takes three days")
+	GameState.advance_days(1.5)
+	_check(mine.stage() > 0.4 and mine.stage() < 1.0, "halfway, it is still a building site")
+	GameState.advance_days(1.6)
+	_check(mine.stage() >= 1.0, "after three days it stands")
+	var here := Housing.at(mine.region_id, mine.plot)
+	Inventory.add_record(CatchRecord.new(guppy, GameState.day))
+	_check(Housing.stock(here, Inventory.catches.back()) == 2, "a fish makes suppers")
+	GameState.advance_days(6.0)
+	Housing.settle(mine.region_id, mine.plot)
+	var till := int(here["till"])
+	_check(till > 0 and int(here["meals"]) == 0, "guests paid over six nights (%d coins)" % till)
+	Housing.settle(mine.region_id, mine.plot)
+	_check(int(here["till"]) == till, "and are only charged once a night")
+	var before := GameState.gold
+	_check(Housing.collect(here) == till and GameState.gold == before + till, "you collect the takings")
+	_check(Housing.neighbour_progress(0) >= 1.0 and Housing.neighbour_progress(2) >= 1.0, "islanders finish their houses too")
+
+	var rooms := main.hud.find_children("*", "HomeMenu", true, false)[0] as HomeMenu
+	var inn := homes.filter(func(h: Home) -> bool: return h.owner_kind == Home.Owner.INN)[0] as Home
+	GameState.gold = 100
+	GameState.energy = 20.0
+	inn.interact(player)
+	_check(rooms.visible, "the island lodge opens")
+	rooms._rent()
+	_check(GameState.gold == 100 - Housing.INN_PRICE and GameState.energy == Needs.MAX and Needs.has_bonus(&"rested"),
+			"a night costs %d and rests you fully" % Housing.INN_PRICE)
+	GameState.energy = 10.0
+	Needs.sleep(Needs.CAMP_ENERGY)
+	_check(GameState.energy == Needs.CAMP_ENERGY, "camping rests you less than a bed")
+
+	# --- and it is all still there after loading
+	SaveSystem.enabled = true
+	SaveSystem.save_path = "user://life_test_save.json"
+	here["till"] = 77
+	SaveSystem.save_game()
+	GameState.reset()
+	Inventory.reset()
+	_check(GameState.homes.is_empty() and GameState.ruins_found.is_empty(), "a new game has no houses")
+	_check(SaveSystem.load_game(), "the save loads")
+	var kept := Housing.at(mine.region_id, mine.plot)
+	_check(not kept.is_empty() and int(kept["till"]) == 77 and Housing.built(kept), "your lodge and its takings are saved")
+	_check(GameState.ruins_found.size() == 1 and Chatter.hearts(mate.id) == 0, "so are the ruins you searched")
+	SaveSystem.delete_save()
+	SaveSystem.enabled = false
 
 	print("RESULT: %s" % ("OK" if _failed == 0 else "%d FAILED" % _failed))
 	get_tree().quit(_failed)
