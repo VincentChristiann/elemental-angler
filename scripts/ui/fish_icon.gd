@@ -1,11 +1,37 @@
 class_name FishIcon
 extends Control
-## Placeholder fish portrait, tinted by element and framed by rarity.
-## Replace with the real 32x32 fish sprite once SpriteCook art exists.
+## Fish portrait framed by rarity: the species' 32x32 sprite when it exists,
+## otherwise a code-drawn placeholder tinted by element.
 
 var fish: FishData
 var variant: StringName = &"standard"
 var extra_element := -1
+
+
+static var _recolored: Dictionary = {}  # [texture, variant id] -> Texture2D
+
+
+## The variant's palette swap: each pixel keeps its light and shade and takes on
+## the variant colour (multiplying could never turn a blue fish gold or white).
+## The dark outline is left alone.
+static func recolored(tex: Texture2D, vd: VariantData) -> Texture2D:
+	if vd.tint.a <= 0.0:
+		return tex
+	var key := [tex, vd.id]
+	if not _recolored.has(key):
+		var img := tex.get_image()
+		img.convert(Image.FORMAT_RGBA8)
+		for y in img.get_height():
+			for x in img.get_width():
+				var c := img.get_pixel(x, y)
+				var lum := c.get_luminance()
+				if c.a == 0.0 or lum < 0.12:
+					continue
+				var k := 0.45 + lum * 0.9
+				var target := Color(minf(vd.tint.r * k, 1.0), minf(vd.tint.g * k, 1.0), minf(vd.tint.b * k, 1.0), c.a)
+				img.set_pixel(x, y, c.lerp(target, vd.tint.a))
+		_recolored[key] = ImageTexture.create_from_image(img)
+	return _recolored[key]
 
 
 func set_fish(f: FishData, p_variant: StringName = &"standard", p_extra := -1) -> void:
@@ -31,6 +57,14 @@ func _draw() -> void:
 	elif vd.tint.a > 0.0:
 		body = body.lerp(Color(vd.tint.r, vd.tint.g, vd.tint.b), vd.tint.a)
 	var origin := (size - s) / 2.0
+	var portrait := Art.texture("fish_%s_portrait" % fish.id)
+	if portrait != null:
+		if variant == &"prismatic":
+			draw_texture_rect(portrait, Rect2(origin, s), false, body.lightened(0.35))
+		else:
+			draw_texture_rect(recolored(portrait, vd), Rect2(origin, s), false)
+		draw_rect(Rect2(Vector2.ZERO, size), Rarity.color_of(fish.rarity), false, 1.0)
+		return
 	var pts := PackedVector2Array()
 	for p in [Vector2(0.08, 0.5), Vector2(0.28, 0.3), Vector2(0.58, 0.26), Vector2(0.78, 0.45),
 			Vector2(0.95, 0.22), Vector2(0.95, 0.78), Vector2(0.78, 0.55), Vector2(0.58, 0.74),

@@ -62,6 +62,7 @@
     {"name": "auctioneer_apprentice", "path": "characters/auctioneer_apprentice.png", "size": [40, 40], "frames": 1, "phase": 3, "id": "3ea6222e-3cae-4230-af14-e808f69a7ff4"},
     {"name": "auctioneer_journeyman", "path": "characters/auctioneer_journeyman.png", "size": [40, 40], "frames": 1, "phase": 3, "id": "be5f2ef0-9b8b-4710-8c3f-a85eea5a4c34"},
     {"name": "auctioneer_master", "path": "characters/auctioneer_master.png", "size": [40, 40], "frames": 1, "phase": 3, "id": "a692cff0-4a64-4711-a63e-59053e24271a"},
-    {"name": "auctioneer_legend", "path": "characters/auctioneer_legend.png", "size": [40, 40], "frames": 1, "phase": 3, "id": "745d8bf2-df11-4356-9c74-508a3e9e52c2"}
+    {"name": "auctioneer_legend", "path": "characters/auctioneer_legend.png", "size": [40, 40], "frames": 1, "phase": 3, "id": "745d8bf2-df11-4356-9c74-508a3e9e52c2"},
+    {"name": "fish_pearl_octopus_portrait", "path": "fish/fish_pearl_octopus_portrait.png", "size": [32, 32], "frames": 1, "phase": 2, "id": "52809ab0-3679-400b-b3e0-29ceb2ef39b4"}
   ]
 }
