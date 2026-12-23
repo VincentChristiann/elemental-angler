@@ -13,6 +13,7 @@ signal region_changed(region: RegionData)
 signal region_discovered(region: RegionData)
 signal shop_opened(shop: Node)
 signal travel_opened(boat: Node)
+signal storehouse_opened
 ## A sea event needs an answer: the UI shows it and calls resolve_sea_event.
 signal sea_event_started(event: SeaEventData)
 signal auction_finished(sale: AuctionSale)
@@ -124,6 +125,8 @@ var character: Dictionary = {}
 var visited_spots: Dictionary = {}
 ## Species ids you have caught at least once (first catches pay Gems).
 var species_caught: Dictionary = {}
+## Species id -> how many you have landed (counted since the storehouse was added).
+var catch_counts: Dictionary = {}
 ## Species whose aquarium-book entry is unlocked (you kept one for a day) and
 ## regions whose page reward was paid.
 var aquarium_unlocked: Dictionary = {}
@@ -213,6 +216,7 @@ func reset() -> void:
 	rod_parts.clear()
 	visited_spots.clear()
 	species_caught.clear()
+	catch_counts.clear()
 	aquarium_unlocked.clear()
 	aquarium_rewarded.clear()
 	next_variant = &"standard"
@@ -1024,6 +1028,7 @@ func collection_progress(species_id: StringName) -> int:
 
 ## Called when a catch lands: a species' first catch pays Gems.
 func note_catch(fish: FishData) -> void:
+	catch_counts[fish.id] = int(catch_counts.get(fish.id, 0)) + 1
 	if species_caught.has(fish.id):
 		return
 	species_caught[fish.id] = true

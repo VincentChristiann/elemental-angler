@@ -219,6 +219,13 @@ fish. **F** beside land or the dock steps you off and leaves the boat there;
 **F** on open water opens the travel menu to sail to another region. A faster
 boat rows faster. Saving while aboard brings you back to the dock.
 
+## Storehouse
+
+Press **F** at the chest beside each island's central landmark. All islands open
+the same store: a board of every species (with how many you have landed), a
+12-slot fish tank that ages fish like a basic shop tank, your rods and bait,
+and a tally of coins, gems, essence and materials.
+
 ## Sprite pipeline
 
 Real sprites arrive one asset at a time (see `docs/SPRITES.md`). Until a sprite

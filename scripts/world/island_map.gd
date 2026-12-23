@@ -85,6 +85,8 @@ const SHARED_DECOR: Array = [
 	["float", Vector2(5, 3), 0, Vector2.ZERO, true],
 	["rock", Vector2(-4.5, 3), 0, Vector2.ZERO, true],
 ]
+const LANDMARKS: Array[String] = ["prop_hut", "prop_volcano", "prop_stilt_hut", "prop_lighthouse",
+		"prop_igloo", "prop_obelisk"]
 const ROLES := {
 	&"mangrove_delta": {"landmark": "stilt_hut", "tree": "mangrove_tree", "rock": "mossy_rock", "spikes": "roots",
 			"small": "mushrooms", "pool": "bog_pool", "extra": "reeds", "bush": "fern", "lantern": "swamp_lantern",
@@ -110,6 +112,13 @@ var shop_position := Vector2.ZERO
 var shop_positions: Array[Vector2] = []
 ## Where the boat is moored: just past the end of the dock (room for a Galleon).
 var boat_position := Vector2.ZERO
+## Base of the central landmark, where the storehouse is.
+var storehouse_position: Vector2:
+	get:
+		for d in decorations():
+			if d["sprite"] in LANDMARKS:
+				return d["position"]
+		return _decor_position(Vector2(0, -8)).round()
 var pixel_rect := Rect2(Vector2.ZERO, Vector2(MAP_SIZE * TILE))
 
 var _decor: Array[Dictionary] = []

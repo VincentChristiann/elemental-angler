@@ -5,6 +5,10 @@ signal catch_added(record: CatchRecord)
 signal tanks_changed
 signal essence_changed(element: int, amount: int)
 
+## The storehouse tank: its shop_key and size. Fish keep like in a basic shop tank.
+const HOME_TANK := "home"
+const HOME_SLOTS := 12
+
 ## Fish you carry with you (6, plus the boat's tank slots). Full = you cannot
 ## cast until you sell or store.
 var carry_capacity: int:
@@ -69,6 +73,8 @@ func tank_used(key: String) -> int:
 
 
 func tank_capacity(key: String) -> int:
+	if key == HOME_TANK:
+		return HOME_SLOTS
 	var parts := key.split("#")
 	var st := GameState.shop_state(StringName(parts[0]), int(parts[1])) if parts.size() == 2 else null
 	return st.tank_capacity() if st != null else ShopState.TANK_SLOTS[0]

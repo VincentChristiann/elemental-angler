@@ -125,6 +125,11 @@ func _build_region(pos: Vector2) -> void:
 			add_child(prop)
 			_region_nodes.append(prop)
 
+	var store := Storehouse.new()
+	store.position = map.storehouse_position
+	add_child(store)
+	_region_nodes.append(store)
+
 	var boat := Boat.new()
 	boat.position = map.boat_position
 	add_child(boat)

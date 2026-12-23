@@ -12,6 +12,7 @@ var _travel_menu: TravelMenu
 var _pause_menu: PauseMenu
 var _attune_menu: AttunementMenu
 var _collection_menu: CollectionMenu
+var _storehouse_menu: StorehouseMenu
 var _skill_menu: SkillMenu
 var _quest_menu: QuestMenu
 var _options_menu: OptionsMenu
@@ -91,6 +92,8 @@ func _ready() -> void:
 	_root.add_child(_attune_menu)
 	_collection_menu = CollectionMenu.new()
 	_root.add_child(_collection_menu)
+	_storehouse_menu = StorehouseMenu.new()
+	_root.add_child(_storehouse_menu)
 	_skill_menu = SkillMenu.new()
 	_root.add_child(_skill_menu)
 	_quest_menu = QuestMenu.new()
@@ -109,6 +112,7 @@ func _ready() -> void:
 	GameState.travel_opened.connect(func(boat: Node) -> void:
 		_travel_menu.open(boat)
 		tip_once("boat"))
+	GameState.storehouse_opened.connect(_storehouse_menu.open)
 	GameState.shop_opened.connect(func(shop: Node) -> void:
 		_shop_menu.open(shop as Shop)
 		# Each visit teaches the next shop lesson until all have been shown.

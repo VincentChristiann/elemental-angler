@@ -136,6 +136,7 @@ func save_game() -> bool:
 		"aquarium_unlocked": GameState.aquarium_unlocked.keys().map(func(k: StringName) -> String: return String(k)),
 		"aquarium_rewarded": GameState.aquarium_rewarded.map(func(k: StringName) -> String: return String(k)),
 		"species_caught": GameState.species_caught.keys().map(func(k: StringName) -> String: return String(k)),
+		"catch_counts": GameState.catch_counts,
 		"essence": essence,
 	}
 	var player := get_tree().get_first_node_in_group("player") as Node2D
@@ -319,6 +320,9 @@ func load_game() -> bool:
 	GameState.aquarium_rewarded.clear()
 	for k in d.get("aquarium_rewarded", []):
 		GameState.aquarium_rewarded.append(StringName(str(k)))
+	GameState.catch_counts.clear()
+	for k in d.get("catch_counts", {}):
+		GameState.catch_counts[StringName(str(k))] = int(d["catch_counts"][k])
 	GameState.species_caught.clear()
 	for k in d.get("species_caught", []):
 		GameState.species_caught[StringName(str(k))] = true
