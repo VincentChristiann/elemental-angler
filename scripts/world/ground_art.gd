@@ -42,6 +42,7 @@ func _draw() -> void:
 	_water_edge()
 	_dual_grid(Art.texture("tileset_%s_sand" % id), [IslandMap.Tile.SAND, IslandMap.Tile.GRASS])
 	_dual_grid(Art.texture("tileset_%s_grass" % id), [IslandMap.Tile.GRASS])
+	_details()
 	var dock := Art.texture("tileset_%s_dock" % id)
 	for y in IslandMap.MAP_SIZE.y:
 		for x in IslandMap.MAP_SIZE.x:
@@ -113,3 +114,56 @@ func _dual_grid(atlas: Texture2D, filled: Array) -> void:
 			var frame := FRAME_BY_MASK[mask]
 			draw_texture_rect_region(atlas, Rect2(x * TILE - TILE / 2.0, y * TILE - TILE / 2.0, TILE, TILE),
 					Rect2((frame % 4) * TILE, (frame / 4) * TILE, TILE, TILE))
+
+
+## Per region: blade colour, two flower colours and a stone colour.
+const DETAIL := {
+	&"coral_isles": ["#2f7a34", "#f4f4f8", "#ff8ac0", "#a89a84"],
+	&"ember_coast": ["#7a3a24", "#ffb04a", "#e8573a", "#54485a"],
+	&"mangrove_delta": ["#2c5a24", "#d8e86a", "#b890e8", "#6a6650"],
+	&"storm_archipelago": ["#2a4a54", "#8fe3f0", "#f5d93a", "#8a90a4"],
+	&"glacier_shelf": ["#8ab8d8", "#ffffff", "#8fe3f0", "#a8c0d4"],
+	&"midnight_trench": ["#5a3a8a", "#c06aff", "#5affc8", "#4a3a70"],
+}
+
+
+## Tufts, flowers, pebbles and shells strewn over open ground, the same every
+## visit. Only on cells with the same ground all round, so no edge is crossed.
+func _details() -> void:
+	var colours: Array = DETAIL.get(map.region.id, DETAIL[&"coral_isles"])
+	var blade := Color(colours[0])
+	var stone := Color(colours[3])
+	for y in range(1, IslandMap.MAP_SIZE.y - 1):
+		for x in range(1, IslandMap.MAP_SIZE.x - 1):
+			var cell := Vector2i(x, y)
+			var ground := map.tile_at(cell)
+			if ground != IslandMap.Tile.GRASS and ground != IslandMap.Tile.SAND:
+				continue
+			if [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].any(
+					func(d: Vector2i) -> bool: return map.tile_at(cell + d) != ground):
+				continue
+			var h := absi(hash(Vector3i(x, y, map.region.island_seed)))
+			var at := Vector2(x * TILE + 2 + (h >> 4) % 10, y * TILE + 3 + (h >> 9) % 9)
+			var pick := h % 100
+			if ground == IslandMap.Tile.GRASS:
+				if pick < 22:  # a tuft of blades
+					for blade_x: int in [0, 2, 4]:
+						var tall := 4 if blade_x == 2 else 3
+						draw_rect(Rect2(at + Vector2(blade_x, 4 - tall), Vector2(1, tall)), blade)
+						draw_rect(Rect2(at + Vector2(blade_x, 4 - tall), Vector2(1, 1)), blade.lightened(0.45))
+				elif pick < 32:  # a little clump of flowers
+					var petal := Color(colours[1 + (h >> 14) % 2])
+					for off: Vector2 in [Vector2.ZERO, Vector2(5, 3)]:
+						draw_rect(Rect2(at + off + Vector2(0, 2), Vector2(1, 3)), blade)
+						draw_rect(Rect2(at + off + Vector2(-1, 0), Vector2(3, 1)), petal)
+						draw_rect(Rect2(at + off + Vector2(0, -1), Vector2(1, 3)), petal)
+						draw_rect(Rect2(at + off, Vector2(1, 1)), Color("#f5d93a"))
+			elif pick < 9:  # pebbles
+				draw_rect(Rect2(at, Vector2(3, 2)), stone)
+				draw_rect(Rect2(at, Vector2(2, 1)), stone.lightened(0.35))
+				draw_rect(Rect2(at + Vector2(5, 2), Vector2(2, 1)), stone.darkened(0.25))
+			elif pick < 13:  # a shell
+				var shell := Color(colours[2]).lightened(0.35)
+				draw_rect(Rect2(at + Vector2(1, 0), Vector2(2, 1)), shell)
+				draw_rect(Rect2(at + Vector2(0, 1), Vector2(4, 1)), shell)
+				draw_rect(Rect2(at + Vector2(1, 2), Vector2(2, 1)), shell.darkened(0.3))

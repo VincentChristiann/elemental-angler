@@ -39,17 +39,14 @@ var player: Player
 func populate(world: Node) -> Array[Node]:
 	var made: Array[Node] = []
 	var roster: Dictionary = ROSTER.get(map.region.id, ROSTER[&"coral_isles"])
-	var species: Array[FishData] = []
-	for f in FishDatabase.all():
-		if map.region.id in f.region_ids and f.rarity < Rarity.Type.MYTHIC:
-			for i in maxi(1, 3 - int(f.rarity)):  # common fish are seen more often
-				species.append(f)
+	var species := _school(FISH_COUNT)
 	var near := FISH_COUNT * 2 / 3
 	for i in FISH_COUNT:
-		if species.is_empty():
+		if i >= species.size():
 			break
 		var fish := Swimmer.new()
-		fish.sprite = "fish_%s_portrait" % species[i % species.size()].id
+		fish.species = species[i]
+		fish.sprite = "fish_%s_portrait" % species[i].id
 		fish.is_fish = true
 		# Most stay around the island, the rest are out at sea.
 		fish.around = map.spawn_position + Vector2(0, -60)
@@ -86,6 +83,34 @@ func populate(world: Node) -> Array[Node]:
 	return made
 
 
+## Which fish are in the water: one of every species of this region, and the
+## rest drawn by rarity, so the rare ones stay a sight worth chasing.
+func _school(count: int) -> Array[FishData]:
+	var pool: Array[FishData] = []
+	var per_rarity := {}
+	for f in FishDatabase.all():
+		if map.region.id in f.region_ids and f.rarity < Rarity.Type.MYTHIC:
+			pool.append(f)
+			per_rarity[f.rarity] = int(per_rarity.get(f.rarity, 0)) + 1
+	var out: Array[FishData] = []
+	if pool.is_empty():
+		return out
+	out.assign(pool)
+	var share: Array[float] = [60.0, 26.0, 9.0, 4.0, 1.5]
+	var total := 0.0
+	for f in pool:
+		total += share[f.rarity] / per_rarity[f.rarity]
+	while out.size() < count:
+		var roll := randf() * total
+		for f in pool:
+			roll -= share[f.rarity] / per_rarity[f.rarity]
+			if roll <= 0.0:
+				out.append(f)
+				break
+	out.shuffle()
+	return out
+
+
 ## Shared by the three kinds: a two-frame sprite that shows only when in use.
 class Critter extends Node2D:
 	var map: IslandMap
@@ -109,6 +134,7 @@ class Critter extends Node2D:
 class Swimmer extends Critter:
 	var kind: StringName
 	var is_fish := false
+	var species: FishData  ## what you would be casting at
 	var around := Vector2.ZERO
 	var reach := Vector2(300, 200)
 	var _vel := Vector2.ZERO
@@ -122,6 +148,8 @@ class Swimmer extends Critter:
 
 	func _ready() -> void:
 		z_index = -1  # above the sea, below boats and the player
+		if is_fish:
+			add_to_group("sea_fish")
 		_vel = Vector2.from_angle(randf() * TAU) * _speed()
 		for i in 60:
 			position = around + Vector2(randf_range(-reach.x, reach.x), randf_range(-reach.y, reach.y))

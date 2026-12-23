@@ -27,6 +27,7 @@ var _top_label: Label
 var _prompt: Label
 const PROMPT_BOTTOM := 262.0
 var _notice: Label
+var _minimap: Minimap
 var _notice_t := 0.0
 var _meters: FishingMeters
 
@@ -74,6 +75,8 @@ func _ready() -> void:
 
 	_build_popup()
 	_build_list()
+	_minimap = Minimap.new()
+	_root.add_child(_minimap)
 	_shop_menu = ShopMenu.new()
 	_root.add_child(_shop_menu)
 	_travel_menu = TravelMenu.new()
@@ -190,6 +193,7 @@ func bind(player: Player) -> void:
 	_player = player
 	var fisher := player.fishing
 	_fisher = fisher
+	_minimap.player = player
 	_tutorial.bind(player)
 	_meters.fisher = fisher
 	fisher.notice.connect(show_notice)
@@ -258,6 +262,8 @@ func _process(delta: float) -> void:
 	if _fisher != null:
 		_set_prompt(_prompt_text())
 		_fisher.input_locked = _list.visible or GameState.modal_open or _player.indoors != null
+		# The reel bars, the tank list and the catch popup share the radar's space.
+		_minimap.blocked = _list.visible or _popup.visible or _fisher.state == FishingController.State.REELING
 
 
 func _prompt_text() -> String:

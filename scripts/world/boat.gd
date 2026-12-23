@@ -18,6 +18,7 @@ var heading := Vector2.RIGHT
 
 func _ready() -> void:
 	add_to_group("interactable")
+	add_to_group("boat")
 	GameState.equipment_changed.connect(queue_redraw)
 
 

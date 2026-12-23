@@ -119,5 +119,22 @@ func _ready() -> void:
 		await _frames(3)
 		_check(ring.passable(), "you can always walk back out")
 
+	# --- radar
+	var mini := get_tree().get_first_node_in_group("minimap") as Minimap
+	await _frames(5)
+	var dots := mini.fish_dots()
+	_check(mini.visible and dots.size() > 20, "the radar shows the swimming fish")
+	var rarities := {}
+	for dot in dots:
+		rarities[dot["rarity"]] = true
+	_check(rarities.size() >= 3, "rare fish are on it in their own colours")
+	_check(dots.any(func(d: Dictionary) -> bool: return not d["catchable"]), "fish beyond your rod are marked")
+	mini.cycle()
+	_check(mini.zoom() == 2.0, "N enlarges it")
+	mini.cycle()
+	await _frames(2)
+	_check(not mini.visible, "and hides it")
+	mini.cycle()
+
 	print("RESULT: %s" % ("OK" if _failed == 0 else "%d FAILED" % _failed))
 	get_tree().quit(_failed)

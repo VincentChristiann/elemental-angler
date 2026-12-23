@@ -20,6 +20,8 @@ const MIN_CAST := 28.0
 const MAX_CAST := 150.0
 const CHARGE_TIME := 1.4
 const FLIGHT_TIME := 0.35
+const SIGHT_RADIUS := 28.0  # casting this close to a swimming fish...
+const SIGHTED_MULT := 3.0    # ...makes that species this much likelier to bite
 const WAIT_MIN := 2.0
 const WAIT_MAX := 6.0
 const RESULT_TIME := 0.8
@@ -310,6 +312,18 @@ func origin_bite_mult(f: FishData) -> float:
 
 ## Weighted draw: each rarity keeps its GDD drop weight (split between the
 ## fish of that rarity), then deeper water shifts weight toward rarer fish.
+## Species swimming close to where the line landed.
+func sighted_species() -> Array[StringName]:
+	var out: Array[StringName] = []
+	if not is_inside_tree() or state == State.IDLE:
+		return out
+	for n in get_tree().get_nodes_in_group("sea_fish"):
+		var fish := n as Wildlife.Swimmer
+		if fish != null and fish.species != null and fish.visible and fish.position.distance_to(_target) <= SIGHT_RADIUS:
+			out.append(fish.species.id)
+	return out
+
+
 func pick_fish(water_depth: int) -> FishData:
 	var pool: Array[FishData] = []
 	for f in FishDatabase.for_region(GameState.current_region.id, Rarity.Type.MYTHIC):
@@ -326,6 +340,7 @@ func pick_fish(water_depth: int) -> FishData:
 	var per_rarity: Dictionary = {}
 	for f in pool:
 		per_rarity[f.rarity] = int(per_rarity.get(f.rarity, 0)) + 1
+	var seen := sighted_species()
 	var weights: Array[float] = []
 	var total := 0.0
 	for f in pool:
@@ -347,6 +362,8 @@ func pick_fish(water_depth: int) -> FishData:
 				w *= 1.5
 			if current_spot.has_debuff() and f.rarity >= Rarity.Type.RARE:
 				w *= 1.5  # risky spots pay off: +50% weight for Rare and above
+		if f.id in seen:
+			w *= SIGHTED_MULT
 		weights.append(w)
 		total += w
 	var roll := randf() * total

@@ -16,6 +16,7 @@ const REMAPPABLE := {
 	&"cycle_bait": "Cycle bait",
 	&"journal": "Journal",
 	&"power": "Travel power (Ice Path)",
+	&"minimap": "Minimap size",
 	&"skills": "Skills",
 	&"world_map": "World map",
 }
