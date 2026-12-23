@@ -154,6 +154,12 @@ func _build_region(pos: Vector2) -> void:
 	add_child(boat)
 	_region_nodes.append(boat)
 
+	for at in map.camp_positions:
+		var camp := Camp.new()
+		camp.position = at
+		add_child(camp)
+		_region_nodes.append(camp)
+
 	var market := MarketBoat.new()
 	market.position = map.market_position
 	add_child(market)

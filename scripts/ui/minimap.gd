@@ -131,6 +131,8 @@ func _places(centre: Vector2) -> void:
 			marks.append([_map.shop_positions[slot], PixelSkin.GOLD])
 	for n in get_tree().get_nodes_in_group("auction_house"):
 		marks.append([(n as Node2D).position, Color("#c06aff")])
+	for n in get_tree().get_nodes_in_group("camp"):
+		marks.append([(n as Node2D).position, Color("#ff9a3a")])
 	for n in get_tree().get_nodes_in_group("boat"):
 		marks.append([(n as Node2D).global_position, Color("#8fe3f0")])
 	for mark: Array in marks:

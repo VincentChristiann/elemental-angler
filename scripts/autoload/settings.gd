@@ -17,6 +17,7 @@ const REMAPPABLE := {
 	&"journal": "Journal",
 	&"power": "Travel power (Ice Path)",
 	&"minimap": "Minimap size",
+	&"run": "Run (hold)",
 	&"skills": "Skills",
 	&"world_map": "World map",
 }

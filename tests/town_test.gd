@@ -98,7 +98,7 @@ func _ready() -> void:
 	Town.rob(mark.id, mark.who, mark.region_id, false, 0.0)
 	_check(Inventory.carried_count() > carried or GameState.gold > before, "getting away with it pays")
 	await _wait(2)
-	_check(not mark.is_in_group("interactable"), "once a day each")
+	_check(mark.robbed(), "once a day each")
 	before = GameState.gold
 	Town.rob("x", "Someone", &"coral_isles", false, 0.99)
 	_check(GameState.gold < before and Town.is_banned(&"coral_isles"), "getting caught costs a fine and the auction")
@@ -113,7 +113,7 @@ func _ready() -> void:
 	player.board(boats[0], true)
 	player.global_position = other.global_position + Vector2(34, 0)
 	await _wait(2)
-	_check(player.interact_prompt().begins_with("Steal from %s" % other.who), "you can rob a boat you row up to")
+	_check(player.interact_prompt().contains(other.who), "you can talk to a boat fisher you row up to")
 	player.leave_boat()
 
 	# --- The thief

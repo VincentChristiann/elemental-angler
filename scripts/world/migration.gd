@@ -25,7 +25,7 @@ func _ready() -> void:
 func begin() -> bool:
 	for i in 80:
 		var a := randf() * TAU
-		var at := map.pixel_rect.get_center() + Vector2.from_angle(a) * randf_range(190.0, 260.0)
+		var at := map.pixel_rect.get_center() + Vector2.from_angle(a) * randf_range(520.0, 660.0)
 		if not map.pixel_rect.grow(-48.0).has_point(at) or map.depth_at(at) != 1:
 			continue
 		position = at

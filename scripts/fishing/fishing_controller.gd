@@ -111,7 +111,7 @@ func _ready() -> void:
 ## Half-width of the reel safe zone, widened by the equipped rod. Toxic fish
 ## poison the line: the zone shrinks to 55% over the course of the fight.
 func zone_half() -> float:
-	var h := (ZONE_HALF + GameState.rod.zone_bonus) * Progress.zone_mult() * GameState.difficulty_zone_mult() * Settings.zone_scale
+	var h := (ZONE_HALF + GameState.rod.zone_bonus) * Progress.zone_mult() * GameState.difficulty_zone_mult() * Settings.zone_scale * Needs.zone_mult()
 	if debuff_id == &"toxic_air":
 		h *= 0.85
 	if Sea.storming():

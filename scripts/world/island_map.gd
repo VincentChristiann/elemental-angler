@@ -8,8 +8,9 @@ extends Node2D
 enum Tile { DEEP, SHALLOW, SAND, GRASS, DOCK }
 
 const TILE := 16
-const MAP_SIZE := Vector2i(80, 60)  # plenty of open sea around the island
-const DOCK_X := 40
+const MAP_SIZE := Vector2i(160, 120)  # a big island with plenty of open sea round it
+const ISLAND_RADIUS := 24.0           # tiles, before the coastline's wobble
+const DOCK_X := 80
 const DOCK_LENGTH := 7
 const WATER_FRAMES := 4
 ## Coral Isles decorations: sprite, offset in tiles from the dock's first tile,
@@ -121,6 +122,8 @@ var storehouse_position: Vector2:
 			if d["sprite"] in LANDMARKS:
 				return d["position"]
 		return _decor_position(Vector2(0, -8)).round()
+## Camps to sleep, cook and eat at: one by the village, one across the island.
+var camp_positions: Array[Vector2] = []
 var extra_blocked: Array[Rect2] = []  ## ground others have taken (lava)
 var pixel_rect := Rect2(Vector2.ZERO, Vector2(MAP_SIZE * TILE))
 
@@ -135,6 +138,7 @@ func _ready() -> void:
 		region = GameState.current_region
 	add_to_group("island_map")
 	_generate_layout()
+	_place_camps()
 	layer = TileMapLayer.new()
 	layer.tile_set = _build_tileset()
 	add_child(layer)
@@ -166,7 +170,87 @@ func decorations() -> Array[Dictionary]:
 			continue
 		var sprite: String = d[0] if roles.is_empty() else "prop_%s" % roles[d[0]]
 		_decor.append({"sprite": sprite, "position": _decor_position(off).round(), "solid": d[3], "flat": d[4]})
+	_scatter()
 	return _decor
+
+
+func _place_camps() -> void:
+	var middle := Vector2(MAP_SIZE) / 2.0 * TILE
+	camp_positions = [_land_near(_decor_position(Vector2(-14, -9))), _land_near(middle + Vector2(-90, -230))]
+
+
+## The first spot at or around `at` with dry ground all round a camp.
+func _land_near(at: Vector2) -> Vector2:
+	for ring in 40:
+		for i in maxi(1, ring * 6):
+			var p := at + Vector2.from_angle(TAU * i / maxf(1.0, ring * 6.0)) * ring * 8.0
+			var clear := true
+			for off: Vector2i in [Vector2i(-3, -2), Vector2i(3, -2), Vector2i(-3, 1), Vector2i(3, 1), Vector2i(0, 0)]:
+				var cell := Vector2i(p / TILE) + off
+				clear = clear and tile_at(cell) in [Tile.SAND, Tile.GRASS]
+			# Out in the open: nothing hand-placed or for sale crowding it.
+			for d: Array in DECOR.get(region.id, SHARED_DECOR):
+				clear = clear and p.distance_to(_decor_position(d[1])) > 56.0
+			for shop in shop_positions:
+				clear = clear and p.distance_to(shop) > 80.0
+			if clear:
+				return p.round()
+	return at.round()
+
+
+## Trees, rocks and bushes over the rest of the island, the same every visit.
+## The village by the dock, the camps and the middle of each clearing stay open.
+func _scatter() -> void:
+	var kinds: Array = []  # [sprite, solid base, drawn flat, weight]
+	var roles: Dictionary = ROLES.get(region.id, {})
+	if not roles.is_empty():
+		kinds = [["prop_%s" % roles["tree"], Vector2(10, 5), false, 40], ["prop_%s" % roles["rock"], Vector2(14, 8), false, 14],
+				["prop_%s" % roles["bush"], Vector2.ZERO, false, 24], ["prop_%s" % roles["small"], Vector2.ZERO, false, 14],
+				["prop_%s" % roles["log"], Vector2.ZERO, false, 8]]
+	elif region.id == &"ember_coast":
+		kinds = [["prop_deadtree", Vector2(10, 5), false, 36], ["prop_lava_rock", Vector2(14, 8), false, 16],
+				["prop_obsidian", Vector2(12, 6), false, 14], ["prop_deadbush", Vector2.ZERO, false, 24], ["prop_bones", Vector2.ZERO, true, 10]]
+	else:
+		kinds = [["prop_palm", Vector2(8, 5), false, 40], ["prop_rock", Vector2(12, 6), false, 12],
+				["prop_bush", Vector2.ZERO, false, 30], ["prop_boulders", Vector2(16, 8), false, 6], ["prop_shells", Vector2.ZERO, true, 12]]
+	var total := 0
+	for k: Array in kinds:
+		total += int(k[3])
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("scatter/%s/%d" % [region.id, region.island_seed])
+	var village := Rect2(spawn_position + Vector2(-190, -260), Vector2(380, 300))
+	var placed: Array[Vector2] = []
+	for d in _decor:
+		placed.append(d["position"])
+	var middle := Vector2(MAP_SIZE) / 2.0 * TILE
+	var span := (ISLAND_RADIUS + 3.0) * TILE
+	var count := 0
+	for attempt in 1400:
+		if count >= 110:
+			break
+		var at := (middle + Vector2(rng.randf_range(-span * 1.35, span * 1.35), rng.randf_range(-span, span))).round()
+		var roll := rng.randi_range(0, total - 1)
+		if village.has_point(at) or depth_at_cell(at) != -1:
+			continue
+		if depth_at_cell(at + Vector2(-14, 2)) != -1 or depth_at_cell(at + Vector2(14, 2)) != -1:
+			continue
+		# Nothing on a camp, or tall enough in front of one to hide it.
+		if camp_positions.any(func(c: Vector2) -> bool: return at.distance_to(c) < 64.0 or Rect2(c + Vector2(-56, -30), Vector2(112, 110)).has_point(at)) \
+				or placed.any(func(q: Vector2) -> bool: return at.distance_to(q) < 44.0):
+			continue
+		for k: Array in kinds:
+			roll -= int(k[3])
+			if roll < 0:
+				_decor.append({"sprite": k[0], "position": at, "solid": k[1], "flat": k[2]})
+				break
+		placed.append(at)
+		count += 1
+
+
+## depth_at from the layout alone (usable before the tiles are laid).
+func depth_at_cell(world: Vector2) -> int:
+	var t := tile_at(Vector2i(world / TILE))
+	return 1 if t == Tile.DEEP else 0 if t == Tile.SHALLOW else -1
 
 
 func _decor_position(off: Vector2) -> Vector2:
@@ -207,6 +291,8 @@ func blocked_rects() -> Array[Rect2]:
 			out.append(Rect2((d["position"] as Vector2) + Vector2(-solid.x / 2.0, -solid.y), solid).grow(5.0))
 	for p in shop_positions:  # building plots
 		out.append(Rect2(p + Vector2(-28, -18), Vector2(56, 22)))
+	for p in camp_positions:
+		out.append(Rect2(p + Vector2(-30, -20), Vector2(60, 28)))
 	out.append_array(extra_blocked)
 	return out
 
@@ -233,7 +319,8 @@ func _generate_layout() -> void:
 			var off := Vector2(x, y) + Vector2(0.5, 0.5) - center
 			var d := Vector2(off.x / 1.35, off.y).length()
 			var a := off.angle()
-			var radius := 8.0 + 1.4 * sin(3.0 * a + seed_a) + 0.9 * sin(5.0 * a + 1.0 + seed_b)
+			var radius := ISLAND_RADIUS + 2.8 * sin(3.0 * a + seed_a) + 1.8 * sin(5.0 * a + 1.0 + seed_b) \
+					+ 0.8 * sin(9.0 * a + seed_a * 0.5)
 			var t := Tile.DEEP
 			if d < radius - 2.5:
 				t = Tile.GRASS
@@ -247,6 +334,7 @@ func _generate_layout() -> void:
 	var shore_y := MAP_SIZE.y / 2
 	while int(_grid[Vector2i(DOCK_X, shore_y)]) in [Tile.GRASS, Tile.SAND]:
 		shore_y += 1
+	_level_village(shore_y)
 	for i in DOCK_LENGTH:
 		_grid[Vector2i(DOCK_X - 1, shore_y + i)] = Tile.DOCK
 		_grid[Vector2i(DOCK_X, shore_y + i)] = Tile.DOCK
@@ -261,6 +349,23 @@ func _generate_layout() -> void:
 		Vector2((DOCK_X - 5) * TILE + TILE / 2.0, (shore_y - 8) * TILE + TILE),
 		Vector2((DOCK_X + 5) * TILE + TILE / 2.0, (shore_y - 8) * TILE + TILE),
 	]
+
+
+## The coast may curve, but the village behind the dock is always dry, with
+## shallows round whatever had to be filled in.
+func _level_village(shore_y: int) -> void:
+	var filled: Array[Vector2i] = []
+	for y in range(shore_y - 11, shore_y):
+		for x in range(DOCK_X - 9, DOCK_X + 10):
+			var cell := Vector2i(x, y)
+			if int(_grid[cell]) in [Tile.DEEP, Tile.SHALLOW]:
+				_grid[cell] = Tile.SAND
+				filled.append(cell)
+	for cell in filled:
+		for y in range(-3, 4):
+			for x in range(-3, 4):
+				if int(_grid[cell + Vector2i(x, y)]) == Tile.DEEP:
+					_grid[cell + Vector2i(x, y)] = Tile.SHALLOW
 
 
 # --- Placeholder tileset -----------------------------------------------------

@@ -38,8 +38,13 @@ func _ready() -> void:
 	_grid.update()
 	for y in IslandMap.MAP_SIZE.y:
 		for x in IslandMap.MAP_SIZE.x:
-			if not _dry(_grid.get_point_position(Vector2i(x, y))):
+			if map.depth_at(_grid.get_point_position(Vector2i(x, y))) != -1:
 				_grid.set_point_solid(Vector2i(x, y))
+	for r in blocked:
+		var from := Vector2i((r.position / IslandMap.TILE - Vector2(0.5, 0.5)).ceil())
+		var to := Vector2i((r.end / IslandMap.TILE - Vector2(0.5, 0.5)).floor())
+		if to.x >= from.x and to.y >= from.y:
+			_grid.fill_solid_region(Rect2i(from, to - from + Vector2i.ONE))
 	GameState.notice.emit("A thief is creeping up on you! Press [F] near them.")
 	Audio.play(&"warn")
 

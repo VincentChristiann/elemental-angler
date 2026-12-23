@@ -12,6 +12,7 @@ const FRAME_BY_MASK: Array[int] = [-1, 15, 8, 9, 0, 11, 14, 7, 13, 4, 1, 10, 3, 
 
 var map: IslandMap
 var _wave := -1
+var _view := Rect2i()  # the map cells on screen, with a margin
 var _edge: Texture2D  # rounded shallow/deep pieces: x = mask, y = wave frame
 
 
@@ -25,9 +26,20 @@ static func has_art(region_id: StringName) -> bool:
 
 func _process(_delta: float) -> void:
 	var f := int(Time.get_ticks_msec() / 250) % IslandMap.WATER_FRAMES
-	if f != _wave:
+	var view := _visible_cells()
+	if f != _wave or view != _view:
 		_wave = f
+		_view = view
 		queue_redraw()
+
+
+## The map cells the camera can see, rounded out to blocks of four so that
+## walking only redraws now and then.
+func _visible_cells() -> Rect2i:
+	var screen := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
+	var from := Vector2i((screen.position / TILE / 4.0).floor()) * 4 - Vector2i(4, 4)
+	var to := Vector2i((screen.end / TILE / 4.0).ceil()) * 4 + Vector2i(4, 4)
+	return Rect2i(from, to - from).intersection(Rect2i(Vector2i.ZERO, IslandMap.MAP_SIZE))
 
 
 func _draw() -> void:
@@ -35,8 +47,8 @@ func _draw() -> void:
 	if not has_art(id):
 		return
 	var water := Rect2(int(IslandMap.Tile.SHALLOW) * TILE, maxi(_wave, 0) * TILE, TILE, TILE)
-	for y in IslandMap.MAP_SIZE.y:
-		for x in IslandMap.MAP_SIZE.x:
+	for y in range(_view.position.y, _view.end.y):
+		for x in range(_view.position.x, _view.end.x):
 			if map.tile_at(Vector2i(x, y)) != IslandMap.Tile.DEEP:
 				draw_texture_rect_region(map.atlas, Rect2(x * TILE, y * TILE, TILE, TILE), water)
 	_water_edge()
@@ -44,8 +56,8 @@ func _draw() -> void:
 	_dual_grid(Art.texture("tileset_%s_grass" % id), [IslandMap.Tile.GRASS])
 	_details()
 	var dock := Art.texture("tileset_%s_dock" % id)
-	for y in IslandMap.MAP_SIZE.y:
-		for x in IslandMap.MAP_SIZE.x:
+	for y in range(_view.position.y, _view.end.y):
+		for x in range(_view.position.x, _view.end.x):
 			if dock != null and map.tile_at(Vector2i(x, y)) == IslandMap.Tile.DOCK:
 				var from := Rect2((x - IslandMap.DOCK_X + 1) * TILE, (y % 2) * TILE, TILE, TILE)
 				draw_texture_rect_region(dock, Rect2(x * TILE, y * TILE, TILE, TILE), from)
@@ -61,8 +73,8 @@ func _draw() -> void:
 func _water_edge() -> void:
 	if _edge == null:
 		_edge = _build_edge()
-	for y in IslandMap.MAP_SIZE.y + 1:
-		for x in IslandMap.MAP_SIZE.x + 1:
+	for y in range(_view.position.y, _view.end.y + 1):
+		for x in range(_view.position.x, _view.end.x + 1):
 			var mask := 0
 			for bit: Array in [[1, -1, -1], [2, 0, -1], [4, -1, 0], [8, 0, 0]]:
 				if _is_shallow(Vector2i(x + bit[1], y + bit[2])):
@@ -103,8 +115,8 @@ func _build_edge() -> Texture2D:
 func _dual_grid(atlas: Texture2D, filled: Array) -> void:
 	if atlas == null:
 		return
-	for y in IslandMap.MAP_SIZE.y + 1:
-		for x in IslandMap.MAP_SIZE.x + 1:
+	for y in range(_view.position.y, _view.end.y + 1):
+		for x in range(_view.position.x, _view.end.x + 1):
 			var mask := 0
 			for bit: Array in [[1, -1, -1], [2, 0, -1], [4, -1, 0], [8, 0, 0]]:
 				if map.tile_at(Vector2i(x + bit[1], y + bit[2])) in filled:
@@ -133,8 +145,8 @@ func _details() -> void:
 	var colours: Array = DETAIL.get(map.region.id, DETAIL[&"coral_isles"])
 	var blade := Color(colours[0])
 	var stone := Color(colours[3])
-	for y in range(1, IslandMap.MAP_SIZE.y - 1):
-		for x in range(1, IslandMap.MAP_SIZE.x - 1):
+	for y in range(maxi(1, _view.position.y), mini(IslandMap.MAP_SIZE.y - 1, _view.end.y)):
+		for x in range(maxi(1, _view.position.x), mini(IslandMap.MAP_SIZE.x - 1, _view.end.x)):
 			var cell := Vector2i(x, y)
 			var ground := map.tile_at(cell)
 			if ground != IslandMap.Tile.GRASS and ground != IslandMap.Tile.SAND:

@@ -114,6 +114,9 @@ func save_game() -> bool:
 		"tips_seen": GameState.tips_seen,
 		"character": GameState.character,
 		"town": GameState.town,
+		"energy": GameState.energy,
+		"meal": [String(GameState.meal_bonus), GameState.meal_until],
+		"friends": GameState.friends,
 		"prism_tide_until": WorldState.prism_tide_until,
 		"weather": String(WorldState.weather),
 		"weather_until": WorldState.weather_until,
@@ -145,6 +148,7 @@ func save_game() -> bool:
 	if player != null:
 		var at := player.save_position()
 		data["player_pos"] = [at.x, at.y]
+		data["map_width"] = IslandMap.MAP_SIZE.x
 
 	# Write to a temp file then rename, so a crash can't leave a half-written save.
 	var tmp := save_path + ".tmp"
@@ -273,6 +277,13 @@ func load_game() -> bool:
 		Market.history[str(k)] = mk["history"][k]
 	GameState.rift_step_day = int(d.get("rift_step_day", -1))
 	GameState.character = Character.sanitize(d["character"]) if d.has("character") else {}
+	GameState.energy = clampf(float(d.get("energy", 100.0)), 0.0, Needs.MAX)
+	var meal: Variant = d.get("meal", [])
+	if meal is Array and (meal as Array).size() == 2:
+		GameState.meal_bonus = StringName(str(meal[0]))
+		GameState.meal_until = float(meal[1])
+	var liked: Variant = d.get("friends", {})
+	GameState.friends = liked if liked is Dictionary else {}
 	GameState.difficulty = clampi(int(d.get("difficulty", 1)), 0, 2)
 	GameState.tips_seen = []
 	for t in d.get("tips_seen", []):
@@ -353,6 +364,8 @@ func load_game() -> bool:
 		Inventory.essence[int(e)] = int(d["essence"][e])
 
 	var pos: Array = d.get("player_pos", [])
+	if int(d.get("map_width", 0)) != IslandMap.MAP_SIZE.x:
+		pos = []  # the islands have grown since: start at the dock
 	offline_seconds = maxf(0.0, Time.get_unix_time_from_system() - float(d.get("saved_at", Time.get_unix_time_from_system())))
 	Auctioneers.resync()
 	loaded_player_pos = Vector2(float(pos[0]), float(pos[1])) if pos.size() == 2 else Vector2.INF

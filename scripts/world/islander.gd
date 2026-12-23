@@ -22,6 +22,11 @@ var _goal := Vector2.ZERO
 var _home := Vector2.ZERO
 var _caught: FishData
 var _moving := false
+var _rest := 0.0                        # > 0 while sitting down for a snack
+var _next_rest := randf_range(20.0, 60.0)
+var _near := false                      # the player is within earshot
+var _bubble := 0.0
+var _bubble_text := ""
 
 
 func _ready() -> void:
@@ -40,7 +45,7 @@ func robbed() -> bool:
 
 
 func _update_interactable() -> void:
-	var want := job != Job.BOAT and not robbed()
+	var want := job != Job.BOAT  # still there to talk to after you rob them
 	if want and not is_in_group("islander"):
 		add_to_group("interactable")
 		add_to_group("islander")
@@ -49,16 +54,31 @@ func _update_interactable() -> void:
 		remove_from_group("islander")
 
 
-## Busy with a fish on the line, so easier to rob.
+## Everyone turns in for the night.
+func asleep() -> bool:
+	return TimeManager.is_night()
+
+
+## Strollers stop now and then to sit and eat.
+func resting() -> bool:
+	return _rest > 0.0 and not asleep()
+
+
+## Asleep or busy with a fish on the line, so easier to rob.
 func distracted() -> bool:
-	return job != Job.STROLL and _phase >= 2
+	return asleep() or job != Job.STROLL and _phase >= 2
 
 
 func prompt_text() -> String:
-	return "Steal from %s%s" % [who, " (busy with a fish!)" if distracted() else ""]
+	return "%s is asleep" % who if asleep() else "Talk to %s" % who
 
 
 func interact(_player: Node) -> void:
+	GameState.talk_opened.emit(self)
+
+
+func rob() -> void:
+	GameState.friends.erase(id)  # no one stays friends with a pickpocket
 	GameState.notice.emit(Town.rob(id, who, region_id, distracted(), randf()))
 	Audio.play(&"coin")
 	_update_interactable()
@@ -68,11 +88,34 @@ func _process(delta: float) -> void:
 	_t += delta
 	_left -= delta
 	_update_interactable()
-	if job == Job.STROLL:
-		_stroll(delta)
+	_greet(delta)
+	if asleep():
+		_moving = false
+		_phase = 1 if job == Job.BOAT else 0
+	elif job == Job.STROLL:
+		_rest -= delta
+		_next_rest -= delta
+		if _next_rest <= 0.0:
+			_rest = randf_range(8.0, 16.0)
+			_next_rest = randf_range(30.0, 80.0)
+		if resting():
+			_moving = false
+		else:
+			_stroll(delta)
 	elif _left <= 0.0:
 		_next_phase()
 	queue_redraw()
+
+
+## Calls out when you come by.
+func _greet(delta: float) -> void:
+	_bubble -= delta
+	var player := get_tree().get_first_node_in_group("player") as Node2D
+	var near := player != null and player.global_position.distance_to(global_position) < 46.0
+	if near and not _near and not asleep() and not robbed() and _bubble < -20.0:
+		_bubble = 3.0
+		_bubble_text = ["Hello there!", "Any luck today?", "Ahoy!", "Nice catch weather.", "Come for a chat?"][randi() % 5]
+	_near = near
 
 
 func _dry(p: Vector2) -> bool:
@@ -127,6 +170,9 @@ func _side() -> String:
 
 
 func _draw() -> void:
+	if asleep() and job != Job.BOAT:
+		_draw_sleeper()
+		return
 	var ride := Vector2.ZERO
 	if job == Job.BOAT:
 		ride = Vector2(0, Sea.bob(global_position))
@@ -136,8 +182,40 @@ func _draw() -> void:
 			draw_texture(hull, -hull.get_size() / 2.0 - Vector2(0, Boat.SPRITE_LIFT[0]))
 	_draw_person()
 	draw_set_transform(Vector2.ZERO)
-	if job != Job.STROLL:
+	if job != Job.STROLL and not asleep():
 		_draw_line(ride)
+	if asleep():
+		_draw_zzz(Vector2(6, -30) + ride)
+	elif resting():
+		var snack := Art.texture("fish_ripple_guppy_portrait")
+		if snack != null:
+			draw_texture_rect(snack, Rect2(3, -16, 11, 11), false)
+	if _bubble > 0.0:
+		var font := ThemeDB.fallback_font
+		var wide := font.get_string_size(_bubble_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x + 8.0
+		var box := Rect2(-wide / 2.0, -52, wide, 13)
+		draw_rect(box, Color("#f4f4f8"))
+		draw_rect(box, Color("#1b1b2f"), false, 1.0)
+		draw_string(font, box.position + Vector2(4, 9), _bubble_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#1b1b2f"))
+
+
+## Stretched out on a mat, breathing slowly.
+func _draw_sleeper() -> void:
+	draw_rect(Rect2(-16, -5, 32, 10), Color("#7a3a4a"))
+	draw_rect(Rect2(-16, -5, 32, 10), Color("#1b1b2f"), false, 1.0)
+	var tex := SpriteLook.frame("player_default_idle_down", 0, look)
+	if tex != null:
+		draw_set_transform(Vector2(tex.get_height() / 2.0 - 3.0, -4.0 + roundf(sin(_t * 2.0) * 0.6)), PI / 2.0)
+		draw_texture(tex, Vector2(-tex.get_width() / 2.0, 0))
+		draw_set_transform(Vector2.ZERO)
+	_draw_zzz(Vector2(-10, -12))
+
+
+func _draw_zzz(at: Vector2) -> void:
+	var font := ThemeDB.fallback_font
+	for i in 3:
+		var up := fposmod(_t * 0.4 + i / 3.0, 1.0)
+		draw_string(font, at + Vector2(up * 8.0, -up * 14.0), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 6 + int(up * 4.0), Color(1, 1, 1, 1.0 - up))
 
 
 func _draw_person() -> void:

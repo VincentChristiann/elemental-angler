@@ -14,6 +14,8 @@ var _attune_menu: AttunementMenu
 var _collection_menu: CollectionMenu
 var _storehouse_menu: StorehouseMenu
 var _npc_auction: NpcAuctionMenu
+var _camp_menu: CampMenu
+var _talk_menu: TalkMenu
 var _skill_menu: SkillMenu
 var _quest_menu: QuestMenu
 var _options_menu: OptionsMenu
@@ -102,6 +104,10 @@ func _ready() -> void:
 	_root.add_child(_storehouse_menu)
 	_npc_auction = NpcAuctionMenu.new()
 	_root.add_child(_npc_auction)
+	_camp_menu = CampMenu.new()
+	_root.add_child(_camp_menu)
+	_talk_menu = TalkMenu.new()
+	_root.add_child(_talk_menu)
 	_skill_menu = SkillMenu.new()
 	_root.add_child(_skill_menu)
 	_quest_menu = QuestMenu.new()
@@ -123,6 +129,9 @@ func _ready() -> void:
 		tip_once("boat"))
 	GameState.storehouse_opened.connect(_storehouse_menu.open)
 	GameState.npc_auction_opened.connect(_npc_auction.open)
+	GameState.camp_opened.connect(_camp_menu.open)
+	GameState.talk_opened.connect(_talk_menu.open)
+	_camp_menu.slept.connect(_wake_up)
 	GameState.shop_opened.connect(func(shop: Node, section: StringName) -> void:
 		if shop == null:
 			_shop_menu.open_stall(section)
@@ -326,6 +335,7 @@ func _refresh_top() -> void:
 		parts.append("Fuel %d/%d" % [GameState.fuel, GameState.fuel_capacity()])
 	if _fisher != null and _fisher.state != FishingController.State.IDLE and _spot_text() != "":
 		parts.append(_spot_text())
+	parts.append("Energy %d%s" % [roundi(GameState.energy), " (tired!)" if Needs.tired() else ""])
 	var ev := WorldState.active_event(region_id)
 	if WorldState.prism_tide_active():
 		parts.append("PRISM TIDE!")
@@ -348,6 +358,24 @@ func _spot_text() -> String:
 		var d := SpotDatabase.get_debuff(spot.debuff)
 		t += " [%s%s]" % [d.display_name, " - cleared" if GameState.debuff_countered(spot.debuff) else ""]
 	return t
+
+
+## Black, then fade back in on the new morning.
+func _wake_up(night: bool) -> void:
+	var dark := ColorRect.new()
+	dark.color = Color(0.03, 0.04, 0.1, 1.0 if night else 0.7)
+	dark.size = VIEW
+	dark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(dark)
+	var zzz := _label(Vector2(0, 120))
+	zzz.text = "Z z z ..."
+	zzz.size = Vector2(VIEW.x, 20)
+	zzz.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	zzz.reparent(dark)
+	var t := create_tween()
+	t.tween_interval(0.7 if night else 0.3)
+	t.tween_property(dark, "modulate:a", 0.0, 0.8)
+	t.tween_callback(dark.queue_free)
 
 
 # --- Catch popup -------------------------------------------------------------

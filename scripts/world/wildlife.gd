@@ -25,7 +25,7 @@ const ROSTER := {
 			"sea": ["jellyfish", "jellyfish", "jellyfish", "manta", "shark"],
 			"day": ["raven", "bat", "bat"], "night": ["bat", "bat", "owl"]},
 }
-const FISH_COUNT := 20
+const FISH_COUNT := 30
 const LAND_KINDS := 3             ## one animal of each, this many kinds at most
 const SEA_KINDS := 2
 const AIR_KINDS := 2
@@ -53,7 +53,7 @@ func populate(world: Node) -> Array[Node]:
 		fish.is_fish = true
 		# Most stay around the island, the rest are out at sea.
 		fish.around = map.spawn_position + Vector2(0, -60)
-		fish.reach = Vector2(230, 190) if i < near else Vector2(620, 460)
+		fish.reach = Vector2(520, 500) if i < near else Vector2(1000, 800)
 		made.append(fish)
 	for n: String in _kinds(roster["sea"], SEA_KINDS):
 		var beast := Swimmer.new()

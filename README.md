@@ -302,6 +302,15 @@ targets about 500 in the first hour and the Elemental Rod after roughly ten
 hours. Common and Uncommon auction rounds last 6 seconds, Rare and up 10.
 These are simulated, so treat them as a starting point for playtesting.
 
+## Camps, food, sleep and islanders
+
+Each island has two camps (`camp.gd`): sleep till 07:00, rest two hours, or eat a
+carried fish raw, fried (wider reel zone) or roasted (faster walking and rowing).
+Energy falls 3 a game hour; under 20 you are tired (not on Relaxed). Walk up to an
+islander and press **F** to chat, ask for tips, give a fish (friends give coins
+back) or pick their pocket. They sleep at night and stop to snack by day. Hold
+**Shift** to run. The numbers live in `needs.gd` and `chatter.gd`.
+
 ## Radar and world map
 
 The radar (a round glass, top right; **N** for large or off) shows what is around you and every swimming

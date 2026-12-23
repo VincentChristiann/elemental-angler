@@ -27,8 +27,8 @@ static func place(map: IslandMap, p: Player) -> LavaRing:
 			blocked.append(Rect2(at - Vector2(tex.get_width() / 2.0, tex.get_height()), tex.get_size()))
 	var best := Vector2.INF
 	var best_clear := -INF
-	for y in IslandMap.MAP_SIZE.y:
-		for x in IslandMap.MAP_SIZE.x:
+	for y in range(0, IslandMap.MAP_SIZE.y, 2):
+		for x in range(0, IslandMap.MAP_SIZE.x, 2):
 			var at := Vector2(x, y) * IslandMap.TILE + Vector2(8, 8)
 			var free := true
 			for i in 12:

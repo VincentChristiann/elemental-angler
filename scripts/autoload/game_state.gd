@@ -16,6 +16,8 @@ signal shop_opened(shop: Node, section: StringName)
 signal travel_opened(boat: Node)
 signal storehouse_opened(section: int)
 signal npc_auction_opened(region_id: StringName)
+signal camp_opened
+signal talk_opened(person: Node)
 ## Walk into a building: &"shop", &"storehouse" or &"market".
 signal interior_requested(kind: StringName, place: Node)
 ## A sea event needs an answer: the UI shows it and calls resolve_sea_event.
@@ -127,6 +129,11 @@ var attached_lure := -1
 var character: Dictionary = {}
 ## Today's doings with the townsfolk (see Town); read through town_today().
 var town: Dictionary = {}
+## Food and sleep (see Needs), and how much each islander likes you.
+var energy := 100.0
+var meal_bonus: StringName = &""
+var meal_until := 0.0
+var friends: Dictionary = {}
 ## Spot ids you have fished at least once.
 var visited_spots: Dictionary = {}
 ## Species ids you have caught at least once (first catches pay Gems).
@@ -185,6 +192,10 @@ func town_today() -> Dictionary:
 
 func reset() -> void:
 	town = {}
+	energy = 100.0
+	meal_bonus = &""
+	meal_until = 0.0
+	friends = {}
 	gems = 0
 	gold = STARTING_GOLD
 	day = 1
@@ -252,6 +263,7 @@ func _process(delta: float) -> void:
 
 ## Moves the clock forward; every midnight crossed re-rolls demand and ages fish.
 func advance_days(days: float) -> void:
+	energy = maxf(0.0, energy - days * 24.0 * Needs.PER_HOUR)
 	var t := time_of_day + days
 	while t >= 1.0:
 		t -= 1.0

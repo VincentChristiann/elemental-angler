@@ -33,6 +33,9 @@ var _shake_rng := RandomNumberGenerator.new()  # own RNG: keeps seeded tests det
 @onready var camera: Camera2D = $Camera2D
 
 
+const RUN := 1.6  ## holding Shift on foot: the islands are big
+
+
 func _ready() -> void:
 	add_to_group("player")
 
@@ -41,7 +44,9 @@ func _physics_process(delta: float) -> void:
 	var dir := Vector2.ZERO
 	if not fishing.blocks_movement() and not GameState.modal_open:
 		dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = dir * (SPEED if aboard == null else ROW_SPEED * GameState.boat.speed * Sea.row_mult())
+	var pace := SPEED * (RUN if Input.is_action_pressed("run") else 1.0) if aboard == null \
+			else ROW_SPEED * GameState.boat.speed * Sea.row_mult()
+	velocity = dir * pace * Needs.move_mult()
 	_moving = dir != Vector2.ZERO
 	if _moving:
 		if absf(dir.x) > absf(dir.y):

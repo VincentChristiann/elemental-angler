@@ -3,8 +3,8 @@ extends Node
 ## Fills an island with people: strollers, shore and boat fishers, the auction
 ## house, and every so often a thief.
 
-const STROLLERS := 1
-const SHORE_FISHERS := 1
+const STROLLERS := 3  # spread over a big island
+const SHORE_FISHERS := 2
 const BOAT_FISHERS := 1
 const THIEF_WAIT := Vector2(150.0, 300.0)  # seconds of free play between thieves
 const THIEF_MIN_COINS := 60
@@ -27,6 +27,7 @@ func populate(parent: Node) -> Array[Node]:
 	var region := map.region.id
 	var rng := Town.rng_for(region, "people")
 	var taken: Array[Vector2] = [map.spawn_position, map.storehouse_position, map.boat_position, map.market_position]
+	taken.append_array(map.camp_positions)
 
 	var house := AuctionHouse.new()
 	house.region_id = region
@@ -92,13 +93,13 @@ func _open_water(p: Vector2) -> bool:
 		if map.depth_at(p + off) < 0:
 			return false
 	var near := p.distance_to(map.pixel_rect.get_center())
-	return near < 290.0 and absf(p.x - map.spawn_position.x) > 70.0
+	return near < (IslandMap.ISLAND_RADIUS + 14.0) * IslandMap.TILE and absf(p.x - map.spawn_position.x) > 70.0
 
 
 func _cells(ok: Callable) -> Array:
 	var out := []
-	for y in IslandMap.MAP_SIZE.y:
-		for x in IslandMap.MAP_SIZE.x:
+	for y in range(0, IslandMap.MAP_SIZE.y, 2):
+		for x in range(0, IslandMap.MAP_SIZE.x, 2):
 			var p := Vector2(x, y) * IslandMap.TILE + Vector2(8, 8)
 			if ok.call(p):
 				out.append(p)
@@ -126,7 +127,7 @@ func _auction_spot(rng: RandomNumberGenerator) -> Vector2:
 		var free := true
 		for off: Vector2 in [Vector2(-36, -24), Vector2(36, -24), Vector2(-36, 24), Vector2(36, 24)]:
 			free = free and _land(p + off)
-		if not free:
+		if not free or map.camp_positions.any(func(c: Vector2) -> bool: return p.distance_to(c) < 100.0):
 			continue
 		var clear := INF
 		for k in keep:

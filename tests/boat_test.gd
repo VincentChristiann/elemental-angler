@@ -68,10 +68,12 @@ func _ready() -> void:
 	var centre := map.pixel_rect.get_center()
 	var clean := true
 	for dir: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
-		player.global_position = centre + dir * 300.0
+		# start out at sea, just off that side of the island
+		var off := (IslandMap.ISLAND_RADIUS * (1.35 if dir.x != 0.0 else 1.0) + 10.0) * IslandMap.TILE
+		player.global_position = centre + dir * off
 		var key := "move_up" if dir == Vector2.DOWN else "move_down" if dir == Vector2.UP else "move_left" if dir == Vector2.RIGHT else "move_right"
 		await _hold(key, 400)
-		if map.depth_at(player.global_position) < 0 or player.global_position.distance_to(centre) > 299.0:
+		if map.depth_at(player.global_position) < 0 or player.global_position.distance_to(centre) > off - 1.0:
 			clean = false
 	_check(clean, "rowing at the island stops at the shore")
 	await _hold("move_left", 1200)
