@@ -2,8 +2,8 @@ class_name CreditsMenu
 extends PanelContainer
 ## Who and what made the game, with the licence notices that must ship with it.
 
-## The maker's name for the first line of the credits (left out while empty).
-const AUTHOR := ""
+## The maker's name for the first line of the credits.
+const AUTHOR := "Ghost Lupin"
 const FONT_LICENSE := "res://assets/fonts/OFL.txt"
 
 var _scroll: ScrollContainer
@@ -43,7 +43,6 @@ static func text() -> String:
 	if AUTHOR != "":
 		lines.append_array(["Game design", AUTHOR, ""])
 	lines.append_array([
-		"Programming", "Built with Claude Code", "",
 		"Pixel art", "Characters, fish, scenery and icons made with SpriteCook",
 		"Boats modelled and rendered in Blender", "",
 		"Sound and music", "Made by the game's own code", "",

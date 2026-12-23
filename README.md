@@ -316,7 +316,7 @@ godot --headless --export-release "Windows Desktop" export/ElementalAngler.exe
 ```
 
 The credits screen (`credits_menu.gd`) holds the engine and font licences; set
-`AUTHOR` there to show a name. The icon is `icon.png`, built from the game's art
+`AUTHOR` there to change the name. The icon is `icon.png`, built from the game's art
 by `tools/art/make_icon.py`.
 
 The result is one exe with everything inside; `export/` is not committed. It is

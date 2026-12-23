@@ -49,6 +49,7 @@ func _ready() -> void:
 	title.credits.open()
 	await _frames(2)
 	var credits := CreditsMenu.text()
+	_check("Ghost Lupin" in credits and "Claude" not in credits, "the maker is named")
 	_check(title.credits.visible and "Godot Engine" in credits and "SIL OPEN FONT LICENSE" in credits.to_upper()
 			and "PERMISSION" in credits.to_upper(), "credits show, with the engine and font licences")
 	title.credits.close()
