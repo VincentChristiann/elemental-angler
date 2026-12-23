@@ -146,23 +146,23 @@ func _details() -> void:
 			var at := Vector2(x * TILE + 2 + (h >> 4) % 10, y * TILE + 3 + (h >> 9) % 9)
 			var pick := h % 100
 			if ground == IslandMap.Tile.GRASS:
-				if pick < 22:  # a tuft of blades
+				if pick < 9:  # a tuft of blades
 					for blade_x: int in [0, 2, 4]:
 						var tall := 4 if blade_x == 2 else 3
 						draw_rect(Rect2(at + Vector2(blade_x, 4 - tall), Vector2(1, tall)), blade)
 						draw_rect(Rect2(at + Vector2(blade_x, 4 - tall), Vector2(1, 1)), blade.lightened(0.45))
-				elif pick < 32:  # a little clump of flowers
+				elif pick < 12:  # a little clump of flowers
 					var petal := Color(colours[1 + (h >> 14) % 2])
 					for off: Vector2 in [Vector2.ZERO, Vector2(5, 3)]:
 						draw_rect(Rect2(at + off + Vector2(0, 2), Vector2(1, 3)), blade)
 						draw_rect(Rect2(at + off + Vector2(-1, 0), Vector2(3, 1)), petal)
 						draw_rect(Rect2(at + off + Vector2(0, -1), Vector2(1, 3)), petal)
 						draw_rect(Rect2(at + off, Vector2(1, 1)), Color("#f5d93a"))
-			elif pick < 9:  # pebbles
+			elif pick < 4:  # pebbles
 				draw_rect(Rect2(at, Vector2(3, 2)), stone)
 				draw_rect(Rect2(at, Vector2(2, 1)), stone.lightened(0.35))
 				draw_rect(Rect2(at + Vector2(5, 2), Vector2(2, 1)), stone.darkened(0.25))
-			elif pick < 13:  # a shell
+			elif pick < 6:  # a shell
 				var shell := Color(colours[2]).lightened(0.35)
 				draw_rect(Rect2(at + Vector2(1, 0), Vector2(2, 1)), shell)
 				draw_rect(Rect2(at + Vector2(0, 1), Vector2(4, 1)), shell)

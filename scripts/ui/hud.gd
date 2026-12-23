@@ -273,8 +273,8 @@ func _prompt_text() -> String:
 			if _player != null and _player.indoors != null:
 				return "[F] %s" % use if use != "" else "Walk up to a counter and press [F]  |  Leave by the door"
 			if use != "":
-				return "[F] %s  |  [Space] cast  |  [Tab] catches  |  [T] powers  |  [M] map" % use
-			return "Face the water and hold [Space] to cast  |  [Tab] catches  |  [T] powers  |  [M] map"
+				return "[F] %s" % use
+			return "Hold [Space] to cast  |  [Tab] catches  |  [M] map"
 		FishingController.State.CHARGING:
 			return "Release to cast!"
 		FishingController.State.WAITING:
@@ -314,15 +314,24 @@ func _refresh_top() -> void:
 	var region := GameState.current_region.display_name if GameState.current_region else ""
 	var region_id := GameState.current_region.id if GameState.current_region else &""
 	var has_icons := Art.texture("icon_coin") != null
-	var lead := "%s  Lv%d  " % [region, Progress.level]
-	var coins := lead + (CurrencyIcons.GAP if has_icons else "Coins ") + "%d  " % GameState.gold
-	_top_label.text = coins + (CurrencyIcons.GAP if has_icons else "Gems ") + "%d  %s %d (D%d) %s %s  Dem x%.2f  Carry %d/%d" % [
-		GameState.gems, Seasons.season_name(), Seasons.day_in_season(), GameState.day, GameState.clock_text(), TimeManager.period_name(),
-		GameState.demand_for(region_id), Inventory.carried_count(), Inventory.carry_capacity]
-	CurrencyIcons.place(_top_label, lead, coins)
+	var coins := (CurrencyIcons.GAP if has_icons else "Coins ") + "%d  " % GameState.gold
+	_top_label.text = coins + (CurrencyIcons.GAP if has_icons else "Gems ") + "%d   Day %d  %s   Fish %d/%d" % [
+		GameState.gems, GameState.day, GameState.clock_text(), Inventory.carried_count(), Inventory.carry_capacity]
+	CurrencyIcons.place(_top_label, "", coins)
+	# Only what matters right now; the forecast and demand are on the world map.
+	var parts: PackedStringArray = [region, WorldState.weather_name(), GameState.rod.display_name]
+	if GameState.bait_text() != "no bait":
+		parts.append(GameState.bait_text())
+	if _player != null and _player.aboard != null:
+		parts.append("Fuel %d/%d" % [GameState.fuel, GameState.fuel_capacity()])
+	if _fisher != null and _fisher.state != FishingController.State.IDLE and _spot_text() != "":
+		parts.append(_spot_text())
 	var ev := WorldState.active_event(region_id)
-	_world_label.text = "%s | %s | Fuel %d/%d | " % [GameState.rod.display_name, GameState.bait_text(), GameState.fuel, GameState.fuel_capacity()] + _spot_text() + ("PRISM TIDE!  " if WorldState.prism_tide_active() else "") + WorldState.weather_name() + " " + Seasons.forecast_text(region_id) + (" | " + Seasons.event_info()["name"] if not Seasons.event_info().is_empty() else "") + (
-			"   |   %s: %s, %.1f days left" % [ev.display_name, ev.summary(), WorldState.event_days_left(region_id)] if ev != null else "")
+	if WorldState.prism_tide_active():
+		parts.append("PRISM TIDE!")
+	elif ev != null:
+		parts.append(ev.display_name)
+	_world_label.text = "  -  ".join(parts)
 
 
 ## "Spot: Kelp Drop-off [Heavy current]" for the water you are aiming at.
@@ -338,7 +347,7 @@ func _spot_text() -> String:
 	if spot.has_debuff():
 		var d := SpotDatabase.get_debuff(spot.debuff)
 		t += " [%s%s]" % [d.display_name, " - cleared" if GameState.debuff_countered(spot.debuff) else ""]
-	return t + "   |   "
+	return t
 
 
 # --- Catch popup -------------------------------------------------------------

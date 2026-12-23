@@ -45,7 +45,7 @@ func _ready() -> void:
 		var houses := main.get_children().filter(func(n: Node) -> bool: return n is AuctionHouse and not n.is_queued_for_deletion())
 		var map := get_tree().get_nodes_in_group("island_map").back() as IslandMap
 		var house := houses[0] as AuctionHouse
-		_check(jobs[0] >= 2 and jobs[1] >= 1 and jobs[2] >= 1 and houses.size() == 1 and map.depth_at(house.position) == -1,
+		_check(jobs[0] >= 1 and jobs[1] >= 1 and jobs[2] >= 1 and houses.size() == 1 and map.depth_at(house.position) == -1,
 				"%s: %d strolling, %d shore and %d boat fishers, auction on land" % [rid, jobs[0], jobs[1], jobs[2]])
 	GameState.current_region = GameState.regions[&"coral_isles"]
 	main._build_region(Vector2.INF)

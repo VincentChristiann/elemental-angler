@@ -34,14 +34,14 @@ var _shown_step := -2
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(320, 0)
-	size = Vector2(320, 30)
-	position = Vector2(80, 196)
+	custom_minimum_size = Vector2(250, 0)
+	size = Vector2(250, 30)
+	position = Vector2(115, 196)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_theme_stylebox_override("panel", PixelSkin.box(PixelSkin.PANEL, Color("#f5d93a"), Color("#f5d93a"), 2, Vector2(5, 5)))
 	_label = Label.new()
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label.custom_minimum_size = Vector2(308, 0)
+	_label.custom_minimum_size = Vector2(238, 0)
 	_label.add_theme_font_size_override("font_size", 8)
 	add_child(_label)
 	GameState.fish_caught.connect(func(_f: FishData) -> void: _caught = true)
@@ -84,7 +84,7 @@ func _process(delta: float) -> void:
 		_shown_step = GameState.tutorial_step
 		if _shown_step >= 0:
 			_label.text = "Tip %d/%d: %s  [H] hides tips" % [_shown_step + 1, STEPS.size(), STEPS[_shown_step]]
-			size = Vector2(320, 30)
+			size = Vector2(250, 30)
 	var floor_y: float = _hud.prompt_top() - 4.0 if _hud != null else 238.0
 	position.y = floor_y - size.y  # grows upward, sitting just above the controls hint
 

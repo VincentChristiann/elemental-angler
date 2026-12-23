@@ -25,7 +25,10 @@ const ROSTER := {
 			"sea": ["jellyfish", "jellyfish", "jellyfish", "manta", "shark"],
 			"day": ["raven", "bat", "bat"], "night": ["bat", "bat", "owl"]},
 }
-const FISH_COUNT := 46
+const FISH_COUNT := 20
+const LAND_KINDS := 3             ## one animal of each, this many kinds at most
+const SEA_KINDS := 2
+const AIR_KINDS := 2
 const JUMP_TIME := 0.85          ## seconds a fish is out of the water
 const JUMP_WAIT := Vector2(2.0, 8.0)  ## seconds between one fish's jumps
 const SMALL_LAND: Array[String] = ["crab", "frog", "lizard", "rabbit"]
@@ -52,21 +55,21 @@ func populate(world: Node) -> Array[Node]:
 		fish.around = map.spawn_position + Vector2(0, -60)
 		fish.reach = Vector2(230, 190) if i < near else Vector2(620, 460)
 		made.append(fish)
-	for n: String in roster["sea"]:
+	for n: String in _kinds(roster["sea"], SEA_KINDS):
 		var beast := Swimmer.new()
 		beast.sprite = "world_sea_%s" % n
 		beast.kind = StringName(n)
 		beast.around = map.spawn_position + Vector2(0, -60)
 		beast.reach = Vector2(330, 270)
 		made.append(beast)
-	for n: String in roster["land"]:
+	for n: String in _kinds(roster["land"], LAND_KINDS):
 		var animal := LandAnimal.new()
 		animal.sprite = "world_sea_seal" if n == "seal" else "world_land_%s" % n
 		animal.small = n in SMALL_LAND
 		animal.beach = n in ["crab", "seal", "penguin"]
 		made.append(animal)
 	for when: String in ["day", "night"]:
-		for n: String in roster[when]:
+		for n: String in _kinds(roster[when], AIR_KINDS):
 			var bird := Flyer.new()
 			bird.sprite = "world_air_%s" % n
 			bird.insect = n in ["butterfly", "dragonfly"]
@@ -81,6 +84,14 @@ func populate(world: Node) -> Array[Node]:
 		c.set("player", player)
 		world.add_child(c)
 	return made
+
+
+static func _kinds(names: Array, limit: int) -> Array:
+	var out: Array = []
+	for n: String in names:
+		if n not in out and out.size() < limit:
+			out.append(n)
+	return out
 
 
 ## Which fish are in the water: one of every species of this region, and the

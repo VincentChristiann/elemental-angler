@@ -3,9 +3,9 @@ extends Node
 ## Fills an island with people: strollers, shore and boat fishers, the auction
 ## house, and every so often a thief.
 
-const STROLLERS := 3
-const SHORE_FISHERS := 2
-const BOAT_FISHERS := 2
+const STROLLERS := 1
+const SHORE_FISHERS := 1
+const BOAT_FISHERS := 1
 const THIEF_WAIT := Vector2(150.0, 300.0)  # seconds of free play between thieves
 const THIEF_MIN_COINS := 60
 

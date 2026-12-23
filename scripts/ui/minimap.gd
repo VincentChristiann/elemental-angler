@@ -1,13 +1,15 @@
 class_name Minimap
 extends Control
-## The radar: this island from above with every swimming fish as a dot in its
-## rarity colour, plus you and the places worth finding. [N] cycles small,
-## large (with a key) and off.
+## The radar: a small see-through circle centred on you, with every swimming fish
+## as a dot in its rarity colour and the places worth finding. Rare fish out of
+## range sit on the rim. [N] cycles small, large (with a key) and off.
 
 enum Mode { SMALL, LARGE, OFF }
 
 const MARGIN := 6.0
-const TOP := 44.0
+const TOP := 30.0
+const SEE_THROUGH := 0.72
+const RADIUS := {Mode.SMALL: 30.0, Mode.LARGE: 50.0}
 const INK := Color("#1b1b2f")
 
 var player: Player
@@ -42,10 +44,14 @@ func _unhandled_input(event: InputEvent) -> void:
 
 ## Screen pixels per map tile.
 func zoom() -> float:
-	return 2.0 if mode == Mode.LARGE else 1.0
+	return 1.5 if mode == Mode.LARGE else 1.0
 
 
-## Every swimming fish: {"at": position on the radar, "rarity", "catchable"}.
+func radius() -> float:
+	return RADIUS.get(mode, 30.0)
+
+
+## Every swimming fish: {"at": offset from the radar's centre, "rarity", "catchable"}.
 func fish_dots() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for n in get_tree().get_nodes_in_group("sea_fish"):
@@ -53,13 +59,13 @@ func fish_dots() -> Array[Dictionary]:
 		if fish == null or fish.species == null or not fish.visible or fish.is_queued_for_deletion():
 			continue
 		var void_locked := fish.species.has_element(Element.Type.VOID) and Element.Type.VOID not in GameState.effective_rod_elements()
-		out.append({"at": _spot(fish.position), "rarity": int(fish.species.rarity),
+		out.append({"at": _offset(fish.position), "rarity": int(fish.species.rarity),
 				"catchable": fish.species.rarity <= GameState.rod.max_rarity and not void_locked})
 	return out
 
 
-func _spot(world: Vector2) -> Vector2:
-	return (world / IslandMap.TILE * zoom()).floor()
+func _offset(world: Vector2) -> Vector2:
+	return ((world - player.global_position) / IslandMap.TILE * zoom()).round()
 
 
 func _refresh_ground() -> void:
@@ -84,34 +90,41 @@ func _draw() -> void:
 	_refresh_ground()
 	if _ground == null:
 		return
-	var area := Vector2(IslandMap.MAP_SIZE) * zoom()
-	size = area
-	position = Vector2(480.0 - area.x - MARGIN, TOP)
-	draw_rect(Rect2(Vector2(-3, -3), area + Vector2(6, 6)), INK)
-	draw_rect(Rect2(Vector2(-2, -2), area + Vector2(4, 4)), PixelSkin.GOLD, false, 1.0)
-	draw_texture_rect(_ground, Rect2(Vector2.ZERO, area), false)
-	# A radar ring sweeping out from you.
-	var me := _spot(player.global_position)
+	var r := radius()
+	size = Vector2(r, r) * 2.0
+	position = Vector2(480.0 - size.x - MARGIN, TOP)
+	var centre := Vector2(r, r)
+	# The island under the glass, cut to a circle.
+	var rim := PackedVector2Array()
+	var uvs := PackedVector2Array()
+	var me_tile := player.global_position / IslandMap.TILE
+	for i in 48:
+		var p := Vector2.from_angle(TAU * i / 48.0) * r
+		rim.append(centre + p)
+		uvs.append((me_tile + p / zoom()) / Vector2(IslandMap.MAP_SIZE))
+	draw_colored_polygon(rim, Color(1, 1, 1, SEE_THROUGH), uvs, _ground)
+	rim.append(rim[0])
+	draw_polyline(rim, INK, 3.0)
+	draw_arc(centre, r - 2.0, 0.0, TAU, 48, Color(PixelSkin.GOLD, 0.9), 1.0)
 	var sweep := fposmod(_t * 0.5, 1.0)
-	var reach := sweep * 26.0 * zoom()
-	if Rect2(Vector2.ZERO, area).encloses(Rect2(me - Vector2(reach, reach), Vector2(reach, reach) * 2.0)):
-		draw_arc(me, reach, 0.0, TAU, 24, Color(1, 1, 1, 0.5 * (1.0 - sweep)), 1.0)
-	_places()
+	draw_arc(centre, maxf(1.0, sweep * (r - 3.0)), 0.0, TAU, 32, Color(1, 1, 1, 0.45 * (1.0 - sweep)), 1.0)
+	_places(centre)
 	for dot in fish_dots():
-		_dot(dot["at"], dot["rarity"], dot["catchable"])
+		var at: Vector2 = dot["at"]
+		if at.length() > r - 4.0:
+			if dot["rarity"] < Rarity.Type.RARE:
+				continue
+			at = at.limit_length(r - 2.0)
+		_dot(centre + at, dot["rarity"], dot["catchable"])
 	for n in get_tree().get_nodes_in_group("thief"):
 		if int(_t * 6.0) % 2 == 0:
-			_square(_spot((n as Node2D).position), 4, Color("#ff3a3a"))
-	_square(me, 3, Color.WHITE)
-	draw_rect(Rect2(me + Vector2(0, -4), Vector2(1, 2)), Color.WHITE)
+			_square(centre + _offset((n as Node2D).position).limit_length(r - 3.0), 4, Color("#ff3a3a"))
+	_square(centre, 3, Color.WHITE)
 	if mode == Mode.LARGE:
-		_key(area)
-	else:
-		draw_string_outline(ThemeDB.fallback_font, Vector2(0, area.y + 10), "[N] radar", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 3, INK)
-		draw_string(ThemeDB.fallback_font, Vector2(0, area.y + 10), "[N] radar", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE)
+		_key()
 
 
-func _places() -> void:
+func _places(centre: Vector2) -> void:
 	var marks := [[_map.market_position, Color("#e8573a")], [_map.storehouse_position, Color("#c08a4a")]]
 	for slot in GameState.SHOP_SLOTS:
 		if GameState.has_shop(_map.region.id, slot):
@@ -121,7 +134,9 @@ func _places() -> void:
 	for n in get_tree().get_nodes_in_group("boat"):
 		marks.append([(n as Node2D).global_position, Color("#8fe3f0")])
 	for mark: Array in marks:
-		_square(_spot(mark[0]), 3, mark[1])
+		var at := _offset(mark[0])
+		if at.length() <= radius() - 4.0:
+			_square(centre + at, 3, mark[1])
 
 
 func _square(at: Vector2, side: int, colour: Color) -> void:
@@ -144,12 +159,12 @@ func _dot(at: Vector2, rarity: int, catchable: bool) -> void:
 		draw_rect(box.grow(-1.0), INK)
 
 
-func _key(area: Vector2) -> void:
+## The rarity key, under the large radar.
+func _key() -> void:
 	var font := ThemeDB.fallback_font
-	var y := area.y + 6.0
-	draw_rect(Rect2(-3, y - 2, area.x + 6, 24), INK)
+	var y := size.y + 4.0
+	draw_rect(Rect2(size.x - 62, y, 62, 54), Color(INK, 0.8))
 	for i in Rarity.Type.LEGENDARY + 1:
-		var at := Vector2(2 + (i % 3) * 54, y + 2 + (i / 3) * 10)
+		var at := Vector2(size.x - 58, y + 3 + i * 10)
 		draw_rect(Rect2(at, Vector2(5, 5)), Rarity.color_of(i))
 		draw_string(font, at + Vector2(8, 6), Rarity.name_of(i), HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color.WHITE)
-	draw_string(font, Vector2(110, y + 18), "[N] size", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#9aa0c0"))

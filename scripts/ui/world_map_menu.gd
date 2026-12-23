@@ -93,7 +93,8 @@ func _refresh() -> void:
 	var ev := WorldState.active_event(r.id)
 	if ev != null:
 		lines.append("Event: %s (%s), %.1f days left" % [ev.display_name, ev.summary(), WorldState.event_days_left(r.id)])
-	lines.append("Shop: %s" % ("built" if r.id in GameState.owned_shops else "none yet"))
+	lines.append("Shop: %s   Demand x%.2f" % ["built" if r.id in GameState.owned_shops else "none yet", GameState.demand_for(r.id)])
+	lines.append("%s forecast: %s" % [Seasons.season_name(), Seasons.forecast_text(r.id)])
 	_info.text = "\n".join(lines)
 
 

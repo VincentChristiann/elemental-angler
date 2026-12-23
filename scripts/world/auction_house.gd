@@ -48,7 +48,7 @@ func _draw() -> void:
 	draw_rect(Rect2(-12, -18, 24, 4), Color("#c08a4a"))
 	draw_rect(Rect2(-10, -16, 20, 14), ink, false, 1.0)
 	FxAnim.gavel(self, Vector2(3, -20), _t * 0.6)
-	var seats := [Vector2(-27, 14), Vector2(27, 14), Vector2(-17, 27)]  # clear of the podium
+	var seats := [Vector2(-27, 14), Vector2(27, 14)]  # clear of the podium
 	for i in seats.size():
 		var tex := SpriteLook.frame("player_default_idle_up", int(_t * 4.0) + i, _looks[i])
 		if tex != null:

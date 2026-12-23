@@ -304,7 +304,7 @@ These are simulated, so treat them as a starting point for playtesting.
 
 ## Radar and world map
 
-The radar (top right, **N** for large or off) shows the island and every swimming
+The radar (a round glass, top right; **N** for large or off) shows what is around you and every swimming
 fish as a dot in its rarity colour; hollow dots are beyond your rod. Casting next
 to a fish makes that species three times likelier to bite. The world map (**M**)
 is a pixel sea chart (`world_map_menu.gd`), and grass and sand carry small

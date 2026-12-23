@@ -15,6 +15,7 @@ var _body: StaticBody2D
 func _ready() -> void:
 	add_to_group("interactable")
 	GameState.shops_changed.connect(_refresh)
+	GameState.gems_changed.connect(func(_g: int) -> void: _refresh())
 	Settings.changed.connect(_refresh)
 	set_process(true)
 	_refresh()
@@ -56,6 +57,12 @@ func interact(_player: Node) -> void:
 
 
 func _refresh() -> void:
+	# A gem plot is only staked out once you have a gem to think about it with.
+	visible = slot < 2 or is_built() or GameState.gems > 0
+	if visible:
+		add_to_group("interactable")
+	else:
+		remove_from_group("interactable")
 	if is_built() and _body == null:
 		_body = StaticBody2D.new()
 		var shape := CollisionShape2D.new()
