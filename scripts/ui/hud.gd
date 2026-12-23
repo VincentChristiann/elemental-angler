@@ -24,6 +24,7 @@ var _tutorial: Tutorial
 var _root: Control
 var _top_label: Label
 var _prompt: Label
+const PROMPT_BOTTOM := 262.0
 var _notice: Label
 var _notice_t := 0.0
 var _meters: FishingMeters
@@ -62,6 +63,7 @@ func _ready() -> void:
 	_prompt.custom_minimum_size = Vector2(VIEW.x, 14)
 	_prompt.size = Vector2(VIEW.x, 14)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_prompt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # one hint too long for a line by itself
 	_notice = _label(Vector2(20, 24))
 	_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART  # long tips wrap instead of running off screen
 	_notice.custom_minimum_size = Vector2(VIEW.x - 40.0, 14)
@@ -100,6 +102,7 @@ func _ready() -> void:
 	_root.add_child(_quest_menu)
 	_root.add_child(QuestDialog.new())
 	_tutorial = Tutorial.new()
+	_tutorial._hud = self
 	_root.add_child(_tutorial)
 	_root.add_child(TouchControls.new())
 	_map_menu = WorldMapMenu.new()
@@ -246,7 +249,7 @@ func _process(delta: float) -> void:
 		if _popup_t <= 0.0:
 			_popup.visible = false
 	if _fisher != null:
-		_prompt.text = _prompt_text()
+		_set_prompt(_prompt_text())
 		_fisher.input_locked = _list.visible or GameState.modal_open
 
 
@@ -266,6 +269,28 @@ func _prompt_text() -> String:
 		FishingController.State.REELING:
 			return "Hold [Space] to raise tension. Keep the marker in the zone!"
 	return ""
+
+
+## Breaks a long hint between its "|" parts and keeps its foot in place, so
+## larger text grows upward instead of running off the screen.
+func _set_prompt(text: String) -> void:
+	var font := _prompt.get_theme_font("font")
+	var font_size := _prompt.get_theme_font_size("font_size")
+	var lines := PackedStringArray()
+	for part in text.split("  |  "):
+		var joined := part if lines.is_empty() else lines[-1] + "  |  " + part
+		if not lines.is_empty() and font.get_string_size(joined, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x <= VIEW.x - 12.0:
+			lines[-1] = joined
+		else:
+			lines.append(part)
+	_prompt.text = "\n".join(lines)
+	_prompt.size = Vector2(VIEW.x, 0)  # shrink back to the text's own height
+	_prompt.position.y = PROMPT_BOTTOM - _prompt.size.y
+
+
+## Where the controls hint starts; things above it stack from here.
+func prompt_top() -> float:
+	return _prompt.position.y
 
 
 # --- Top bar -----------------------------------------------------------------

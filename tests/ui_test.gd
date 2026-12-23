@@ -415,6 +415,13 @@ func _ready() -> void:
 	main.hud.show_notice("Prompt text at larger size")
 	await _frames(4)
 	await _shot("26_text_scale")
+	for i in 3:
+		Settings.set_option(&"text_scale_index", i)
+		await _frames(2)
+		main.hud._set_prompt("[F] Open the storehouse  |  [Space] cast  |  [Tab] catches  |  [T] powers  |  [M] map")
+		var hint: Label = main.hud._prompt
+		var widest := hint.get_theme_font("font").get_multiline_string_size(hint.text, HORIZONTAL_ALIGNMENT_LEFT, -1, hint.get_theme_font_size("font_size"))
+		_check(widest.x <= 480.0 and hint.position.y >= 0.0 and hint.position.y + hint.size.y <= 270.0, "controls hint fits the screen at text size %d" % i)
 	Settings.set_option(&"colorblind", false)
 	Settings.set_option(&"large_bar", false)
 	Settings.set_option(&"text_scale_index", 0)

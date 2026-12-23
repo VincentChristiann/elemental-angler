@@ -19,6 +19,7 @@ const STEPS: Array[String] = [
 ]
 
 var _label: Label
+var _hud: Hud
 var _player: Player
 var _fisher: FishingController
 var _start_pos := Vector2.INF
@@ -83,7 +84,8 @@ func _process(delta: float) -> void:
 		if _shown_step >= 0:
 			_label.text = "Tip %d/%d: %s  [H] hides tips" % [_shown_step + 1, STEPS.size(), STEPS[_shown_step]]
 			size = Vector2(320, 30)
-	position.y = 238.0 - size.y  # grows upward, sitting just above the controls hint
+	var floor_y: float = _hud.prompt_top() - 4.0 if _hud != null else 238.0
+	position.y = floor_y - size.y  # grows upward, sitting just above the controls hint
 
 
 func _done(step: int, delta: float) -> bool:
