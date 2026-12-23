@@ -119,6 +119,13 @@ func _draw() -> void:
 	for n in get_tree().get_nodes_in_group("thief"):
 		if int(_t * 6.0) % 2 == 0:
 			_square(centre + _offset((n as Node2D).position).limit_length(r - 3.0), 4, Color("#ff3a3a"))
+	if player.aboard != null:  # where the other islands lie
+		var me := SeaChart.to_world(player.global_position)
+		for id: StringName in GameState.regions:
+			var other: RegionData = GameState.regions[id]
+			if other != GameState.current_region:
+				_square(centre + (SeaChart.pos(other) - me).normalized() * (r - 4.0), 5,
+						Color("#8fe3f0") if id in GameState.discovered_regions else Color("#6a6a80"))
 	_square(centre, 3, Color.WHITE)
 	if mode == Mode.LARGE:
 		_key()
@@ -131,6 +138,8 @@ func _places(centre: Vector2) -> void:
 			marks.append([_map.shop_positions[slot], PixelSkin.GOLD])
 	for n in get_tree().get_nodes_in_group("auction_house"):
 		marks.append([(n as Node2D).position, Color("#c06aff")])
+	for n in get_tree().get_nodes_in_group("sea_find"):
+		marks.append([(n as Node2D).position, Color("#e0b060")])
 	for n in get_tree().get_nodes_in_group("camp"):
 		marks.append([(n as Node2D).position, Color("#ff9a3a")])
 	for n in get_tree().get_nodes_in_group("home"):

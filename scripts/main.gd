@@ -105,6 +105,41 @@ func _process(_delta: float) -> void:
 	# Rooms are lamp-lit: no night tint or weather inside.
 	_tint.color = Color.WHITE if _interior != null else _tint_gradient.sample(GameState.time_of_day) * _weather_tint
 	_weather.visible = _interior == null
+	_voyage()
+
+
+## Rowing the one sea: the camera follows you off the map, and past halfway the
+## next island's waters take over under you.
+func _voyage() -> void:
+	if _interior != null or _changing_rooms:
+		return
+	var open := player.aboard != null
+	var want := Rect2(-100000, -100000, 200000, 200000) if open else Rect2(Vector2.ZERO, SeaChart.centre() * 2.0)
+	if player.camera.limit_left != int(want.position.x):
+		player.set_camera_limits(want)
+	if not open or GameState.modal_open or player.fishing.blocks_movement() or GameState.pending_event != null:
+		return
+	var next := SeaChart.handover(player.global_position)
+	if next != null:
+		sail_into(next)
+
+
+func sail_into(next: RegionData) -> void:
+	var world := SeaChart.to_world(player.global_position)
+	var heading := player.facing
+	var lag := player.camera.global_position - player.global_position
+	GameState.sail_across(next)
+	_build_region(Vector2.INF)
+	for n in _region_nodes:
+		if n is Boat:
+			var boat := n as Boat
+			boat.global_position = SeaChart.to_local(world)
+			boat.heading = heading
+			player.global_position = boat.global_position
+			player.board(boat, true)
+	player.set_camera_limits(Rect2(-100000, -100000, 200000, 200000))
+	player.camera.global_position = player.global_position + lag
+	SaveSystem.request_save()
 
 
 ## (Re)builds map, shop and boat for GameState.current_region. `pos` is where to
@@ -224,6 +259,15 @@ func _add_places(map: IslandMap) -> void:
 		home.position = spot[2]
 		add_child(home)
 		_region_nodes.append(home)
+		if home.owner_kind != Home.Owner.NEIGHBOUR:
+			for n in (3 if home.owner_kind == Home.Owner.INN else Housing.BEDS):
+				var guest := Guest.new()
+				guest.home = home
+				guest.index = n
+				guest.route = map.routes.get(spot[2], PackedVector2Array())
+				add_child(guest)
+				_region_nodes.append(guest)
+	_add_sea_finds(map)
 	for i in map.ruin_positions.size():
 		var ruin := Ruin.new()
 		ruin.which = i
@@ -234,7 +278,7 @@ func _add_places(map: IslandMap) -> void:
 	# Things to gather, in the same places each day.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("forage/%s" % map.region.id)
-	var kinds: Array = Forage.KINDS.keys()
+	var kinds: Array[StringName] = [&"driftwood", &"shell", &"berries", &"bottle"]
 	var blocked := map.blocked_rects()
 	var made := 0
 	for i in 900:
@@ -262,6 +306,23 @@ func _add_places(map: IslandMap) -> void:
 		_region_nodes.append(thing)
 
 
+## Wrecks and lost crates out past the shallows, new every day.
+func _add_sea_finds(map: IslandMap) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("finds/%s/%d" % [map.region.id, GameState.day])
+	for i in 7:
+		var at := SeaChart.centre() + Vector2.from_angle(TAU * i / 7.0 + rng.randf() * 0.6) * rng.randf_range(720.0, 1100.0)
+		var find := Forage.new()
+		find.kind = &"wreck" if i < 2 else &"crate"
+		find.id = "sea/%s:%d" % [map.region.id, i]
+		find.position = at.round()
+		if Forage.picked(find.id) or map.depth_at(at) != 1:
+			find.free()
+			continue
+		add_child(find)
+		_region_nodes.append(find)
+
+
 # --- Rooms --------------------------------------------------------------------
 
 ## Walks into a building: `kind` is &"shop" (`place` is that Shop),
@@ -280,6 +341,7 @@ func enter(kind: StringName, place: Node) -> void:
 	_interior = Interior.new()
 	_interior.kind = kind
 	_interior.shop = place as Shop
+	_interior.home = place as Home
 	_interior.position = Interior.ORIGIN
 	_interior.exit_requested.connect(leave)
 	add_child(_interior)
@@ -306,7 +368,7 @@ func leave() -> void:
 	player.global_position = player.outside_position
 	player.facing = Vector2.DOWN
 	for n in _region_nodes:
-		if n is IslandMap:
+		if is_instance_valid(n) and n is IslandMap:
 			player.set_camera_limits((n as IslandMap).pixel_rect)
 	if is_instance_valid(_left_boat):
 		player.board(_left_boat, true)
@@ -326,10 +388,12 @@ func _fade_to(alpha: float) -> void:
 
 
 func _inside_prop(pos: Vector2) -> bool:
-	return _region_nodes.any(func(n: Node) -> bool: return n is Prop and (n as Prop).blocks(pos))
+	return _region_nodes.any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Prop and (n as Prop).blocks(pos))
 
 
 func _on_region_changed(region: RegionData) -> void:
+	if GameState.sailing:  # sail_into() handles it
+		return
 	GameState.modal_open = true
 	var out := create_tween()
 	out.tween_property(_fade, "color:a", 1.0, 0.35)

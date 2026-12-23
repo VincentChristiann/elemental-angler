@@ -39,7 +39,7 @@ func _visible_cells() -> Rect2i:
 	var screen := get_viewport().get_canvas_transform().affine_inverse() * get_viewport_rect()
 	var from := Vector2i((screen.position / TILE / 4.0).floor()) * 4 - Vector2i(4, 4)
 	var to := Vector2i((screen.end / TILE / 4.0).ceil()) * 4 + Vector2i(4, 4)
-	return Rect2i(from, to - from).intersection(Rect2i(Vector2i.ZERO, IslandMap.MAP_SIZE))
+	return Rect2i(from, to - from)  # past the map's edge it is all open sea
 
 
 func _draw() -> void:
@@ -49,9 +49,13 @@ func _draw() -> void:
 	var water := Rect2(int(IslandMap.Tile.SHALLOW) * TILE, maxi(_wave, 0) * TILE, TILE, TILE)
 	for y in range(_view.position.y, _view.end.y):
 		for x in range(_view.position.x, _view.end.x):
-			if map.tile_at(Vector2i(x, y)) != IslandMap.Tile.DEEP:
+			if x < 0 or y < 0 or x >= IslandMap.MAP_SIZE.x or y >= IslandMap.MAP_SIZE.y:
+				draw_texture_rect_region(map.atlas, Rect2(x * TILE, y * TILE, TILE, TILE),
+						Rect2(int(IslandMap.Tile.DEEP) * TILE, water.position.y, TILE, TILE))
+			elif map.tile_at(Vector2i(x, y)) != IslandMap.Tile.DEEP:
 				draw_texture_rect_region(map.atlas, Rect2(x * TILE, y * TILE, TILE, TILE), water)
 	_water_edge()
+	_ocean(water.position.y)
 	_dual_grid(Art.texture("tileset_%s_sand" % id), [IslandMap.Tile.SAND, IslandMap.Tile.GRASS])
 	_dual_grid(Art.texture("tileset_%s_grass" % id), [IslandMap.Tile.GRASS])
 	_paths()
@@ -138,6 +142,30 @@ const DETAIL := {
 	&"glacier_shelf": ["#8ab8d8", "#ffffff", "#8fe3f0", "#a8c0d4"],
 	&"midnight_trench": ["#5a3a8a", "#c06aff", "#5affc8", "#4a3a70"],
 }
+
+
+## Away from the island every region's water fades into the same ocean, so
+## nothing changes colour when the next island's map takes over mid-sea.
+const OCEAN_FROM := 680.0
+const OCEAN_FULL := 1040.0
+
+static var _ocean_tiles: Texture2D
+
+
+func _ocean(frame_y: float) -> void:
+	if _ocean_tiles == null:
+		var model := IslandMap.new()
+		model.region = GameState.regions[GameState.START_REGION]
+		_ocean_tiles = ImageTexture.create_from_image(model._make_atlas())
+		model.free()
+	var centre := SeaChart.centre()
+	var deep := Rect2(int(IslandMap.Tile.DEEP) * TILE, frame_y, TILE, TILE)
+	for y in range(_view.position.y, _view.end.y):
+		for x in range(_view.position.x, _view.end.x):
+			var far := (Vector2(x, y) * TILE + Vector2(8, 8)).distance_to(centre)
+			if far > OCEAN_FROM and map.tile_at(Vector2i(x, y)) == IslandMap.Tile.DEEP:
+				draw_texture_rect_region(_ocean_tiles, Rect2(x * TILE, y * TILE, TILE, TILE), deep,
+						Color(1, 1, 1, minf(1.0, (far - OCEAN_FROM) / (OCEAN_FULL - OCEAN_FROM))))
 
 
 ## Trodden earth along the footpaths.

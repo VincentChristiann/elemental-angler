@@ -35,6 +35,8 @@ var _shake_rng := RandomNumberGenerator.new()  # own RNG: keeps seeded tests det
 
 const RUN := 1.6  ## holding Shift on foot: the islands are big
 
+var _warned := -10000  ## when the sea last told you to turn back
+
 
 func _ready() -> void:
 	add_to_group("player")
@@ -82,6 +84,9 @@ func interact_prompt() -> String:
 		var mark := _fisher_alongside()
 		if mark != null:
 			return mark.prompt_text()
+		var find := _find_alongside()
+		if find != null:
+			return find.prompt_text()
 		return "Get off" if landing_spot() != Vector2.INF else "Sail to another region"
 	if current_interactable != null:
 		return str(current_interactable.call("prompt_text"))
@@ -143,7 +148,20 @@ func save_position() -> Vector2:
 	return outside_position if indoors != null else global_position
 
 
+## Wreckage floating within reach of the boat.
+func _find_alongside() -> Forage:
+	for n: Node in get_tree().get_nodes_in_group("sea_find"):
+		var find := n as Forage
+		if not find.is_queued_for_deletion() and global_position.distance_to(find.global_position) <= find.interact_range:
+			return find
+	return null
+
+
 func _interact_aboard() -> void:
+	var find := _find_alongside()
+	if find != null:
+		find.interact(self)
+		return
 	var mark := _fisher_alongside()
 	if _market_alongside() == null and mark != null:
 		mark.interact(self)
@@ -169,7 +187,7 @@ func _map() -> IslandMap:
 ## Is there room for the hull with its centre at `p`?
 func can_float(p: Vector2) -> bool:
 	var map := _map()
-	if map == null or not map.pixel_rect.grow(-24.0).has_point(p):
+	if map == null or SeaChart.blocker(p) != "":
 		return false
 	var h: Vector2 = Boat.HULL[Boat.tier()]
 	for off: Vector2 in [Vector2.ZERO, Vector2(-h.x, 0), Vector2(h.x, 0), Vector2(0, -h.y), Vector2(0, h.y)]:
@@ -184,8 +202,15 @@ func can_float(p: Vector2) -> bool:
 func _row(step: Vector2) -> void:
 	# One axis at a time, so the boat slides along a shore instead of sticking.
 	for part: Vector2 in [Vector2(step.x, 0), Vector2(0, step.y)]:
-		if part != Vector2.ZERO and can_float(global_position + part):
+		if part == Vector2.ZERO:
+			continue
+		if can_float(global_position + part):
 			global_position += part
+		else:
+			var why := SeaChart.blocker(global_position + part)
+			if why != "" and Time.get_ticks_msec() > _warned + 4000:
+				_warned = Time.get_ticks_msec()
+				GameState.notice.emit(why)
 
 
 ## The nearest place to stand within reach of the boat (Vector2.INF = open water).

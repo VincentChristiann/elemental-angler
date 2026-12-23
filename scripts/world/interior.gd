@@ -39,9 +39,37 @@ const LAYOUT := {
 		["stall", "Outfitter", Vector2(198, BACK), &"gear", "auctioneer_apprentice"],
 		["stall", "Boatwright", Vector2(274, BACK), &"boats", "npc_marlow"],
 	],
+	&"house": [
+		["bed", "Your bed", Vector2(60, BACK), &"bed", ""],
+		["kitchen", "Kitchen", Vector2(160, BACK), &"kitchen", ""],
+		["chest", "Store chest", Vector2(260, BACK), &"store", ""],
+	],
+	&"lodge": [
+		["guestbed", "Bed 1", Vector2(46, BACK), &"", ""],
+		["guestbed", "Bed 2", Vector2(122, BACK), &"", ""],
+		["guestbed", "Bed 3", Vector2(198, BACK), &"", ""],
+		["guestbed", "Bed 4", Vector2(274, BACK), &"", ""],
+		["desk", "Front desk", Vector2(84, FRONT), &"desk", ""],
+		["kitchen", "Kitchen", Vector2(236, FRONT), &"kitchen", ""],
+	],
+	&"inn": [
+		["guestbed", "Bed 1", Vector2(46, BACK), &"", ""],
+		["guestbed", "Bed 2", Vector2(122, BACK), &"", ""],
+		["guestbed", "Bed 3", Vector2(198, BACK), &"", ""],
+		["bed", "Your room", Vector2(274, BACK), &"bed", ""],
+		["desk", "Innkeeper", Vector2(84, FRONT), &"desk", "bidder_chef"],
+		["kitchen", "Kitchen", Vector2(236, FRONT), &"kitchen", ""],
+	],
+	&"neighbour": [
+		["bed", "Their bed", Vector2(60, BACK), &"", ""],
+		["kitchen", "Their kitchen", Vector2(236, BACK), &"", ""],
+		["host", "Neighbour", Vector2(150, FRONT), &"visit", ""],
+	],
 }
 
 var kind: StringName = &"shop"
+## The house or lodge, for the home rooms.
+var home: Home
 ## Your building, when kind is &"shop".
 var shop: Shop
 
@@ -60,8 +88,9 @@ func _ready() -> void:
 		station.opens = spec[3]
 		station.keeper = spec[4]
 		station.room = self
+		station.bed = get_tree().get_nodes_in_group("station").filter(func(n: Node) -> bool: return not n.is_queued_for_deletion() and n.get("furniture") == "guestbed").size()
 		add_child(station)
-	if kind != &"market":
+	if kind in [&"shop", &"storehouse"]:
 		for x: float in [30.0, SIZE.x - 30.0]:
 			var crates := Sprite2D.new()
 			crates.texture = Art.texture("furniture_crates")
@@ -77,6 +106,11 @@ func _ready() -> void:
 	_wall(Rect2(FLOOR.end.x, 0, SIZE.x - FLOOR.end.x, SIZE.y))
 	_wall(Rect2(0, FLOOR.end.y, DOOR.position.x, SIZE.y - FLOOR.end.y))
 	_wall(Rect2(DOOR.end.x, FLOOR.end.y, SIZE.x - DOOR.end.x, SIZE.y - FLOOR.end.y))
+
+
+## Houses and lodges are panelled like the shop.
+func _finish() -> StringName:
+	return kind if kind in [&"shop", &"storehouse", &"market"] else &"shop"
 
 
 func _wall(rect: Rect2) -> void:
@@ -106,10 +140,10 @@ func _draw_room(ci: CanvasItem) -> void:
 	if deck:
 		for i in 40:
 			ci.draw_rect(Rect2((i * 97) % 312, (i * 53) % 176, 6, 1), Color("#5a9cf0"))
-	var wood: Color = {&"shop": Color("#a8743c"), &"storehouse": Color("#7d5a3c"), &"market": Color("#b98a52")}[kind]
+	var wood: Color = {&"shop": Color("#a8743c"), &"storehouse": Color("#7d5a3c"), &"market": Color("#b98a52")}.get(kind, Color("#9a6a40"))
 	var area := Rect2(6, 20, SIZE.x - 12, DOOR.end.y - 20)
 	ci.texture_repeat = CanvasItem.TEXTURE_REPEAT_ENABLED
-	var floor_art := Art.texture("tileset_room_floor_%s" % kind)
+	var floor_art := Art.texture("tileset_room_floor_%s" % _finish())
 	if floor_art != null:
 		ci.draw_texture_rect(floor_art, area, true)
 	else:
@@ -149,8 +183,8 @@ func _draw_rail(ci: CanvasItem, area: Rect2) -> void:
 
 func _draw_wall(ci: CanvasItem, area: Rect2) -> void:
 	var ink := Color("#1b1b2f")
-	var plaster: Color = Color("#d9b37a") if kind == &"shop" else Color("#8f8f9e")
-	var wall := Art.texture("tileset_room_wall_%s" % kind)
+	var plaster: Color = Color("#d9b37a") if _finish() == &"shop" else Color("#8f8f9e")
+	var wall := Art.texture("tileset_room_wall_%s" % _finish())
 	if wall != null:
 		ci.draw_texture_rect(wall, Rect2(6, 20, area.size.x, wall.get_height()), true)
 		ci.draw_rect(Rect2(6, 76, area.size.x, 10), Color("#3d2618"))  # skirting board
@@ -173,9 +207,12 @@ class Station extends Node2D:
 	var keeper := ""
 	var room: Interior
 	var interact_range := 34.0
+	var bed := 0  ## which guest bed this is
 
 	func _ready() -> void:
-		add_to_group("interactable")
+		add_to_group("station")
+		if not (opens is StringName and opens == &""):
+			add_to_group("interactable")
 		var body := StaticBody2D.new()
 		var shape := CollisionShape2D.new()
 		var box := RectangleShape2D.new()
@@ -186,11 +223,21 @@ class Station extends Node2D:
 		add_child(body)
 
 	func prompt_text() -> String:
-		return "Use: %s" % title
+		return "Talk to your neighbour" if furniture == "host" else "Use: %s" % title
 
 	func interact(_player: Node) -> void:
 		if room.kind == &"storehouse":
 			GameState.storehouse_opened.emit(int(opens))
+		elif room.home != null:
+			match StringName(opens):
+				&"bed", &"desk":
+					GameState.home_opened.emit(room.home)
+				&"kitchen":
+					GameState.kitchen_opened.emit()
+				&"store":
+					GameState.storehouse_opened.emit(1)
+				&"visit":
+					GameState.notice.emit("\"%s\"" % Chatter.TIPS[(room.home.plot + GameState.day) % Chatter.TIPS.size()])
 		else:
 			GameState.shop_opened.emit(room.shop, StringName(opens))
 
@@ -222,6 +269,35 @@ class Station extends Node2D:
 		var light := Color("#c08a4a")
 		var t := Time.get_ticks_msec() / 1000.0
 		match furniture:
+			"bed", "guestbed":
+				_box(Rect2(-18, -40, 36, 8), wood)
+				_box(Rect2(-18, -34, 36, 34), light)
+				_box(Rect2(-14, -32, 28, 10), Color("#f4f4f8"))  # pillow
+				var hour := GameState.hour()
+				var taken := furniture == "guestbed" and (hour >= 18.0 or hour < 7.0) \
+						and bed < Housing.guests_for(room.home, Housing.night_now())
+				if taken:
+					var rng := RandomNumberGenerator.new()
+					rng.seed = hash("guest/%s/%d/%d" % [room.home.region_id, room.home.plot, bed])
+					var face := SpriteLook.frame("player_default_idle_down", 0, Town.look(rng))
+					if face != null:
+						var w := face.get_width()
+						draw_texture_rect_region(face, Rect2(-w / 2.0, -42, w, 22), Rect2(0, 0, w, 22))
+					draw_string(ThemeDB.fallback_font, Vector2(10, -34 - fposmod(t * 6.0, 10.0)), "z", HORIZONTAL_ALIGNMENT_LEFT, -1, 8)
+				_box(Rect2(-16, -21, 32, 20), Color("#7a3a4a") if furniture == "bed" else Color("#3f6f8a"))
+				draw_rect(Rect2(-16, -21, 32, 4), Color("#e8d8a8"))
+			"kitchen":
+				_box(Rect2(-30, -20, 60, 20), wood)
+				_box(Rect2(-32, -24, 64, 6), light)
+				_box(Rect2(-22, -34, 16, 11), Color("#4a4a58"))  # pot
+				for i in 3:
+					var up := fposmod(t * 0.6 + i / 3.0, 1.0)
+					draw_circle(Vector2(-14 + sin(up * 7.0) * 2.0, -36 - up * 14.0), 1.5 + up, Color(1, 1, 1, 0.4 * (1.0 - up)))
+				_box(Rect2(8, -28, 14, 4), Color("#c8ccd8"))  # pan
+			"host":
+				var who := Art.texture("bidder_collector")
+				if who != null:
+					draw_texture(who, Vector2(-who.get_width() / 2.0, -who.get_height() + roundf(sin(t * 2.0) * 0.6)))
 			"stall":
 				var who := Art.texture(keeper)
 				if who != null:
@@ -292,6 +368,10 @@ class Station extends Node2D:
 					_box(Rect2(0, -25, 18, 5), wood)
 					_box(Rect2(14, -29, 8, 9), Color("#8f8f9e"))  # hammer
 			"desk":
+				if keeper != "":
+					var clerk := Art.texture(keeper)
+					if clerk != null:
+						draw_texture(clerk, Vector2(-clerk.get_width() / 2.0, -clerk.get_height() - 12))
 				if not _piece("desk"):
 					_box(Rect2(-30, -22, 60, 22), wood)
 					_box(Rect2(-32, -26, 64, 6), light)

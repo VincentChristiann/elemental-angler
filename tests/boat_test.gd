@@ -77,7 +77,7 @@ func _ready() -> void:
 			clean = false
 	_check(clean, "rowing at the island stops at the shore")
 	await _hold("move_left", 1200)
-	_check(map.pixel_rect.has_point(player.global_position), "and never leaves the map")
+	_check(SeaChart.bounds().has_point(SeaChart.to_world(player.global_position)), "and never leaves the sea")
 
 	player.global_position = map.boat_position + Vector2(0, 8)
 	await _wait(3)

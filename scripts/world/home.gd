@@ -38,22 +38,35 @@ func kind() -> StringName:
 	return StringName(Housing.at(region_id, plot).get("kind", ""))
 
 
+## Which room is behind the door.
+func room_kind() -> StringName:
+	match owner_kind:
+		Owner.INN:
+			return &"inn"
+		Owner.NEIGHBOUR:
+			return &"neighbour"
+	return &"lodge" if kind() == Housing.LODGE else &"house"
+
+
 func prompt_text() -> String:
 	var done := stage()
 	match owner_kind:
 		Owner.INN:
-			return "Island lodge (%d coins a night)" % Housing.INN_PRICE
+			return "Enter the island lodge (%d coins a night)" % Housing.INN_PRICE
 		Owner.NEIGHBOUR:
-			return "An islander's house" if done >= 1.0 else "An islander is building here" if done >= 0.0 else "A vacant lot"
+			return "Visit the neighbours" if done >= 1.0 else "An islander is building here" if done >= 0.0 else "A vacant lot"
 	if done < 0.0:
 		return "Build a house or lodge"
 	if done < 1.0:
 		return "Check the building work"
-	return "Your house" if kind() == Housing.HOUSE else "Your lodge"
+	return "Enter your house" if kind() == Housing.HOUSE else "Enter your lodge"
 
 
 func interact(_player: Node) -> void:
-	GameState.home_opened.emit(self)
+	if stage() >= 1.0:
+		GameState.interior_requested.emit(room_kind(), self)
+	else:
+		GameState.home_opened.emit(self)
 
 
 func _process(delta: float) -> void:

@@ -131,6 +131,7 @@ var ruin_positions: Array[Vector2] = []
 var pond_positions: Array[Vector2] = []
 var path_cells: Dictionary = {}  # Vector2i -> true, trodden earth between places
 var path_points := PackedVector2Array()  # the same trails, a few pixels apart
+var routes: Dictionary = {}  # site -> the footpath from the dock to it
 var extra_blocked: Array[Rect2] = []  ## ground others have taken (lava)
 var pixel_rect := Rect2(Vector2.ZERO, Vector2(MAP_SIZE * TILE))
 
@@ -233,7 +234,7 @@ func _tread_paths() -> void:
 	path_cells = {}
 	path_points = PackedVector2Array()
 	var hub := _decor_position(Vector2(0, -6))
-	_path(spawn_position, hub)
+	routes = {hub: _path(spawn_position, hub)}
 	# Each place joins the nearest one already on a path.
 	var joined: Array[Vector2] = [hub]
 	var waiting: Array[Vector2] = camp_positions + _plots() + ruin_positions
@@ -243,12 +244,13 @@ func _tread_paths() -> void:
 			for q in joined:
 				if p.distance_to(q) < float(best[0]):
 					best = [p.distance_to(q), q, p]
-		_path(best[1], best[2])
+		routes[best[2]] = (routes[best[1]] as PackedVector2Array) + _path(best[1], best[2])
 		joined.append(best[2])
 		waiting.erase(best[2])
 
 
-func _path(a: Vector2, b: Vector2) -> void:
+func _path(a: Vector2, b: Vector2) -> PackedVector2Array:
+	var from := path_points.size()
 	var bend := (b - a).orthogonal().normalized() * 22.0
 	var steps := int(a.distance_to(b) / 4.0) + 1
 	for i in steps + 1:
@@ -256,6 +258,7 @@ func _path(a: Vector2, b: Vector2) -> void:
 		var at := a.lerp(b, t) + bend * sin(t * TAU)
 		path_cells[Vector2i(at / TILE)] = true
 		path_points.append(at.round())
+	return path_points.slice(from)
 
 
 ## The first spot at or around `at` with dry ground all round a camp.

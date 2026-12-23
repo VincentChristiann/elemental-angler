@@ -17,6 +17,7 @@ signal travel_opened(boat: Node)
 signal storehouse_opened(section: int)
 signal npc_auction_opened(region_id: StringName)
 signal camp_opened
+signal kitchen_opened
 signal home_opened(place: Node)
 signal talk_opened(person: Node)
 ## Walk into a building: &"shop", &"storehouse" or &"market".
@@ -872,6 +873,21 @@ func _finish_trip() -> void:
 	if r.id not in discovered_regions:
 		discovered_regions.append(r.id)
 	region_changed.emit(r)
+
+
+## True while region_changed is for rowing across the sea (no fade, no dock).
+var sailing := false
+
+
+## Rowing from one island's waters into the next.
+func sail_across(r: RegionData) -> void:
+	var new := r.id not in discovered_regions
+	sailing = true
+	current_region = r
+	discover_region(r.id)
+	region_changed.emit(r)
+	sailing = false
+	notice.emit("Land ho! You discovered %s." % r.display_name if new else "Entering the waters of %s." % r.display_name)
 
 
 # --- Elements, powers and fusions -----------------------------------------------

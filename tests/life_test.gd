@@ -165,11 +165,37 @@ func _ready() -> void:
 	GameState.gold = 100
 	GameState.energy = 20.0
 	inn.interact(player)
-	_check(rooms.visible, "the island lodge opens")
+	await _frames(60)
+	_check(player.indoors != null and player.indoors.kind == &"inn", "you walk into the island lodge")
+	var desk := _live("station").filter(func(n: Node) -> bool: return n.get("opens") == &"desk")[0] as Node
+	desk.call("interact", player)
+	_check(rooms.visible, "the innkeeper's desk opens")
 	rooms._rent()
 	_check(GameState.gold == 100 - Housing.INN_PRICE and GameState.energy == Needs.MAX and Needs.has_bonus(&"rested"),
 			"a night costs %d and rests you fully" % Housing.INN_PRICE)
 	GameState.energy = 10.0
+	await _frames(60)
+	main.leave()
+	await _frames(60)
+	_check(player.indoors == null, "and walk back out")
+
+	# --- your lodge inside, and guests on the path
+	mine.interact(player)
+	await _frames(60)
+	_check(player.indoors.kind == &"lodge" and _live("station").size() == 6, "your lodge has four beds, a desk and a kitchen")
+	main.leave()
+	await _frames(60)
+	var guests := _live("guest").filter(func(g: Guest) -> bool: return g.home == inn)
+	_check(guests.size() == 3 and (guests[0] as Guest).route.size() > 5, "the inn's guests follow the footpath")
+	GameState.time_of_day = (Guest.ARRIVE + 0.1) / 24.0
+	await _frames(3)
+	_check((guests[0] as Guest).visible, "you see a guest walking in at five")
+	var was := (guests[0] as Guest).position
+	await _frames(40)
+	_check((guests[0] as Guest).position != was, "and they are moving")
+	GameState.time_of_day = 0.5
+	await _frames(3)
+	_check(not (guests[0] as Guest).visible, "nobody on the path at noon")
 	Needs.sleep(Needs.CAMP_ENERGY)
 	_check(GameState.energy == Needs.CAMP_ENERGY, "camping rests you less than a bed")
 

@@ -6,6 +6,8 @@ signal slept(night: bool)
 
 var _rows: VBoxContainer
 var _head: Label
+var _bar: Array[Button] = []
+var _kitchen := false
 var _sure: CatchRecord  ## a rare fish asks twice before you eat it
 
 
@@ -22,8 +24,8 @@ func _ready() -> void:
 	root.add_child(_head)
 	var bar := HBoxContainer.new()
 	root.add_child(bar)
-	_button(bar, "Sleep till morning", func() -> void: _rest(true))
-	_button(bar, "Rest 2 hours", func() -> void: _rest(false))
+	_bar.append(_button(bar, "Sleep till morning", func() -> void: _rest(true)))
+	_bar.append(_button(bar, "Rest 2 hours", func() -> void: _rest(false)))
 	_button(bar, "Leave [Esc]", close)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(424, 160)
@@ -34,7 +36,10 @@ func _ready() -> void:
 	scroll.add_child(_rows)
 
 
-func open() -> void:
+func open(kitchen := false) -> void:
+	_kitchen = kitchen
+	for b in _bar:
+		b.visible = not kitchen
 	GameState.modal_open = true
 	visible = true
 	_sure = null
@@ -85,7 +90,7 @@ func edible() -> Array[CatchRecord]:
 
 
 func refresh() -> void:
-	_head.text = "Campfire   Energy %d/%d" % [roundi(GameState.energy), int(Needs.MAX)]
+	_head.text = "%s   Energy %d/%d" % ["Kitchen" if _kitchen else "Campfire", roundi(GameState.energy), int(Needs.MAX)]
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()

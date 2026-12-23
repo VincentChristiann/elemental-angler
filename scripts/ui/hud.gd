@@ -133,6 +133,7 @@ func _ready() -> void:
 	GameState.storehouse_opened.connect(_storehouse_menu.open)
 	GameState.npc_auction_opened.connect(_npc_auction.open)
 	GameState.camp_opened.connect(_camp_menu.open)
+	GameState.kitchen_opened.connect(_camp_menu.open.bind(true))
 	GameState.talk_opened.connect(_talk_menu.open)
 	_camp_menu.slept.connect(_wake_up)
 	GameState.home_opened.connect(_home_menu.open)
@@ -341,6 +342,8 @@ func _refresh_top() -> void:
 	if _fisher != null and _fisher.state != FishingController.State.IDLE and _spot_text() != "":
 		parts.append(_spot_text())
 	parts.append("Energy %d%s" % [roundi(GameState.energy), " (tired!)" if Needs.tired() else ""])
+	if _player != null and _player.aboard != null and _player.global_position.distance_to(SeaChart.centre()) > 640.0:
+		parts.append(SeaChart.ahead(_player.global_position, _player.facing))
 	var ev := WorldState.active_event(region_id)
 	if WorldState.prism_tide_active():
 		parts.append("PRISM TIDE!")

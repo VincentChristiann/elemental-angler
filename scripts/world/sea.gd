@@ -77,7 +77,7 @@ func _on_weather_changed(id: StringName) -> void:
 
 
 func _draw() -> void:
-	draw_rect(map.pixel_rect, Color.WHITE)
+	draw_rect(map.pixel_rect.grow(6000.0), Color.WHITE)  # the open sea too
 
 
 ## One pixel per tile: red = open water, green = tiles to the nearest land.

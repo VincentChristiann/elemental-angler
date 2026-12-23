@@ -322,6 +322,17 @@ yours. A house (600 coins, 4 driftwood, 2 days) gives a free bed; a lodge (1,500
 the pantry with fish to draw more guests, and collect the till. The numbers are
 in `housing.gd`.
 
+## One sea
+
+Row past the edge of an island's waters and keep going: the next island loads
+when you pass halfway, with no menu or fade (`sea_chart.gd`). Locked islands turn
+you back with the reason, so a rowboat stays around Coral Isles until you buy the
+Skiff. Wrecks and crates drift offshore each day. The boat menu is still there as
+quick travel, which costs fuel.
+
+Houses, lodges and the inn are rooms you walk into (`interior.gd`). Guests walk
+the footpath up from the dock from 17:00 and leave from 06:30 (`guest.gd`).
+
 ## Radar and world map
 
 The radar (a round glass, top right; **N** for large or off) shows what is around you and every swimming

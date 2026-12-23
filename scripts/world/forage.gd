@@ -6,6 +6,7 @@ extends Node2D
 const KINDS := {
 	&"driftwood": "Gather driftwood", &"shell": "Pick up a pretty shell",
 	&"berries": "Pick berries", &"bottle": "Open a drifting bottle",
+	&"wreck": "Salvage the wreck", &"crate": "Haul in the crate",
 }
 
 var kind: StringName
@@ -21,6 +22,9 @@ static func picked(id_: String) -> bool:
 func _ready() -> void:
 	add_to_group("interactable")
 	add_to_group("forage")
+	if kind in [&"wreck", &"crate"]:
+		add_to_group("sea_find")
+		interact_range = 40.0
 
 
 func prompt_text() -> String:
@@ -48,6 +52,16 @@ func interact(_player: Node) -> void:
 			var coins := 20 + randi() % 41
 			GameState.gold += coins
 			GameState.notice.emit("A note: \"%s\" ...and %d coins." % [Chatter.TIPS[randi() % Chatter.TIPS.size()], coins])
+		&"wreck":
+			var coins := 60 + randi() % 91
+			GameState.gold += coins
+			Crafting.add_material(&"driftwood", 3)
+			GameState.notice.emit("You salvage the wreck: %d coins and some timber." % coins)
+		&"crate":
+			var coins := 15 + randi() % 26
+			GameState.gold += coins
+			Crafting.add_material(&"rope", 1)
+			GameState.notice.emit("A lost crate: rope and %d coins." % coins)
 	(today["picked"] as Array).append(id)
 	Audio.play(&"coin")
 	remove_from_group("interactable")
@@ -61,8 +75,21 @@ func _process(delta: float) -> void:
 
 func _draw() -> void:
 	var ink := Color("#1b1b2f")
-	draw_circle(Vector2(0, -1), 5.0, Color(0, 0, 0, 0.18))
+	if kind in [&"wreck", &"crate"]:
+		draw_set_transform(Vector2(0, roundf(Sea.bob(position))), Sea.tilt(position))
+	else:
+		draw_circle(Vector2(0, -1), 5.0, Color(0, 0, 0, 0.18))
 	match kind:
+		&"wreck":
+			draw_colored_polygon(PackedVector2Array([Vector2(-24, -6), Vector2(20, -12), Vector2(12, 2), Vector2(-16, 2)]), Color("#6b4423"))
+			draw_line(Vector2(-2, -8), Vector2(8, -36), Color("#4a3426"), 3.0)
+			draw_colored_polygon(PackedVector2Array([Vector2(7, -34), Vector2(20, -24), Vector2(5, -18)]), Color("#d8d0c0"))
+			draw_line(Vector2(-26, 3), Vector2(22, 3), Color(1, 1, 1, 0.5), 1.0)
+		&"crate":
+			draw_rect(Rect2(-7, -10, 14, 12), Color("#c08a4a"))
+			draw_rect(Rect2(-7, -10, 14, 12), ink, false, 1.0)
+			draw_line(Vector2(-7, -10), Vector2(7, 2), Color("#6b4423"), 1.0)
+			draw_line(Vector2(-10, 3), Vector2(10, 3), Color(1, 1, 1, 0.5), 1.0)
 		&"driftwood":
 			draw_line(Vector2(-7, -2), Vector2(6, -6), ink, 5.0)
 			draw_line(Vector2(-6, -2), Vector2(5, -6), Color("#a8743c"), 3.0)

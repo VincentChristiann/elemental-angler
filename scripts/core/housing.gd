@@ -81,21 +81,46 @@ static func settle(region_id: StringName, plot: int) -> void:
 	if home.is_empty() or StringName(home["kind"]) != LODGE:
 		return
 	var open_from := ceili(float(home["start"]) + BUILD[LODGE]["days"])
-	var rng := RandomNumberGenerator.new()
 	for night in range(maxi(int(home["settled"]), open_from), GameState.day):
-		rng.seed = hash("guests/%s/%d" % [key(region_id, plot), night])
+		var guests := _roll(home, key(region_id, plot), night)
 		var price: Array = PRICES[int(home["price"])]
-		var guests := 0
-		for bed in BEDS:
-			if rng.randf() < float(price[1]) + (SUPPER_DRAW if int(home["meals"]) > 0 else 0.0):
-				guests += 1
-				var pay := int(price[0])
-				if int(home["meals"]) > 0:
-					home["meals"] = int(home["meals"]) - 1
-					pay += SUPPER_BONUS
-				home["till"] = mini(TILL_MAX, int(home["till"]) + pay)
+		for guest in guests:
+			var pay := int(price[0])
+			if int(home["meals"]) > 0:
+				home["meals"] = int(home["meals"]) - 1
+				pay += SUPPER_BONUS
+			home["till"] = mini(TILL_MAX, int(home["till"]) + pay)
 		home["guests"] = guests
 	home["settled"] = maxi(int(home["settled"]), GameState.day)
+
+
+## How many beds are taken on `night`: the same answer every time it is asked.
+static func _roll(home: Dictionary, id: String, night: int) -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("guests/%s/%d" % [id, night])
+	var price: Array = PRICES[int(home["price"])]
+	var meals := int(home["meals"])
+	var guests := 0
+	for bed in BEDS:
+		if rng.randf() < float(price[1]) + (SUPPER_DRAW if meals > 0 else 0.0):
+			guests += 1
+			meals -= 1
+	return guests
+
+
+## The night in progress (before noon it is still "last night").
+static func night_now() -> int:
+	return GameState.day if GameState.hour() >= 12.0 else GameState.day - 1
+
+
+## Guests staying at the inn or at your lodge on `night`.
+static func guests_for(place: Home, night: int) -> int:
+	if place.owner_kind == Home.Owner.INN:
+		return 1 + absi(hash("inn/%s/%d" % [place.region_id, night])) % 3
+	var home := at(place.region_id, place.plot)
+	if home.is_empty() or StringName(home["kind"]) != LODGE or night < ceili(float(home["start"]) + BUILD[LODGE]["days"]):
+		return 0
+	return _roll(home, key(place.region_id, place.plot), night)
 
 
 static func collect(home: Dictionary) -> int:

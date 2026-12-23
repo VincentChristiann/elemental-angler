@@ -51,7 +51,9 @@ var _last_day := 1
 func _ready() -> void:
 	for e in ResLoader.load_dir("res://data/events"):
 		_defs.append(e as EventData)
-	GameState.region_changed.connect(func(_r: RegionData) -> void: roll_weather())
+	GameState.region_changed.connect(func(_r: RegionData) -> void:
+		if not GameState.sailing:  # rowing across, the weather stays with you
+			roll_weather())
 	GameState.fish_caught.connect(_on_fish_caught)
 	GameState.auction_finished.connect(_on_auction_finished)
 	_last_day = GameState.day
