@@ -209,18 +209,22 @@ func _draw() -> void:
 
 
 ## The player sprite for this moment (null = draw the code-drawn character).
-## One look for now; the creator's choices need the Phase 5 layers.
+## Its colours follow the created character (see SpriteLook).
 func _sprite_frame() -> Texture2D:
 	var side := "down" if facing == Vector2.DOWN else "up" if facing == Vector2.UP else "left" if facing == Vector2.LEFT else "right"
 	var act: Array = fishing.pose()
 	if not act.is_empty() and aboard == null:
 		var body := "player_default_%s_%s" % [act[0], side]
 		if Art.texture(body) != null:  # no art facing up: keep standing
-			return Art.frame(body, act[1])
+			return SpriteLook.frame(body, act[1], _look())
 	var walking := _moving and aboard == null  # you sit still while the boat moves
 	var sprite := "player_default_%s_%s" % ["walk" if walking else "idle", side]
 	var t := _walk_t * 10.0 if walking else Time.get_ticks_msec() / 200.0
-	return Art.frame(sprite, int(t))
+	return SpriteLook.frame(sprite, int(t), _look())
+
+
+func _look() -> Dictionary:
+	return GameState.character if GameState.has_character() else Character.default_character()
 
 
 func _draw_sprite(sprite: Texture2D) -> void:

@@ -24,7 +24,9 @@ const ROWS := [
 ]
 
 
+## The real player sprite on a little dock, turning and walking.
 class Preview extends Control:
+	const SCALE := 3.0
 	var look: Dictionary
 	var t := 0.0
 
@@ -33,31 +35,43 @@ class Preview extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
-		draw_rect(Rect2(Vector2.ZERO, size), Color("#1f4fa3"))
-		draw_rect(Rect2(0, size.y * 0.72, size.x, size.y * 0.28), Color("#e8d08a"))
-		draw_set_transform(Vector2(size.x / 2.0, size.y * 0.82), 0.0, Vector2(3, 3))
-		var dirs: Array[Vector2] = [Vector2.DOWN, Vector2.RIGHT, Vector2.UP, Vector2.LEFT]
-		var facing: Vector2 = dirs[int(t / 1.2) % 4]
-		Character.draw(self, look, facing, int(t * 4.0) % 2)
+		var deck := size.y - 28.0
+		draw_rect(Rect2(Vector2.ZERO, size), Color("#3a78c8"))
+		for i in 9:  # drifting wave dashes
+			var at := Vector2(fposmod(i * 37.0 + t * 6.0, size.x - 8.0), 8.0 + (i % 5) * 15.0)
+			draw_rect(Rect2(at.floor(), Vector2(7, 1)), Color("#8fc8f0"))
+		for y in range(int(deck), int(size.y), 7):  # planks
+			draw_rect(Rect2(0, y, size.x, 7), Color("#a4673a"))
+			draw_rect(Rect2(0, y + 6, size.x, 1), Color("#6b4423"))
+		draw_rect(Rect2(Vector2.ZERO, size), PixelSkin.INK, false, 1.0)
+
+		var side: String = ["down", "right", "up", "left"][int(t / 2.0) % 4]
+		var walking := fmod(t, 2.0) > 1.0
+		var sprite := "player_default_%s_%s" % ["walk" if walking else "idle", side]
+		var tex := SpriteLook.frame(sprite, int(t * (10.0 if walking else 5.0)), look)
+		var feet := Vector2(size.x / 2.0, size.y - 9.0).floor()
+		draw_set_transform(feet, 0.0, Vector2(SCALE, SCALE) if tex != null else Vector2(3, 3))
+		if tex == null:  # placeholder art switched on
+			Character.draw(self, look, Vector2.DOWN, int(t * 4.0) % 2)
+			return
+		draw_circle(Vector2(0, -3), 6.0, Color(0, 0, 0, 0.25))  # stays inside the frame
+		draw_texture(tex, Vector2(-tex.get_width() / 2.0, -(tex.get_height() - 2.0)))
 
 
 func _ready() -> void:
-	custom_minimum_size = Vector2(456, 246)
-	size = Vector2(456, 246)
-	position = Vector2(12, 12)
+	theme = PixelSkin.theme()
+	custom_minimum_size = Vector2(480, 270)
+	size = Vector2(480, 270)
+	position = Vector2.ZERO
 	clip_contents = true
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#14162b")
-	sb.border_color = Color("#3a4470")
-	sb.set_border_width_all(1)
-	sb.set_content_margin_all(6)
-	add_theme_stylebox_override("panel", sb)
 	var root := VBoxContainer.new()
 	root.add_theme_constant_override("separation", 3)
 	add_child(root)
 	var title := Label.new()
 	title.text = "Create your angler"
-	title.add_theme_color_override("font_color", Color("#f5d93a"))
+	title.add_theme_color_override("font_color", PixelSkin.GOLD)
+	title.add_theme_font_size_override("font_size", 14)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(title)
 
 	var top := HBoxContainer.new()
@@ -100,8 +114,11 @@ func _ready() -> void:
 			sw.custom_minimum_size = Vector2(22, 10)
 			_swatches[field] = sw
 			r.add_child(sw)
+	var note := _small("Body and hair style don't change the sprite yet.", 0)
+	note.add_theme_color_override("font_color", Color("#9aa0c0"))
+	left.add_child(note)
 	_preview = Preview.new()
-	_preview.custom_minimum_size = Vector2(130, 104)
+	_preview.custom_minimum_size = Vector2(130, 118)
 	top.add_child(_preview)
 
 	var orow := HBoxContainer.new()

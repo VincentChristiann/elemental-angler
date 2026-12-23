@@ -219,6 +219,14 @@ fish. **F** beside land or the dock steps you off and leaves the boat there;
 **F** on open water opens the travel menu to sail to another region. A faster
 boat rows faster. Saving while aboard brings you back to the dock.
 
+## Your angler
+
+New games start on the character screen. Skin, hair colour, outfit and hat
+colour recolour the player sprite (`SpriteLook`), and "no hat" trims it to a
+head of hair. There is one drawing, so body type, hair style and hat shape do
+not change it yet. The screen uses the pixel theme in `PixelSkin` with the
+Pixelify Sans font (SIL Open Font License, `assets/fonts/OFL.txt`).
+
 ## Storehouse
 
 Press **F** at the chest beside each island's central landmark. All islands open
