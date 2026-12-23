@@ -73,7 +73,17 @@ func populate(world: Node) -> Array[Node]:
 			bird.insect = n in ["butterfly", "dragonfly"]
 			bird.night = when == "night"
 			made.append(bird)
+	# Land animals walk round trees, rocks and buildings.
+	var blocked: Array[Rect2] = []
+	for d: Dictionary in map.decorations():
+		var solid: Vector2 = d["solid"]
+		if solid != Vector2.ZERO:
+			blocked.append(Rect2(d["position"] + Vector2(-solid.x / 2.0, -solid.y), solid).grow(5.0))
+	for p: Vector2 in map.shop_positions:
+		blocked.append(Rect2(p + Vector2(-28, -18), Vector2(56, 22)))
 	for c: Node in made:
+		if c is LandAnimal:
+			(c as LandAnimal).blocked = blocked
 		c.set("map", map)
 		c.set("player", player)
 		world.add_child(c)
@@ -190,6 +200,7 @@ class Swimmer extends Critter:
 class LandAnimal extends Critter:
 	var small := false
 	var beach := false  ## stays on the sand near the water
+	var blocked: Array[Rect2] = []  ## ground taken up by solid things
 	var _home := Vector2.ZERO
 	var _goal := Vector2.ZERO
 	var _rest := randf_range(0.5, 3.0)
@@ -213,6 +224,9 @@ class LandAnimal extends Critter:
 		return false
 
 	func _dry(at: Vector2) -> bool:
+		for r in blocked:
+			if r.has_point(at):
+				return false
 		return map.depth_at(at) == -1 and map.depth_at(at + Vector2(10, 4)) == -1 \
 				and map.depth_at(at + Vector2(-10, 4)) == -1 and absf(at.x - map.spawn_position.x) > 22.0
 
@@ -223,10 +237,14 @@ class LandAnimal extends Critter:
 		var near := position.distance_to(player.global_position)
 		var speed := 14.0
 		if near < 30.0:
-			var away := position + (position - player.global_position).normalized() * 34.0
-			if _dry(away):
-				_goal = away
-				_rest = 0.0
+			# Straight away if it can, otherwise along the shore.
+			var from := (position - player.global_position).normalized()
+			for turn: float in [0.0, 0.9, -0.9, 1.7, -1.7]:
+				var away := position + from.rotated(turn) * 34.0
+				if _dry(away) and _dry(position.move_toward(away, 6.0)):
+					_goal = away
+					_rest = 0.0
+					break
 			speed = 48.0
 		if _rest > 0.0:
 			_rest -= delta
@@ -298,6 +316,6 @@ class Flyer extends Critter:
 		var tex := art(int(_t * (9.0 if insect else 5.0)) % 2)
 		if tex == null:
 			return
-		var k := 0.6 if insect else 1.0
+		var k := 0.5 if insect else 0.75
 		draw_circle(Vector2.ZERO, 3.0 * k + 1.0, Color(0, 0, 0, 0.14))
 		stamp(tex, Vector2(0, -_high + sin(_t * 3.0) * 3.0), k)
