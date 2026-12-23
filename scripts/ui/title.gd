@@ -1,6 +1,6 @@
 class_name Title
 extends Node2D
-## The first screen: Continue, New game, Options and Quit over a live view of
+## The first screen: Continue, New game, Options, Credits and Quit over a live view of
 ## the starter island. Nothing is saved or ticks while it is up.
 
 const GAME := "res://scenes/main.tscn"
@@ -9,6 +9,7 @@ const FISH := ["ripple_guppy", "reef_wrasse", "pearl_octopus", "tidecaller_turtl
 var continue_btn: Button
 var new_btn: Button
 var options: OptionsMenu
+var credits: CreditsMenu
 
 var _menu: VBoxContainer
 var _camera: Camera2D
@@ -88,9 +89,9 @@ func _build_menu() -> void:
 	root.add_child(title)
 
 	_menu = VBoxContainer.new()
-	_menu.position = Vector2(170, 92)
+	_menu.position = Vector2(170, 84)
 	_menu.size = Vector2(140, 0)
-	_menu.add_theme_constant_override("separation", 6)
+	_menu.add_theme_constant_override("separation", 4)
 	root.add_child(_menu)
 	continue_btn = _button("Continue", start_game)
 	continue_btn.visible = SaveSystem.has_save()
@@ -98,6 +99,9 @@ func _build_menu() -> void:
 	_button("Options", func() -> void:
 		_menu.visible = false
 		options.open())
+	_button("Credits", func() -> void:
+		_menu.visible = false
+		credits.open())
 	_button("Quit", func() -> void: get_tree().quit())
 
 	var version := Label.new()
@@ -113,6 +117,14 @@ func _build_menu() -> void:
 		if not options.visible:
 			GameState.set_deferred("modal_open", true)  # close() restarts the clock after this
 			_focus())
+	credits = CreditsMenu.new()
+	root.add_child(credits)
+	credits.visibility_changed.connect(func() -> void:
+		_menu.visible = not credits.visible
+		title.visible = not credits.visible
+		if not credits.visible:
+			_focus())
+	title.visible = true
 	_focus()
 
 

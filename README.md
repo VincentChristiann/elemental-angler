@@ -304,7 +304,7 @@ These are simulated, so treat them as a starting point for playtesting.
 
 ## Title screen and Windows build
 
-The game opens on a title screen (Continue, New game, Options, Quit). The pause
+The game opens on a title screen (Continue, New game, Options, Credits, Quit). The pause
 menu has **Main menu** to return to it.
 
 To build for Windows: in Godot, open **Project → Export**, install the export
@@ -314,6 +314,10 @@ templates if asked, pick **Windows Desktop** and **Export Project** (turn off
 ```bash
 godot --headless --export-release "Windows Desktop" export/ElementalAngler.exe
 ```
+
+The credits screen (`credits_menu.gd`) holds the engine and font licences; set
+`AUTHOR` there to show a name. The icon is `icon.png`, built from the game's art
+by `tools/art/make_icon.py`.
 
 The result is one exe with everything inside; `export/` is not committed. It is
 unsigned, so Windows may warn before running it.
