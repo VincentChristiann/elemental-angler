@@ -25,6 +25,20 @@
     {"name": "player_default_walk_up", "path": "characters/player_default_walk_up.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "8f108a5e-5478-4e94-8480-98dcf65146b3"},
     {"name": "player_default_walk_right", "path": "characters/player_default_walk_right.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "7f3d7ddd-d998-4560-8e45-e29d07e4e2df"},
     {"name": "player_default_idle_left", "path": "characters/player_default_idle_left.png", "size": [40, 40], "frames": 1, "phase": 1, "id": "9f094dd7-e041-401e-98d1-0d768495020a"},
-    {"name": "player_default_walk_left", "path": "characters/player_default_walk_left.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "7f3d7ddd-d998-4560-8e45-e29d07e4e2df"}
+    {"name": "player_default_walk_left", "path": "characters/player_default_walk_left.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "7f3d7ddd-d998-4560-8e45-e29d07e4e2df"},
+    {"name": "prop_hut", "path": "buildings/prop_hut.png", "size": [64, 64], "frames": 1, "phase": 1, "id": "45c09ca3-2ccd-443e-a4ad-2fb42ea06acf"},
+    {"name": "prop_palm", "path": "buildings/prop_palm.png", "size": [48, 64], "frames": 1, "phase": 1, "id": "0e0dbb35-2991-48c0-9dfb-bc203f46b052"},
+    {"name": "prop_boulders", "path": "items/prop_boulders.png", "size": [24, 16], "frames": 1, "phase": 1, "id": "f2b909d2-f089-44f2-9702-9e9af26c4273"},
+    {"name": "prop_bush", "path": "items/prop_bush.png", "size": [24, 16], "frames": 1, "phase": 1, "id": "f2b909d2-f089-44f2-9702-9e9af26c4273"},
+    {"name": "prop_coral_purple", "path": "items/prop_coral_purple.png", "size": [24, 16], "frames": 1, "phase": 1, "id": "f2b909d2-f089-44f2-9702-9e9af26c4273"},
+    {"name": "prop_coral_red", "path": "items/prop_coral_red.png", "size": [16, 16], "frames": 1, "phase": 1, "id": "f2b909d2-f089-44f2-9702-9e9af26c4273"},
+    {"name": "prop_driftwood", "path": "items/prop_driftwood.png", "size": [24, 16], "frames": 1, "phase": 1, "id": "f2b909d2-f089-44f2-9702-9e9af26c4273"},
+    {"name": "prop_lantern", "path": "items/prop_lantern.png", "size": [16, 24], "frames": 1, "phase": 1, "id": "f2b909d2-f089-44f2-9702-9e9af26c4273"},
+    {"name": "prop_rock", "path": "items/prop_rock.png", "size": [16, 16], "frames": 1, "phase": 1, "id": "f2b909d2-f089-44f2-9702-9e9af26c4273"},
+    {"name": "prop_shells", "path": "items/prop_shells.png", "size": [16, 16], "frames": 1, "phase": 1, "id": "f2b909d2-f089-44f2-9702-9e9af26c4273"},
+    {"name": "prop_starfish", "path": "items/prop_starfish.png", "size": [16, 16], "frames": 1, "phase": 1, "id": "f2b909d2-f089-44f2-9702-9e9af26c4273"},
+    {"name": "tileset_coral_isles_dock", "path": "tilesets/tileset_coral_isles_dock.png", "size": [32, 32], "frames": 1, "phase": 1, "id": "01ec657f-cb71-4697-8287-d3eb2c8a7652"},
+    {"name": "tileset_coral_isles_grass", "path": "tilesets/tileset_coral_isles_grass.png", "size": [64, 64], "frames": 1, "phase": 1, "id": "f08b6853-b657-476f-b5b5-100a60881ac2"},
+    {"name": "tileset_coral_isles_sand", "path": "tilesets/tileset_coral_isles_sand.png", "size": [64, 64], "frames": 1, "phase": 1, "id": "d0f675c8-b84b-479a-aa15-be019fc18919"}
   ]
 }

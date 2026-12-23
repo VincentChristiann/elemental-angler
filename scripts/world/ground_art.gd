@@ -1,0 +1,69 @@
+class_name GroundArt
+extends Node2D
+## The sprite ground for a region that has tilesets: animated water, then the
+## sand shoreline and the grass as dual-grid autotiles (each drawn tile sits
+## half a tile off the map grid and picks its piece from the four cells around
+## it), then the dock and the flat decorations. Collision and depth still come
+## from IslandMap's own tiles underneath. Regions without tilesets draw nothing.
+
+const TILE := IslandMap.TILE
+## Atlas frame for each 4-bit mask (1 top-left, 2 top-right, 4 bottom-left, 8 bottom-right).
+const FRAME_BY_MASK: Array[int] = [-1, 15, 8, 9, 0, 11, 14, 7, 13, 4, 1, 10, 3, 2, 5, 6]
+
+var map: IslandMap
+var _wave := -1
+
+
+func _ready() -> void:
+	Settings.changed.connect(queue_redraw)
+
+
+static func has_art(region_id: StringName) -> bool:
+	return Art.texture("tileset_%s_sand" % region_id) != null
+
+
+func _process(_delta: float) -> void:
+	var f := int(Time.get_ticks_msec() / 250) % IslandMap.WATER_FRAMES
+	if f != _wave:
+		_wave = f
+		queue_redraw()
+
+
+func _draw() -> void:
+	var id := map.region.id
+	if not has_art(id):
+		return
+	var water := Rect2(int(IslandMap.Tile.SHALLOW) * TILE, maxi(_wave, 0) * TILE, TILE, TILE)
+	for y in IslandMap.MAP_SIZE.y:
+		for x in IslandMap.MAP_SIZE.x:
+			if map.tile_at(Vector2i(x, y)) != IslandMap.Tile.DEEP:
+				draw_texture_rect_region(map.atlas, Rect2(x * TILE, y * TILE, TILE, TILE), water)
+	_dual_grid(Art.texture("tileset_%s_sand" % id), [IslandMap.Tile.SAND, IslandMap.Tile.GRASS])
+	_dual_grid(Art.texture("tileset_%s_grass" % id), [IslandMap.Tile.GRASS])
+	var dock := Art.texture("tileset_%s_dock" % id)
+	for y in IslandMap.MAP_SIZE.y:
+		for x in IslandMap.MAP_SIZE.x:
+			if dock != null and map.tile_at(Vector2i(x, y)) == IslandMap.Tile.DOCK:
+				var from := Rect2((x - IslandMap.DOCK_X + 1) * TILE, (y % 2) * TILE, TILE, TILE)
+				draw_texture_rect_region(dock, Rect2(x * TILE, y * TILE, TILE, TILE), from)
+	for d: Dictionary in map.decorations():
+		if d["flat"]:
+			var tex := Art.texture(d["sprite"])
+			if tex != null:
+				draw_texture(tex, (d["position"] as Vector2) - Vector2(tex.get_width() / 2.0, tex.get_height()))
+
+
+func _dual_grid(atlas: Texture2D, filled: Array) -> void:
+	if atlas == null:
+		return
+	for y in IslandMap.MAP_SIZE.y + 1:
+		for x in IslandMap.MAP_SIZE.x + 1:
+			var mask := 0
+			for bit: Array in [[1, -1, -1], [2, 0, -1], [4, -1, 0], [8, 0, 0]]:
+				if map.tile_at(Vector2i(x + bit[1], y + bit[2])) in filled:
+					mask |= bit[0]
+			if mask == 0:
+				continue
+			var frame := FRAME_BY_MASK[mask]
+			draw_texture_rect_region(atlas, Rect2(x * TILE - TILE / 2.0, y * TILE - TILE / 2.0, TILE, TILE),
+					Rect2((frame % 4) * TILE, (frame / 4) * TILE, TILE, TILE))

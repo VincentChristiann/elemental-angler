@@ -116,6 +116,15 @@ func _build_region(pos: Vector2) -> void:
 		add_child(shop)
 		_region_nodes.append(shop)
 
+	for d: Dictionary in map.decorations():
+		if not d["flat"]:
+			var prop := Prop.new()
+			prop.sprite = d["sprite"]
+			prop.solid = d["solid"]
+			prop.position = d["position"]
+			add_child(prop)
+			_region_nodes.append(prop)
+
 	var boat := Boat.new()
 	boat.position = map.boat_position
 	add_child(boat)
@@ -123,11 +132,15 @@ func _build_region(pos: Vector2) -> void:
 
 	# A saved position is only trusted if it is still on land.
 	var start := map.spawn_position
-	if pos != Vector2.INF and map.depth_at(pos) == -1:
+	if pos != Vector2.INF and map.depth_at(pos) == -1 and not _inside_prop(pos):
 		start = pos
 	player.global_position = start
 	player.set_camera_limits(map.pixel_rect)
 	player.snap_camera()
+
+
+func _inside_prop(pos: Vector2) -> bool:
+	return _region_nodes.any(func(n: Node) -> bool: return n is Prop and (n as Prop).blocks(pos))
 
 
 func _on_region_changed(region: RegionData) -> void:

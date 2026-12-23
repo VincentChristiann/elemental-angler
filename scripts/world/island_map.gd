@@ -11,6 +11,31 @@ const TILE := 16
 const MAP_SIZE := Vector2i(80, 60)  # plenty of open sea around the island
 const DOCK_X := 40
 const DOCK_LENGTH := 7
+const WATER_FRAMES := 4
+## Coral Isles decorations: sprite, offset in tiles from the dock's first tile,
+## depth it needs (-1 land, 0 shallows), size of the solid base, drawn flat.
+const CORAL_DECOR: Array = [
+	["prop_palm", Vector2(-9, -4), -1, Vector2(8, 5), false],
+	["prop_palm", Vector2(8.5, -5), -1, Vector2(8, 5), false],
+	["prop_palm", Vector2(-2, -12), -1, Vector2(8, 5), false],
+	["prop_palm", Vector2(3, -13), -1, Vector2(8, 5), false],
+	["prop_palm", Vector2(-7.5, -9.5), -1, Vector2(8, 5), false],
+	["prop_hut", Vector2(0, -8), -1, Vector2(44, 18), false],
+	["prop_boulders", Vector2(9.5, -2), -1, Vector2(16, 8), false],
+	["prop_rock", Vector2(-8, -2), -1, Vector2(12, 6), false],
+	["prop_bush", Vector2(-2.5, -6), -1, Vector2.ZERO, false],
+	["prop_bush", Vector2(2.5, -5), -1, Vector2.ZERO, false],
+	["prop_bush", Vector2(6.5, -9.5), -1, Vector2.ZERO, false],
+	["prop_lantern", Vector2(-2.5, -1), -1, Vector2(4, 4), false],
+	["prop_driftwood", Vector2(6, -1), -1, Vector2.ZERO, true],
+	["prop_shells", Vector2(-5, -1), -1, Vector2.ZERO, true],
+	["prop_shells", Vector2(3.5, -1.5), -1, Vector2.ZERO, true],
+	["prop_starfish", Vector2(-10, -1), -1, Vector2.ZERO, true],
+	["prop_coral_red", Vector2(-9, 2), 0, Vector2.ZERO, true],
+	["prop_coral_purple", Vector2(10, 2), 0, Vector2.ZERO, true],
+	["prop_coral_red", Vector2(5, 3), 0, Vector2.ZERO, true],
+	["prop_coral_purple", Vector2(-4.5, 3), 0, Vector2.ZERO, true],
+]
 
 ## Set before adding to the tree.
 var region: RegionData
@@ -24,7 +49,9 @@ var shop_positions: Array[Vector2] = []
 var boat_position := Vector2.ZERO
 var pixel_rect := Rect2(Vector2.ZERO, Vector2(MAP_SIZE * TILE))
 
+var atlas: Texture2D  # the generated tiles; water has WATER_FRAMES rows
 var _grid: Dictionary = {}  # Vector2i -> Tile
+var _dock_start := Vector2i.ZERO
 
 
 func _ready() -> void:
@@ -37,6 +64,27 @@ func _ready() -> void:
 	add_child(layer)
 	for cell: Vector2i in _grid:
 		layer.set_cell(cell, 0, Vector2i(int(_grid[cell]), 0))
+	var ground := GroundArt.new()
+	ground.map = self
+	add_child(ground)
+
+
+## The tile at a map cell (outside the map is open sea).
+func tile_at(cell: Vector2i) -> Tile:
+	return _grid.get(cell, Tile.DEEP)
+
+
+## This region's decorations that landed on the right kind of ground.
+func decorations() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	if region.id != &"coral_isles":
+		return out
+	for d: Array in CORAL_DECOR:
+		var at: Vector2 = (Vector2(_dock_start) + (d[1] as Vector2)) * TILE
+		var half_w: float = (d[3] as Vector2).x / 2.0
+		if depth_at(at + Vector2(-half_w, -2)) == d[2] and depth_at(at + Vector2(half_w, -2)) == d[2]:
+			out.append({"sprite": d[0], "position": at.round(), "solid": d[3], "flat": d[4]})
+	return out
 
 
 ## -1 = not water, 0 = shallows, 1 = deep water (out-of-map counts as deep).
@@ -78,6 +126,7 @@ func _generate_layout() -> void:
 	for i in DOCK_LENGTH:
 		_grid[Vector2i(DOCK_X - 1, shore_y + i)] = Tile.DOCK
 		_grid[Vector2i(DOCK_X, shore_y + i)] = Tile.DOCK
+	_dock_start = Vector2i(DOCK_X, shore_y)
 	spawn_position = Vector2(DOCK_X * TILE + TILE / 2.0, (shore_y - 1) * TILE + TILE / 2.0)
 	boat_position = Vector2(DOCK_X * TILE, (shore_y + DOCK_LENGTH) * TILE + 16.0)
 	shop_position = Vector2((DOCK_X - 5) * TILE + TILE / 2.0, (shore_y - 3) * TILE + TILE)
@@ -97,7 +146,8 @@ func _build_tileset() -> TileSet:
 	ts.add_physics_layer()
 
 	var src := TileSetAtlasSource.new()
-	src.texture = ImageTexture.create_from_image(_make_atlas())
+	atlas = ImageTexture.create_from_image(_make_atlas())
+	src.texture = atlas
 	src.texture_region_size = Vector2i(TILE, TILE)
 	ts.add_source(src, 0)
 
@@ -106,6 +156,11 @@ func _build_tileset() -> TileSet:
 		Vector2(-half, -half), Vector2(half, -half), Vector2(half, half), Vector2(-half, half)])
 	for i in 5:
 		src.create_tile(Vector2i(i, 0))
+	for t: int in [Tile.DEEP, Tile.SHALLOW]:  # water frames are stacked downwards
+		src.set_tile_animation_columns(Vector2i(t, 0), 1)
+		src.set_tile_animation_frames_count(Vector2i(t, 0), WATER_FRAMES)
+		for f in WATER_FRAMES:
+			src.set_tile_animation_frame_duration(Vector2i(t, 0), f, 0.25)
 	# Water blocks walking; sand, grass and the dock do not.
 	for t: int in [Tile.DEEP, Tile.SHALLOW]:
 		var td := src.get_tile_data(Vector2i(t, 0), 0)
@@ -115,21 +170,24 @@ func _build_tileset() -> TileSet:
 
 
 func _make_atlas() -> Image:
-	var img := Image.create(TILE * 5, TILE, false, Image.FORMAT_RGBA8)
+	var img := Image.create(TILE * 5, TILE * WATER_FRAMES, false, Image.FORMAT_RGBA8)
 	var r := region
 	_paint(img, Tile.DEEP, r.deep, [r.deep_accent, r.deep_dark], 0.08)
 	_paint(img, Tile.SHALLOW, r.shallow, [r.shallow_accent, r.shallow_dark], 0.08)
 	_paint(img, Tile.SAND, r.sand, [r.sand_accent, r.sand_light], 0.1)
 	_paint(img, Tile.GRASS, r.ground, [r.ground_light, r.ground_dark], 0.14)
 	_paint(img, Tile.DOCK, Color("#8b5a2b"), [Color("#a8743c")], 0.05)
-	# Wave highlights on water.
+	# Water: the same speckle in every frame, with the wave highlights drifting.
 	for t in [Tile.DEEP, Tile.SHALLOW]:
 		var hi := r.shallow_wave if t == Tile.SHALLOW else r.deep_wave
-		for x in TILE:
-			if x % 8 < 3:
-				img.set_pixel(t * TILE + x, 4, hi)
-			if (x + 4) % 8 < 3:
-				img.set_pixel(t * TILE + x, 11, hi)
+		var still := img.get_region(Rect2i(t * TILE, 0, TILE, TILE))
+		for f in WATER_FRAMES:
+			img.blit_rect(still, Rect2i(0, 0, TILE, TILE), Vector2i(t * TILE, f * TILE))
+			for x in TILE:
+				if (x + f * 2) % 8 < 3:
+					img.set_pixel(t * TILE + x, f * TILE + 4, hi)
+				if (x + 4 + f * 2) % 8 < 3:
+					img.set_pixel(t * TILE + x, f * TILE + 11, hi)
 	# Plank gaps, rails and nails on the dock.
 	var dark := Color("#5e3b1b")
 	for x in TILE:

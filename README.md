@@ -183,6 +183,15 @@ manifest). It has one look for now: the character creator's skin, hair, outfit
 and hat choices show again with F10 (old art) until the layered sprites are made
 in Phase 5. Casting and reeling have no animation of their own yet.
 
+## Coral Isles art
+
+Coral Isles uses SpriteCook ground and props: `scripts/world/ground_art.gd`
+draws the animated water, the sand shoreline and grass (15-piece dual-grid
+tilesets) and the dock over the map, and `scripts/world/prop.gd` places palms,
+a hut, rocks and other decorations (positions in `IslandMap.CORAL_DECOR`).
+Walking and water depth still come from the map's own tiles. The other regions
+keep the generated placeholder ground until their tilesets exist.
+
 ## Boating
 
 Walk to your boat at the end of the dock and press **F** to board. Row with the

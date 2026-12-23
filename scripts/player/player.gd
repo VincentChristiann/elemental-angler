@@ -140,6 +140,9 @@ func landing_spot() -> Vector2:
 			for off: Vector2 in [Vector2(-5, -6), Vector2(5, -6), Vector2(-5, 1), Vector2(5, 1)]:
 				if map.depth_at(p + off) != -1:
 					free = false
+			for prop: Node in get_tree().get_nodes_in_group("solid_prop"):
+				if (prop as Prop).blocks(p):
+					free = false
 			if free:
 				return p
 	return Vector2.INF
