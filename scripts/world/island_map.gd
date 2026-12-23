@@ -197,6 +197,18 @@ func _free_spot(wanted: Vector2, half_w: float, depth: int) -> Vector2:
 	return best
 
 
+## Ground taken up by solid things, with a little room around them.
+func blocked_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for d: Dictionary in decorations():
+		var solid: Vector2 = d["solid"]
+		if solid != Vector2.ZERO:
+			out.append(Rect2((d["position"] as Vector2) + Vector2(-solid.x / 2.0, -solid.y), solid).grow(5.0))
+	for p in shop_positions:  # building plots
+		out.append(Rect2(p + Vector2(-28, -18), Vector2(56, 22)))
+	return out
+
+
 ## -1 = not water, 0 = shallows, 1 = deep water (out-of-map counts as deep).
 func depth_at(world_pos: Vector2) -> int:
 	var cell := layer.local_to_map(layer.to_local(world_pos))

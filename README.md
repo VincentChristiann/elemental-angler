@@ -269,6 +269,19 @@ tug the line after a "WAVE!" warning.
 
 In debug builds F8 steps through storm, clear and rain so you don't have to wait.
 
+## Townsfolk, island auctions and theft
+
+- Every island has strollers, people fishing from the shore and from rowboats,
+  and an open-air **auction**. Walk up and press F: bid on the day's four fish, or
+  sell one of yours (the house keeps 15%).
+- **Stealing:** press F beside an islander (or row up to a boat fisher). Odds are
+  55%, or 85% while they are busy with a fish. Once per person per day. If you are
+  caught you pay a fine, lose reputation and are barred from that island's
+  auction until tomorrow.
+- **Thieves:** every few minutes one may creep up on you. Press F near them to
+  chase them off, or run them down after they grab a fish or coins. They leave
+  tanks and the storehouse alone, and never come while you fish, row or are indoors.
+
 ## Sprite pipeline
 
 Real sprites arrive one asset at a time (see `docs/SPRITES.md`). Until a sprite

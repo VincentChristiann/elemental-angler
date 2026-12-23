@@ -111,6 +111,14 @@ func take_from_shop_tank(rec: CatchRecord) -> bool:
 	return true
 
 
+## A fish that arrives by other means than your line (bought, stolen, won back):
+## no catch rewards.
+func add_record(rec: CatchRecord) -> void:
+	rec.shop_key = ""
+	catches.append(rec)
+	tanks_changed.emit()
+
+
 func remove_catch(rec: CatchRecord) -> void:
 	catches.erase(rec)
 	tanks_changed.emit()

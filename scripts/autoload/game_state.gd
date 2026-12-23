@@ -15,6 +15,7 @@ signal region_discovered(region: RegionData)
 signal shop_opened(shop: Node, section: StringName)
 signal travel_opened(boat: Node)
 signal storehouse_opened(section: int)
+signal npc_auction_opened(region_id: StringName)
 ## Walk into a building: &"shop", &"storehouse" or &"market".
 signal interior_requested(kind: StringName, place: Node)
 ## A sea event needs an answer: the UI shows it and calls resolve_sea_event.
@@ -124,6 +125,8 @@ var lures: Array[Dictionary] = []
 var attached_lure := -1
 ## The created character (see Character); empty until creation is done.
 var character: Dictionary = {}
+## Today's doings with the townsfolk (see Town); read through town_today().
+var town: Dictionary = {}
 ## Spot ids you have fished at least once.
 var visited_spots: Dictionary = {}
 ## Species ids you have caught at least once (first catches pay Gems).
@@ -173,7 +176,15 @@ func _ready() -> void:
 
 
 ## Back to a brand-new game.
+## Who was robbed, what was sold and where you are barred, wiped each day.
+func town_today() -> Dictionary:
+	if int(town.get("day", -1)) != day:
+		town = {"day": day, "robbed": [], "sold": [], "banned": []}
+	return town
+
+
 func reset() -> void:
+	town = {}
 	gems = 0
 	gold = STARTING_GOLD
 	day = 1

@@ -166,6 +166,13 @@ func _build_region(pos: Vector2) -> void:
 	_region_nodes.append(wildlife)
 	_region_nodes.append_array(wildlife.populate(self))
 
+	var folk := Townsfolk.new()
+	folk.map = map
+	folk.player = player
+	add_child(folk)
+	_region_nodes.append(folk)
+	_region_nodes.append_array(folk.populate(self))
+
 	# A saved position is only trusted if it is still on land.
 	var start := map.spawn_position
 	if pos != Vector2.INF and map.depth_at(pos) == -1 and not _inside_prop(pos):

@@ -71,6 +71,9 @@ func interact_prompt() -> String:
 		var market := _market_alongside()
 		if market != null:
 			return market.prompt_text()
+		var mark := _fisher_alongside()
+		if mark != null:
+			return mark.prompt_text()
 		return "Get off" if landing_spot() != Vector2.INF else "Sail to another region"
 	if current_interactable != null:
 		return str(current_interactable.call("prompt_text"))
@@ -104,6 +107,16 @@ func leave_boat() -> Boat:
 	return boat
 
 
+## A fishing islander's boat you have rowed up to (and not yet robbed).
+func _fisher_alongside() -> Islander:
+	for n: Node in get_tree().get_nodes_in_group("boat_islander"):
+		var other := n as Islander
+		if not other.is_queued_for_deletion() and not other.robbed() \
+				and global_position.distance_to(other.global_position) <= 46.0:
+			return other
+	return null
+
+
 ## The market boat, when you have rowed up beside it.
 func _market_alongside() -> MarketBoat:
 	for m: Node in get_tree().get_nodes_in_group("market_boat"):
@@ -119,6 +132,10 @@ func save_position() -> Vector2:
 
 
 func _interact_aboard() -> void:
+	var mark := _fisher_alongside()
+	if _market_alongside() == null and mark != null:
+		mark.interact(self)
+		return
 	var market := _market_alongside()
 	if market != null:
 		market.interact(self)
@@ -184,10 +201,16 @@ func _update_interactable() -> void:
 	if aboard != null:
 		return
 	var best := INF
+	var best_rank := -1
 	for n: Node2D in get_tree().get_nodes_in_group("interactable"):
 		var d := global_position.distance_to(n.global_position)
-		if d <= float(n.get("interact_range")) and d < best:
+		if d > float(n.get("interact_range")):
+			continue
+		# A thief comes first and townsfolk last, so doors aren't hijacked.
+		var rank := 2 if n.is_in_group("thief") else 0 if n.is_in_group("islander") else 1
+		if rank > best_rank or (rank == best_rank and d < best):
 			best = d
+			best_rank = rank
 			current_interactable = n
 
 

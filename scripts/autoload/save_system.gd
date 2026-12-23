@@ -112,6 +112,7 @@ func save_game() -> bool:
 		"difficulty": GameState.difficulty,
 		"tips_seen": GameState.tips_seen,
 		"character": GameState.character,
+		"town": GameState.town,
 		"prism_tide_until": WorldState.prism_tide_until,
 		"weather": String(WorldState.weather),
 		"weather_until": WorldState.weather_until,
@@ -225,6 +226,9 @@ func load_game() -> bool:
 	GameState.rod_family = StringName(str(d.get("rod_family", "balanced")))
 	if not GameState.owns_rod(GameState.rod.tier, GameState.rod_family):
 		GameState.owned_rods.append({"tier": GameState.rod.tier, "family": GameState.rod_family})
+
+	var town: Variant = d.get("town", {})
+	GameState.town = town if town is Dictionary and (town as Dictionary).has_all(["day", "robbed", "sold", "banned"]) else {}
 
 	Progress.reset()
 	var pg: Dictionary = d.get("progress", {})

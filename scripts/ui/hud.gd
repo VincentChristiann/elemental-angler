@@ -13,6 +13,7 @@ var _pause_menu: PauseMenu
 var _attune_menu: AttunementMenu
 var _collection_menu: CollectionMenu
 var _storehouse_menu: StorehouseMenu
+var _npc_auction: NpcAuctionMenu
 var _skill_menu: SkillMenu
 var _quest_menu: QuestMenu
 var _options_menu: OptionsMenu
@@ -96,6 +97,8 @@ func _ready() -> void:
 	_root.add_child(_collection_menu)
 	_storehouse_menu = StorehouseMenu.new()
 	_root.add_child(_storehouse_menu)
+	_npc_auction = NpcAuctionMenu.new()
+	_root.add_child(_npc_auction)
 	_skill_menu = SkillMenu.new()
 	_root.add_child(_skill_menu)
 	_quest_menu = QuestMenu.new()
@@ -116,6 +119,7 @@ func _ready() -> void:
 		_travel_menu.open(boat)
 		tip_once("boat"))
 	GameState.storehouse_opened.connect(_storehouse_menu.open)
+	GameState.npc_auction_opened.connect(_npc_auction.open)
 	GameState.shop_opened.connect(func(shop: Node, section: StringName) -> void:
 		if shop == null:
 			_shop_menu.open_stall(section)

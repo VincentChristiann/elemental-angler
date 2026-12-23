@@ -74,13 +74,7 @@ func populate(world: Node) -> Array[Node]:
 			bird.night = when == "night"
 			made.append(bird)
 	# Land animals walk round trees, rocks and buildings.
-	var blocked: Array[Rect2] = []
-	for d: Dictionary in map.decorations():
-		var solid: Vector2 = d["solid"]
-		if solid != Vector2.ZERO:
-			blocked.append(Rect2(d["position"] + Vector2(-solid.x / 2.0, -solid.y), solid).grow(5.0))
-	for p: Vector2 in map.shop_positions:
-		blocked.append(Rect2(p + Vector2(-28, -18), Vector2(56, 22)))
+	var blocked := map.blocked_rects()
 	for c: Node in made:
 		if c is LandAnimal:
 			(c as LandAnimal).blocked = blocked
