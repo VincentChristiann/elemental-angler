@@ -5,6 +5,7 @@ extends PanelContainer
 
 const COUNTDOWN := 5.0          # seconds after the last bid before the hammer falls
 
+var _faces: Dictionary = {}  # rival name -> portrait
 var region_id: StringName
 var lot: CatchRecord
 var selling := false
@@ -138,10 +139,12 @@ func _start(rec: CatchRecord) -> void:
 	_left = COUNTDOWN
 	_think = randf_range(1.0, 2.0)
 	_clear()
+	_faces.clear()
 	_heading.text = ("Selling your %s" if selling else "Bidding on %s") % rec.title()
 	var icon := FishIcon.new()
 	icon.custom_minimum_size = Vector2(64, 40)
 	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	icon.swimming = true
 	icon.set_fish(rec.fish, rec.variant)
 	_rows.add_child(icon)
 	var faces := HBoxContainer.new()
@@ -158,6 +161,7 @@ func _start(rec: CatchRecord) -> void:
 		portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		box.add_child(portrait)
+		_faces[r["name"]] = portrait
 		var n := _label(r["name"], Color("#c0c0c8"))
 		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		n.custom_minimum_size = Vector2(134, 0)
@@ -211,7 +215,18 @@ func rival_bid() -> bool:
 	leader = keen.pick_random()["name"]
 	_left = COUNTDOWN
 	Audio.play(&"bid")
+	_hop(leader)
 	return true
+
+
+## The one who just bid bounces in their seat.
+func _hop(who: String) -> void:
+	var face := _faces.get(who) as TextureRect
+	if face == null or not is_instance_valid(face):
+		return
+	face.pivot_offset = face.size / 2.0
+	face.scale = Vector2(1.3, 1.3)
+	create_tween().tween_property(face, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _process(delta: float) -> void:

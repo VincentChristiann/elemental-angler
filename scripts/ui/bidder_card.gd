@@ -6,6 +6,10 @@ extends Control
 var bidder: AuctionBidder
 var is_leader := false
 var is_out := false
+var number := 1        ## on the paddle
+var _raised := 0.0     ## seconds left of holding the paddle up
+var _won := false
+var _t := 0.0
 
 var _bubble: Label
 var _name: Label
@@ -54,7 +58,19 @@ static func _short(n: int) -> String:
 	return "%.1fk" % (n / 1000.0) if n >= 1000 else str(n)
 
 
+func _process(delta: float) -> void:
+	_t += delta
+	_raised = maxf(0.0, _raised - delta)
+	queue_redraw()
+
+
+func set_won() -> void:
+	_won = true
+	_raised = 999.0
+
+
 func set_bid(amount: int) -> void:
+	_raised = 0.9
 	_bubble.text = "%dg" % amount
 	scale = Vector2(1.18, 1.18)
 	create_tween().tween_property(self, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -81,7 +97,15 @@ func _draw() -> void:
 	var sprite := Art.texture("bidder_%s" % BidderData.Kind.keys()[bidder.data.kind].to_lower())
 	if sprite != null:  # 40x40 frame with the feet on its bottom edge, shown at 1.5x
 		var lift := 2.0 if is_leader else 0.0
-		draw_texture_rect(sprite, Rect2(cx - 30.0, 11.0 - lift, 60, 60), false)
+		var slump := 0.0
+		if _won:
+			lift = absf(sin(_t * 9.0)) * 9.0
+		elif is_out:
+			slump = 3.0
+		else:  # breathing
+			lift += roundf(sin(_t * 2.0 + number * 1.7) * 0.6)
+		draw_texture_rect(sprite, Rect2(cx - 30.0, 11.0 - lift + slump, 60, 60.0 - slump), false)
+		FxAnim.paddle(self, Vector2(cx + 20.0, 45.0 - lift), 1.0 if _raised > 0.0 else 0.0, number)
 		return
 	# Figure: the 16x24 placeholder drawn at 2x, feet at the origin.
 	draw_set_transform(Vector2(cx, 68.0), 0.0, Vector2(1.8, 1.8))

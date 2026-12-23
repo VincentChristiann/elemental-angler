@@ -166,6 +166,24 @@ func _build_region(pos: Vector2) -> void:
 	_region_nodes.append(wildlife)
 	_region_nodes.append_array(wildlife.populate(self))
 
+	var ice := IcePath.new()
+	ice.map = map
+	add_child(ice)
+	_region_nodes.append(ice)
+	player.ice = ice
+
+	if region.id == LavaRing.REGION:
+		var lava := LavaRing.place(map, player)
+		if lava != null:
+			add_child(lava)
+			_region_nodes.append(lava)
+
+	var migration := Migration.new()
+	migration.map = map
+	migration.player = player
+	add_child(migration)
+	_region_nodes.append(migration)
+
 	var folk := Townsfolk.new()
 	folk.map = map
 	folk.player = player

@@ -265,7 +265,7 @@ class Station extends Node2D:
 							break
 						at = Vector2(-17 + i * 17 + sin(t + i * 2.0) * 3.0, -20 + cos(t * 1.3 + i))
 					if tex != null:
-						draw_texture_rect(FishIcon.recolored(tex, FishDatabase.get_variant(fish[i].variant)), Rect2(at - Vector2(8, 8), Vector2(16, 16)), false)
+						FxAnim.swim(self, FishIcon.recolored(tex, FishDatabase.get_variant(fish[i].variant)), Rect2(at - Vector2(8, 8), Vector2(16, 16)), t * 7.0 + i * 2.0, 3.0)
 					else:
 						draw_rect(Rect2(at - Vector2(5, 3), Vector2(10, 5)), Rarity.color_of(fish[i].fish.rarity))
 			"board", "trophies":

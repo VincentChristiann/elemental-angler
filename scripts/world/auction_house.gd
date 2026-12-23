@@ -47,11 +47,15 @@ func _draw() -> void:
 	draw_rect(Rect2(-10, -16, 20, 14), Color("#8a5a32"))     # podium
 	draw_rect(Rect2(-12, -18, 24, 4), Color("#c08a4a"))
 	draw_rect(Rect2(-10, -16, 20, 14), ink, false, 1.0)
+	FxAnim.gavel(self, Vector2(3, -20), _t * 0.6)
 	var seats := [Vector2(-27, 14), Vector2(27, 14), Vector2(-17, 27)]  # clear of the podium
 	for i in seats.size():
 		var tex := SpriteLook.frame("player_default_idle_up", int(_t * 4.0) + i, _looks[i])
 		if tex != null:
 			draw_texture(tex, (seats[i] as Vector2) - Vector2(tex.get_width() / 2.0, tex.get_height() - 2.0))
+		# Now and then one of them raises a paddle.
+		var turn := fposmod(_t * 0.7 + i * 1.1, 3.3)
+		FxAnim.paddle(self, (seats[i] as Vector2) + Vector2(9, -14), 1.0 if turn < 0.6 else 0.0, i + 1)
 	var font := ThemeDB.fallback_font
 	draw_string_outline(font, Vector2(-24, -44), "AUCTION", HORIZONTAL_ALIGNMENT_CENTER, 48, 8, 3, ink)
 	draw_string(font, Vector2(-24, -44), "AUCTION", HORIZONTAL_ALIGNMENT_CENTER, 48, 8, Color("#f5d93a"))

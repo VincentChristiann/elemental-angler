@@ -1268,6 +1268,7 @@ func _process(_delta: float) -> void:
 
 func _on_arrived(b: AuctionBidder) -> void:
 	var card := BidderCard.new(b)
+	card.number = _cards.size() + 1
 	_cards[b] = card
 	_cards_row.add_child(card)
 	card.modulate.a = 0.0
@@ -1329,6 +1330,8 @@ func _on_finished(sale: AuctionSale) -> void:
 	else:
 		Audio.play(&"unsold")
 	if sale.sold:
+		if _cards.has(sale.winner):
+			(_cards[sale.winner] as BidderCard).set_won()
 		_result_head.text = "SOLD!"
 		_result_head.add_theme_color_override("font_color", Color("#f5d93a"))
 		_result_body.text = "%s sold to the %s for %dg\nListing fee (5%%): -%dg\nYou earn %dg\n\nCoins: %d" % [

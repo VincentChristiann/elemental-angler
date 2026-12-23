@@ -24,7 +24,7 @@ static func name_pool() -> Array[String]:
 static func look(rng: RandomNumberGenerator) -> Dictionary:
 	return {"skin": rng.randi_range(0, Character.SKIN_TONES.size() - 1),
 			"hair_color": rng.randi_range(0, 7), "outfit": rng.randi_range(1, 5),
-			"hat": rng.randi_range(0, 5)}
+			"hat": rng.randi_range(0, 5), "hair": rng.randi_range(0, 9), "body": rng.randi_range(0, 2)}
 
 
 static func rng_for(region_id: StringName, salt: String) -> RandomNumberGenerator:
@@ -103,11 +103,11 @@ static func rob(id: String, who: String, region_id: StringName, distracted: bool
 			(today["banned"] as Array).append(String(region_id))
 		return "%s caught you! You pay %d coins, and the auction house here bars you until tomorrow." % [who, fine]
 	var rng := rng_for(region_id, "loot" + id)
-	var rec := random_catch(region_id, rng, Rarity.Type.RARE)
+	var rec := random_catch(region_id, rng, Rarity.Type.UNCOMMON)
 	if rng.randf() < 0.65 and Inventory.can_carry_more():
 		Inventory.add_record(rec)
 		return "You slip a %s out of %s's bucket." % [rec.title(), who]
-	var coins := rng.randi_range(20, 90)
+	var coins := rng.randi_range(10, 40)
 	GameState.gold += coins
 	return "You lift %d coins from %s's purse." % [coins, who]
 

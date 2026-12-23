@@ -4,7 +4,12 @@ extends RefCounted
 
 const FRESHNESS_LOSS_PER_DAY := 0.05
 
+## Typical kilograms by rarity, Common to Mythic.
+const WEIGHT_KG: Array[float] = [1.0, 2.2, 5.0, 12.0, 35.0, 200.0]
+
 var fish: FishData
+## This fish's size against its species' usual (1.0 = typical).
+var size := 1.0
 var day_caught: int
 ## Key of the shop tank the fish sits in ("" = carried). In a good tank there is no freshness decay.
 var shop_key := ""
@@ -40,6 +45,12 @@ var extra_element := -1
 func _init(p_fish: FishData, p_day: int) -> void:
 	fish = p_fish
 	day_caught = p_day
+	size = randf_range(0.7, 1.35)
+
+
+func weight_kg() -> float:
+	var giant := 2.5 if variant == &"giant" else 3.0 if variant == &"primal" else 1.0
+	return snappedf(WEIGHT_KG[fish.rarity] * size * giant, 0.1)
 
 
 ## 1.0 at catch, minus 5% per in-game day outside a good tank.

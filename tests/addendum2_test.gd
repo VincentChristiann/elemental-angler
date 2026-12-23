@@ -902,7 +902,7 @@ func _quest_tests() -> void:
 	for d in defs:
 		if d["kind"] == "fetch" and fetch.is_empty():
 			fetch = d
-		elif d["kind"] == "contest" and d["score_kind"] == "haul":
+		elif d["kind"] == "contest" and d["score_kind"] == "weight":
 			contest = d
 		elif d["kind"] == "delivery" and delivery.is_empty():
 			delivery = d

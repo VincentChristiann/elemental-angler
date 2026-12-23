@@ -236,10 +236,10 @@ The code is in `scripts/world/interior.gd` and `market_boat.gd`.
 
 ## Your angler
 
-New games start on the character screen. Skin, hair colour, outfit and hat
-colour recolour the player sprite (`SpriteLook`), and "no hat" trims it to a
-head of hair. There is one drawing, so body type, hair style and hat shape do
-not change it yet. All menus use the pixel theme in `PixelSkin`; all text uses
+New games start on the character screen. There is one drawn character;
+`SpriteLook` recolours its skin, hair, outfit and hat, paints the other hat
+shapes and the ten hair styles over the head, and narrows or widens it for the
+slim and sturdy builds. Long hair, braids and buns are small at this size. All menus use the pixel theme in `PixelSkin`; all text uses
 Pixelify Sans (SIL Open Font License, `assets/fonts/OFL.txt`) with its "2" and
 "5" redrawn for small sizes (`tools/art/fix_font_digits.py`).
 
@@ -281,6 +281,25 @@ In debug builds F8 steps through storm, clear and rain so you don't have to wait
 - **Thieves:** every few minutes one may creep up on you. Press F near them to
   chase them off, or run them down after they grab a fish or coins. They leave
   tanks and the storehouse alone, and never come while you fish, row or are indoors.
+
+## Weights, travel powers and migrations
+
+Every catch has a weight, shown when you land it. The weight tournament counts
+kilograms.
+
+- **Ice Path** (Ice power): press R to freeze the water under you and walk on it
+  for 10 seconds, then rest 30. If it melts under you, you return to the shore.
+- **Lava Step** (Fire power): crosses the lava ring on the Ember Coast to a cache
+  of coins and Fire essence that refills daily.
+- **Migrations:** while there are islands left to find, a school of fish
+  sometimes passes offshore. Row or walk the ice into it to discover one.
+
+## Pacing
+
+`tests/balance_sim.tscn` estimates coins per hour for each rod and island. It
+targets about 500 in the first hour and the Elemental Rod after roughly ten
+hours. Common and Uncommon auction rounds last 6 seconds, Rare and up 10.
+These are simulated, so treat them as a starting point for playtesting.
 
 ## Sprite pipeline
 

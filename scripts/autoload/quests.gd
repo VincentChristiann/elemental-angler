@@ -334,12 +334,12 @@ func _gen_side(region_id: StringName) -> Array[Dictionary]:
 			"title": "Deliver a %s to %s" % [f.display_name, GameState.regions[next_region].display_name],
 			"text": "Carry a %s (freshness %d%%+) to %s within %d days, then hand it over in the quest journal." % [f.display_name, roundi((0.7 - 0.05 * i) * 100.0), GameState.regions[next_region].display_name, 3 + i],
 			"reward": {"coins": coin_base * (2 + i), "xp": 40 + 20 * i, "rep": 25 + 10 * i, "gems": 6 if i == 2 else 0}})
-	var kinds: Array[String] = ["variety", "rarity", "haul"]
-	var targets: Array[int] = [3, 5, 5]
+	var kinds: Array[String] = ["variety", "rarity", "weight"]
+	var targets: Array[int] = [3, 5, 8]
 	for i in 3:  # contest: score over 12 in-game hours
 		out.append({"id": StringName("%s_contest_%d" % [region_id, i]), "region": region_id, "kind": "contest", "score_kind": kinds[i], "target": targets[i],
 			"title": "%s tournament" % kinds[i].capitalize(),
-			"text": {"variety": "Catch %d different species within 12 hours.", "rarity": "Score %d rarity points within 12 hours (Common 1, Uncommon 2, ... Mythic 6).", "haul": "Land %d fish within 12 hours (fish have no weights here, so the haul stands in)."}[kinds[i]] % targets[i],
+			"text": {"variety": "Catch %d different species within 12 hours.", "rarity": "Score %d rarity points within 12 hours (Common 1, Uncommon 2, ... Mythic 6).", "weight": "Land %d kg of fish within 12 hours (each fish counts to the nearest kilogram)."}[kinds[i]] % targets[i],
 			"reward": {"coins": coin_base * 3, "xp": 60, "rep": 40, "gems": 8 if i == 1 else 0}})
 	return out
 
@@ -416,8 +416,8 @@ func _side_catch(rec: CatchRecord) -> void:
 					s["score"] = sp.size()
 				"rarity":
 					s["score"] = int(s["score"]) + rec.fish.rarity + 1
-				"haul":
-					s["score"] = int(s["score"]) + 1
+				"weight":
+					s["score"] = int(s["score"]) + maxi(1, roundi(rec.weight_kg()))
 			if int(s["score"]) >= int(d["target"]):
 				_finish_side(StringName(id))
 			else:

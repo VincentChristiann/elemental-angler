@@ -203,6 +203,11 @@ func _on_auction_finished(sale: AuctionSale) -> void:
 		_reveal("A bidder whispers a rumor about %s...")
 
 
+## A fish migration was followed to its end.
+func follow_migration() -> void:
+	_reveal("You follow the migrating fish and spot %s on the horizon!")
+
+
 func _reveal(text: String) -> void:
 	var left := GameState.undiscovered_regions()
 	if left.is_empty():

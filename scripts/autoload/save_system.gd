@@ -62,6 +62,7 @@ func save_game() -> bool:
 			"fish": String(r.fish.id),
 			"day_caught": r.day_caught,
 			"loss": r.loss,
+			"size": r.size,
 			"fed_day": r.fed_day,
 			"shop_key": r.shop_key,
 			"cooked": r.cooked,
@@ -343,6 +344,7 @@ func load_game() -> bool:
 		if rec.shop_key == "" and bool(c.get("in_good_tank", false)):  # older saves
 			rec.in_good_tank = true
 		rec.cooked = bool(c.get("cooked", false))
+		rec.size = clampf(float(c.get("size", 1.0)), 0.5, 1.5)
 		rec.arrive = float(c.get("arrive", 0.0))
 		rec.variant = StringName(str(c.get("variant", "standard")))
 		rec.extra_element = int(c.get("extra_element", -1))

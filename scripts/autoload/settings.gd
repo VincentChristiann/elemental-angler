@@ -15,6 +15,7 @@ const REMAPPABLE := {
 	&"collection": "Collection",
 	&"cycle_bait": "Cycle bait",
 	&"journal": "Journal",
+	&"power": "Travel power (Ice Path)",
 	&"skills": "Skills",
 	&"world_map": "World map",
 }

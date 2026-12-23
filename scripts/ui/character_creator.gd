@@ -114,9 +114,6 @@ func _ready() -> void:
 			sw.custom_minimum_size = Vector2(22, 10)
 			_swatches[field] = sw
 			r.add_child(sw)
-	var note := _small("Body and hair style don't change the sprite yet.", 0)
-	note.add_theme_color_override("font_color", Color("#9aa0c0"))
-	left.add_child(note)
 	_preview = Preview.new()
 	_preview.custom_minimum_size = Vector2(130, 118)
 	top.add_child(_preview)

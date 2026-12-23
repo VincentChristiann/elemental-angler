@@ -3,6 +3,7 @@ extends Control
 ## Fish portrait framed by rarity: the species' 32x32 sprite when it exists,
 ## otherwise a code-drawn placeholder tinted by element.
 
+var swimming := false  ## the tail moves (set_fish turns processing on for it)
 var fish: FishData
 var variant: StringName = &"standard"
 var extra_element := -1
@@ -38,7 +39,7 @@ func set_fish(f: FishData, p_variant: StringName = &"standard", p_extra := -1) -
 	fish = f
 	variant = p_variant
 	extra_element = p_extra
-	set_process(variant == &"prismatic")
+	set_process(swimming or variant == &"prismatic")
 	queue_redraw()
 
 
@@ -62,7 +63,10 @@ func _draw() -> void:
 		if variant == &"prismatic":
 			draw_texture_rect(portrait, Rect2(origin, s), false, body.lightened(0.35))
 		else:
-			draw_texture_rect(recolored(portrait, vd), Rect2(origin, s), false)
+			if swimming:
+				FxAnim.swim(self, recolored(portrait, vd), Rect2(origin, s), Time.get_ticks_msec() / 1000.0 * 6.0, 2.5)
+			else:
+				draw_texture_rect(recolored(portrait, vd), Rect2(origin, s), false)
 		draw_rect(Rect2(Vector2.ZERO, size), Rarity.color_of(fish.rarity), false, 1.0)
 		return
 	var pts := PackedVector2Array()

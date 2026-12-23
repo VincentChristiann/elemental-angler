@@ -346,6 +346,7 @@ func _build_popup() -> void:
 	_popup.add_child(row)
 	_popup_icon = FishIcon.new()
 	_popup_icon.custom_minimum_size = Vector2(48, 48)
+	_popup_icon.swimming = true
 	row.add_child(_popup_icon)
 	var col := VBoxContainer.new()
 	row.add_child(col)
@@ -362,7 +363,8 @@ func _show_catch(fish: FishData) -> void:
 	_popup_icon.set_fish(fish, vd.id, _fisher.current_extra)
 	_popup_name.text = "Caught: %s%s!" % ["" if vd.id == &"standard" else vd.display_name + " ", fish.display_name]
 	_popup_name.add_theme_color_override("font_color", Rarity.color_of(fish.rarity))
-	_popup_info.text = "%s  -  %s" % [Rarity.name_of(fish.rarity), fish.element_text()]
+	var weighed := "" if Inventory.catches.is_empty() else "  -  %.1f kg" % (Inventory.catches.back() as CatchRecord).weight_kg()
+	_popup_info.text = "%s  -  %s%s" % [Rarity.name_of(fish.rarity), fish.element_text(), weighed]
 	_popup_price.text = "Base price: %d Fish Coins%s" % [roundi(fish.base_price * vd.price_mult), "" if vd.id == &"standard" else "  (%s x%s)" % [vd.display_name, str(vd.price_mult)]]
 	_popup_essence.text = "+%d %s essence" % [fish.essence_value(), fish.element_text()]
 	if GameState.origin() == &"scholar" and not GameState.species_caught.has(fish.id):

@@ -18,6 +18,7 @@ enum Hype { DESCRIBE, SHOW_OFF, DRAMATIZE }
 
 const HYPE_NAMES: PackedStringArray = ["Describe", "Show off", "Dramatize"]
 const ROUND_TIME := 10.0
+const QUICK_ROUND_TIME := 6.0  # Common and Uncommon lots move faster
 ## Auction formats (Addendum 2). Open bidding is the default.
 enum Format { OPEN, SEALED, FALLING, RESERVE_ONLY }
 const FORMAT_NAMES: PackedStringArray = ["Open bidding", "Sealed bid", "Falling price", "Reserve-only"]
@@ -79,7 +80,8 @@ func _process(delta: float) -> void:
 
 func start(rec: CatchRecord, opening_price: int, reserve_price: int, as_live: bool, region_id: StringName, slots: int, fmt := Format.OPEN) -> void:
 	format = fmt
-	round_time = ROUND_TIME if fmt == Format.OPEN or fmt == Format.SEALED else ROUND_TIME * 0.6
+	var full := QUICK_ROUND_TIME if rec.fish.rarity <= Rarity.Type.UNCOMMON else ROUND_TIME
+	round_time = full if fmt == Format.OPEN or fmt == Format.SEALED else ROUND_TIME * 0.6
 	record = rec
 	fish = rec.fish
 	opening = maxi(1, opening_price)
@@ -264,7 +266,7 @@ func _begin_round(i: int) -> void:
 		if randf() > p:
 			continue
 		var t := lerpf(randf_range(0.5, 5.0), randf_range(5.0, 9.5), b.data.lateness)
-		_events.append(Evt.new(t, b))
+		_events.append(Evt.new(t * round_time / ROUND_TIME, b))
 	_events.sort_custom(func(a: Evt, c: Evt) -> bool: return a.t < c.t)
 	round_started.emit(i, round_count)
 

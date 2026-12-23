@@ -132,6 +132,8 @@ func _draw_auctioneer(font: Font, outline: Color) -> void:
 		var working := status == &"working"
 		var bob := absf(sin(t * 5.0)) * 2.0 if working else 0.0
 		draw_texture(sprite, Vector2(24, -38 - bob), Color.WHITE if working else Color(0.6, 0.6, 0.75))
+		if working:
+			FxAnim.gavel(self, Vector2(44, -16 - bob), t * 1.2)
 		if not working:
 			var z := fmod(t, 3.0) / 3.0
 			draw_string(font, Vector2(52 + z * 6.0, -32 - z * 10.0), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1, 1.0 - z))

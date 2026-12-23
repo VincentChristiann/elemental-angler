@@ -167,7 +167,9 @@ class Swimmer extends Critter:
 		var wiggle := sin(_t * 7.0) * 0.12
 		var ride := Sea.bob(position)
 		if is_fish:  # seen through the water; portraits face left
-			stamp(tex, Vector2(0, ride * 0.5), 0.6, Color(0.62, 0.8, 1.0, 0.72), wiggle * _face, -1.0)
+			draw_set_transform(Vector2(0, ride * 0.5), wiggle * 0.4 * _face, Vector2(-0.6 * _face, 0.6))
+			FxAnim.swim(self, tex, Rect2(-tex.get_size() / 2.0, tex.get_size()), _t * 9.0, 4.0, Color(0.62, 0.8, 1.0, 0.72))
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			return
 		match kind:
 			&"fin":

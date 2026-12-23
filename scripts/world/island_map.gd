@@ -121,6 +121,7 @@ var storehouse_position: Vector2:
 			if d["sprite"] in LANDMARKS:
 				return d["position"]
 		return _decor_position(Vector2(0, -8)).round()
+var extra_blocked: Array[Rect2] = []  ## ground others have taken (lava)
 var pixel_rect := Rect2(Vector2.ZERO, Vector2(MAP_SIZE * TILE))
 
 var _decor: Array[Dictionary] = []
@@ -206,6 +207,7 @@ func blocked_rects() -> Array[Rect2]:
 			out.append(Rect2((d["position"] as Vector2) + Vector2(-solid.x / 2.0, -solid.y), solid).grow(5.0))
 	for p in shop_positions:  # building plots
 		out.append(Rect2(p + Vector2(-28, -18), Vector2(56, 22)))
+	out.append_array(extra_blocked)
 	return out
 
 

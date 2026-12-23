@@ -18,6 +18,7 @@ var facing := Vector2.DOWN
 var current_interactable: Node2D
 ## The boat you are sitting in (null on foot). The player node is then the boat.
 var aboard: Boat
+var ice: IcePath  # this island's frozen trail (set by main)
 ## The room you are in (null outdoors), and where you stood when you went in.
 var indoors: Node2D
 var outside_position := Vector2.ZERO
@@ -54,6 +55,8 @@ func _physics_process(delta: float) -> void:
 		# A storm shoves the boat about, except while you fish or read a menu.
 		var shove := Vector2.ZERO if fishing.blocks_movement() or GameState.modal_open else Sea.drift()
 		_row((velocity + shove) * delta)
+	if ice != null:
+		ice.tick(self, delta)
 	_update_interactable()
 	if Input.is_action_just_pressed("interact") \
 			and not fishing.blocks_movement() and not GameState.modal_open \
@@ -81,6 +84,8 @@ func interact_prompt() -> String:
 
 
 func board(boat: Boat, quietly := false) -> void:
+	if ice != null:
+		ice.stop(null)
 	aboard = boat
 	facing = boat.heading
 	boat.visible = false
@@ -128,6 +133,8 @@ func _market_alongside() -> MarketBoat:
 
 ## Where a save should put you: never inside a room.
 func save_position() -> Vector2:
+	if ice != null and ice.active():
+		return ice.last_dry  # never save someone standing on water
 	return outside_position if indoors != null else global_position
 
 
