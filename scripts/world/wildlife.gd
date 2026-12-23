@@ -25,7 +25,9 @@ const ROSTER := {
 			"sea": ["jellyfish", "jellyfish", "jellyfish", "manta", "shark"],
 			"day": ["raven", "bat", "bat"], "night": ["bat", "bat", "owl"]},
 }
-const FISH_COUNT := 34
+const FISH_COUNT := 46
+const JUMP_TIME := 0.85          ## seconds a fish is out of the water
+const JUMP_WAIT := Vector2(2.0, 8.0)  ## seconds between one fish's jumps
 const SMALL_LAND: Array[String] = ["crab", "frog", "lizard", "rabbit"]
 
 var map: IslandMap
@@ -42,16 +44,16 @@ func populate(world: Node) -> Array[Node]:
 		if map.region.id in f.region_ids and f.rarity < Rarity.Type.MYTHIC:
 			for i in maxi(1, 3 - int(f.rarity)):  # common fish are seen more often
 				species.append(f)
-	var half := FISH_COUNT / 2
+	var near := FISH_COUNT * 2 / 3
 	for i in FISH_COUNT:
 		if species.is_empty():
 			break
 		var fish := Swimmer.new()
 		fish.sprite = "fish_%s_portrait" % species[i % species.size()].id
 		fish.is_fish = true
-		# Half stay around the island, the rest are out at sea.
+		# Most stay around the island, the rest are out at sea.
 		fish.around = map.spawn_position + Vector2(0, -60)
-		fish.reach = Vector2(230, 190) if i < half else Vector2(620, 460)
+		fish.reach = Vector2(230, 190) if i < near else Vector2(620, 460)
 		made.append(fish)
 	for n: String in roster["sea"]:
 		var beast := Swimmer.new()
@@ -113,6 +115,10 @@ class Swimmer extends Critter:
 	var _placed := false
 	var _leap := 0.0        ## > 0 while out of the water
 	var _next_leap := randf_range(3.0, 9.0)
+	var _jump := 0.0        ## > 0 while a fish is in the air
+	var _next_jump := randf_range(0.5, JUMP_WAIT.y)
+	var _ripple := 0.0      ## rings left where it went in or came out
+	var _ripple_at := Vector2.ZERO
 
 	func _ready() -> void:
 		z_index = -1  # above the sea, below boats and the player
@@ -142,8 +148,12 @@ class Swimmer extends Critter:
 		_t += delta
 		# Fish dart away from your bobber's side of the boat or dock.
 		var hurry := 1.0
-		if is_fish and position.distance_to(player.global_position) < 26.0:
+		if is_fish:
+			_update_jump(delta)
+		if is_fish and _jump <= 0.0 and position.distance_to(player.global_position) < 26.0:
 			hurry = 2.4
+		if _jump > 0.0:
+			hurry = 2.2  # a leap carries it forward
 		var next := position + _vel * hurry * delta
 		if _wet(next + _vel.normalized() * 8.0):
 			position = next
@@ -160,15 +170,62 @@ class Swimmer extends Critter:
 			_leap = maxf(0.0, _leap - delta)
 		queue_redraw()
 
+	## Leaps only when the water ahead has room to land in.
+	func _update_jump(delta: float) -> void:
+		_ripple = maxf(0.0, _ripple - delta)
+		if _jump > 0.0:
+			_jump -= delta
+			if _jump <= 0.0:
+				_splash()
+				z_index = -1
+			return
+		_next_jump -= delta
+		if _next_jump > 0.0:
+			return
+		var carry := _vel * 2.2 * JUMP_TIME
+		if _wet(position + carry * 0.5) and _wet(position + carry):
+			_jump = JUMP_TIME
+			z_index = 0
+			_splash()
+			_next_jump = randf_range(JUMP_WAIT.x, JUMP_WAIT.y)
+		else:
+			_next_jump = 0.5  # try again once it has turned
+
+	func _splash() -> void:
+		_ripple = 0.6
+		_ripple_at = position
+
+	## Spray where it broke the surface and rings spreading from that spot.
+	func _draw_splash() -> void:
+		if _ripple <= 0.0:
+			return
+		var age := 1.0 - _ripple / 0.6
+		var at := _ripple_at - position
+		for ring: float in [1.0, 0.55]:
+			draw_set_transform(at, 0.0, Vector2(1.0, 0.45))
+			draw_arc(Vector2.ZERO, (3.0 + age * 13.0) * ring, 0.0, TAU, 16, Color(1, 1, 1, (1.0 - age) * 0.85), 1.0)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		if age < 0.7:
+			var splash := Art.frame("effect_splash", mini(int(age / 0.7 * 4.0), 3))
+			if splash != null:
+				var size := splash.get_size() * 0.8
+				draw_texture_rect(splash, Rect2(at - Vector2(size.x / 2.0, size.y - 6.0), size), false)
+
 	func _draw() -> void:
 		var tex := art(int(_t * 2.5) % 2)
 		if tex == null:
 			return
 		var wiggle := sin(_t * 7.0) * 0.12
 		var ride := Sea.bob(position)
-		if is_fish:  # seen through the water; portraits face left
-			draw_set_transform(Vector2(0, ride * 0.5), wiggle * 0.4 * _face, Vector2(-0.6 * _face, 0.6))
-			FxAnim.swim(self, tex, Rect2(-tex.get_size() / 2.0, tex.get_size()), _t * 9.0, 4.0, Color(0.62, 0.8, 1.0, 0.72))
+		if is_fish:  # portraits face left
+			_draw_splash()
+			if _jump > 0.0:  # nose up on the way out, nose down on the way back in
+				var p := 1.0 - _jump / JUMP_TIME
+				draw_set_transform(Vector2(0, -sin(p * PI) * 24.0), (p - 0.5) * 2.2 * _face, Vector2(-0.8 * _face, 0.8))
+				FxAnim.swim(self, tex, Rect2(-tex.get_size() / 2.0, tex.get_size()), _t * 18.0, 4.0)
+			else:  # just under the surface
+				draw_set_transform(Vector2(0, ride * 0.5), wiggle * 0.4 * _face, Vector2(-0.72 * _face, 0.72))
+				FxAnim.swim(self, tex, Rect2(-tex.get_size() / 2.0, tex.get_size()), _t * 9.0, 4.0, Color(0.85, 0.94, 1.0, 0.92))
 			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			return
 		match kind:
