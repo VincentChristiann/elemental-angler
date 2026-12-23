@@ -263,6 +263,7 @@ func _refresh_supplies() -> void:
 		var row := HBoxContainer.new()
 		_supplies_rows.add_child(row)
 		var weak := GameState.rod.rank() < b.rank_req
+		_add_icon(row, "bait_%s" % b.id)
 		row.add_child(_label("%s (%d)  %s%s" % [b.display_name, GameState.bait_count(b.id), b.description, "  [half effect: needs a Rank %d rod]" % b.rank_req if weak else ""],
 				Color("#9aa0c0") if weak else Color.WHITE, 8, 270))
 		for n in [1, 10]:
@@ -309,6 +310,19 @@ func _build_staff_view(root: Control) -> void:
 	_staff_rows = VBoxContainer.new()
 	_staff_rows.add_theme_constant_override("separation", 4)
 	scroll.add_child(_staff_rows)
+
+
+## A small sprite in a row (nothing is added while there is no art for it).
+func _add_icon(row: Control, sprite: String, side := 16) -> void:
+	var tex := Art.texture(sprite)
+	if tex == null:
+		return
+	var icon := TextureRect.new()
+	icon.texture = tex
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(side, side)
+	row.add_child(icon)
 
 
 func _label(text: String, color := Color.WHITE, size := 0, width := 430) -> Label:
@@ -572,7 +586,10 @@ func _rod_panel() -> Control:
 			rod.display_name, GameState.FAMILIES[GameState.rod_family]["name"], rod.rank(), Rarity.name_of(rod.max_rarity),
 			roundi(GameState.line_strength() * 100.0), roundi(GameState.reel_speed() * 100.0), roundi(GameState.luck() * 100.0), rod.element_slots]
 	t.add_theme_font_size_override("font_size", 8)
-	box.add_child(t)
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	_add_icon(head, "rod_%s" % rod.id, 24)
+	head.add_child(t)
 	var row := HBoxContainer.new()
 	box.add_child(row)
 	for o in GameState.owned_rods:  # the rack
@@ -652,6 +669,7 @@ func _build_list_view(root: Control) -> void:
 	cols.add_theme_constant_override("separation", 10)
 	_list_view.add_child(cols)
 	_item_list = ItemList.new()
+	_item_list.fixed_icon_size = Vector2i(16, 16)
 	_item_list.custom_minimum_size = Vector2(200, 170)
 	_item_list.item_selected.connect(_on_item_selected)
 	cols.add_child(_item_list)
@@ -743,6 +761,9 @@ func _refresh() -> void:
 		var idx := _item_list.add_item("%s%s  %dg  %d%%%s" % ["Steamed " if r.cooked else "", r.title(), r.base_value(),
 				roundi(r.freshness() * 100.0), "  [shop tank]" if r.in_good_tank else ""])
 		_item_list.set_item_custom_fg_color(idx, Rarity.color_of(r.fish.rarity))
+		var portrait := Art.texture("fish_%s_portrait" % r.fish.id)
+		if portrait != null:
+			_item_list.set_item_icon(idx, FishIcon.recolored(portrait, FishDatabase.get_variant(r.variant)))
 	_sleep_btn.text = "Sleep until %s" % TimeManager.next_period_name().to_lower()
 	_tank_label.text = "Carried %d/%d   Shop tank %d/%d slots   Demand x%.2f" % [
 		Inventory.carried_count(), Inventory.carry_capacity,

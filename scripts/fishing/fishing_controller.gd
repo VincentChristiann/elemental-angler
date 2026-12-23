@@ -654,6 +654,27 @@ func _reel_reach() -> float:
 	return best
 
 
+## The equipped rod's sprite (drawn handle bottom-left, tip top-right) turned
+## and scaled so it runs from the hand to the rod tip; a plain line without it.
+func _draw_rod(hand: Vector2, tip: Vector2, rod_el: int) -> void:
+	var tex := Art.texture("rod_%s" % GameState.rod.id)
+	var tint := Element.color_of(rod_el) if rod_el != Element.NONE else Color("#b98a52")
+	if tex == null:
+		draw_line(hand, tip, tint, 2.0)
+		return
+	var side := float(tex.get_width())
+	var diagonal := Vector2(side - 4.0, -(side - 4.0))
+	var along := tip - hand
+	var flip := -1.0 if along.x < 0.0 else 1.0
+	var scale_by := along.length() / diagonal.length() * 1.15
+	var turn := along.angle() - Vector2(diagonal.x * flip, diagonal.y).angle()
+	draw_set_transform(hand, turn, Vector2(scale_by * flip, scale_by))
+	draw_texture(tex, Vector2(-2.0, -side + 2.0))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if rod_el != Element.NONE:
+		draw_circle(tip, 1.5, tint)
+
+
 func _draw() -> void:
 	if _player == null:
 		return
@@ -663,7 +684,7 @@ func _draw() -> void:
 	var hand := _rod_hand()
 	var tip := _rod_tip()
 	var rod_el := GameState.effective_rod_element()
-	draw_line(hand, tip, Element.color_of(rod_el) if rod_el != Element.NONE else Color("#b98a52"), 2.0)
+	_draw_rod(hand, tip, rod_el)
 
 	if state == State.CHARGING:
 		var aim := _cast_target()
@@ -687,14 +708,21 @@ func _draw() -> void:
 			var dpos := _target + Vector2(cos(ang) * sp * 8.0, -sin(sp * PI) * 9.0 * (0.6 + 0.4 * sin(i * 2.1)) + 1.0)
 			draw_circle(dpos, 1.0, Color(0.85, 0.95, 1.0, 1.0 - sp))
 	draw_line(tip, b, Color(0.95, 0.95, 0.85, 0.9), 1.0)
-	draw_circle(b, 2.0, Color.WHITE)
-	draw_circle(b + Vector2(0, -1), 1.0, Color("#e8573a"))
+	var bobber := Art.texture("item_bobber")
+	if bobber != null:
+		draw_texture_rect(bobber, Rect2(b - Vector2(5, 6), Vector2(10, 10)), false)
+	else:
+		draw_circle(b, 2.0, Color.WHITE)
+		draw_circle(b + Vector2(0, -1), 1.0, Color("#e8573a"))
 
 	if state == State.BITE and not cue_hidden():
 		# Bite cue: pulsing ring and sparks in the fish's element color.
 		var c := Element.color_of(current_fish.element)
 		if current_fish.is_dual() and fmod(_clock, 0.6) > 0.3:
 			c = Element.color_of(current_fish.element2)
+		var hook := Art.texture("item_hook")
+		if hook != null:  # hook it now!
+			draw_texture_rect(hook, Rect2(b + Vector2(-7, -20 - absf(sin(_clock * 8.0)) * 3.0), Vector2(14, 14)), false)
 		var p := fmod(_clock * 3.0, 1.0)
 		draw_arc(b, 3.0 + p * 8.0, 0.0, TAU, 20, Color(c, 1.0 - p), 1.0)
 		for i in 6:

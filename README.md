@@ -201,6 +201,13 @@ Marlow has a portrait in his challenges, and the element and currency icons are
 in the HUD. These are still images; idle, bid and win animations are not made
 yet. Tanks, furniture and auction buttons are still placeholders.
 
+## Fish, rods and bait
+
+Every species has a portrait (`fish_<id>_portrait`), shown in the catch popup,
+catch list, collection and auction fish list; variants recolour it. The equipped
+rod, the bobber and the bite hook are drawn while fishing, and rods and baits
+have icons in the shop. Swim animations are not made.
+
 ## Boating
 
 Walk to your boat at the end of the dock and press **F** to board. Row with the
