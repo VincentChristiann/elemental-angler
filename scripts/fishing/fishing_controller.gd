@@ -46,6 +46,14 @@ var input_locked := false
 var power := 0.0
 var tension := 0.5
 var zone_center := 0.5
+## Thunderstorms: a smaller safe zone, faster losses, and waves that tug the line.
+const STORM_ZONE := 0.96
+const STORM_DRAIN := 1.0
+const WAVE_WARNING := 0.6   # seconds of notice before a wave hits
+const WAVE_LENGTH := 0.5
+const WAVE_PULL := 0.14     # tension a whole wave adds if you don't ease off
+var wave_warning := false
+var _wave_in := 2.0
 var progress := 0.0
 var strain := 0.0
 var slack := 0.0
@@ -104,6 +112,8 @@ func zone_half() -> float:
 	var h := (ZONE_HALF + GameState.rod.zone_bonus) * Progress.zone_mult() * GameState.difficulty_zone_mult() * Settings.zone_scale
 	if debuff_id == &"toxic_air":
 		h *= 0.85
+	if Sea.storming():
+		h *= STORM_ZONE
 	if state == State.REELING and current_fish != null and current_fish.has_pattern(&"poison"):
 		var speed := 2.0 if debuff_id == &"toxic_air" else 1.0  # toxic air: poison works twice as fast
 		h *= lerpf(1.0, 0.55, clampf(_reel_t * speed / Rarity.REEL_TIME[current_fish.rarity], 0.0, 1.0))
@@ -444,6 +454,8 @@ func begin_reel() -> void:
 				options.append(e)
 		current_extra = options.pick_random()
 	pulse_warning = false
+	wave_warning = false
+	_wave_in = randf_range(1.5, 2.5)
 	reel_status = &""
 	_status_t = 0.0
 	_status_next = randf_range(2.5, 5.0)
@@ -453,6 +465,21 @@ func begin_reel() -> void:
 	zone_center = _zone_center(0.0, 0.0)
 	reel_started.emit(current_fish)
 	_set_state(State.REELING)
+
+
+## Extra tension from the storm swell this frame. `_wave_in` counts down to the
+## next wave; while it is negative the wave is breaking.
+func _storm_wave(delta: float) -> float:
+	if not Sea.storming():
+		wave_warning = false
+		return 0.0
+	_wave_in -= delta
+	wave_warning = _wave_in > 0.0 and _wave_in <= WAVE_WARNING
+	if _wave_in > 0.0:
+		return 0.0
+	if _wave_in <= -WAVE_LENGTH:
+		_wave_in = randf_range(2.2, 3.8)
+	return WAVE_PULL / WAVE_LENGTH * delta
 
 
 func _tick_reeling(delta: float) -> void:
@@ -471,6 +498,7 @@ func _tick_reeling(delta: float) -> void:
 	if debuff_id == &"scorching_heat":
 		pull += 0.06 * delta  # the marker drifts upward in the heat
 	pull += _static_jolt(delta) * Progress.spike_mult()
+	pull += _storm_wave(delta) * Progress.spike_mult()
 	tension = clampf(tension + pull, 0.0, 1.0)
 
 	var rate := delta / Rarity.REEL_TIME[current_fish.rarity]
@@ -479,7 +507,7 @@ func _tick_reeling(delta: float) -> void:
 	if absf(tension - zone_center) <= zone_half():
 		progress += rate / Quests.reel_difficulty() * matchup * GameState.reel_speed() * FishDatabase.get_variant(current_variant).reel_mult * (0.8 if debuff_id == &"frostbite" else 1.0)
 	else:
-		progress -= rate * OFF_ZONE_DRAIN * GameState.difficulty_drain_mult()
+		progress -= rate * OFF_ZONE_DRAIN * GameState.difficulty_drain_mult() * (STORM_DRAIN if Sea.storming() else 1.0)
 
 	_warn_t -= delta
 	if strain > 0.0 and _warn_t <= 0.0:

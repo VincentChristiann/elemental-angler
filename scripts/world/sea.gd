@@ -9,6 +9,10 @@ const STATES := {
 	&"clear": [0.28, 0.0], &"heat": [0.16, 0.0], &"fog": [0.12, 0.0],
 	&"snow": [0.38, 0.0], &"rain": [0.55, 0.55], &"storm": [1.0, 1.0],
 }
+## Rowing in a thunderstorm, by boat tier (rowboat .. galleon): speed kept, and
+## how hard the wind shoves the hull, in pixels a second.
+const STORM_ROW: Array[float] = [0.6, 0.7, 0.8, 0.9]
+const STORM_DRIFT: Array[float] = [16.0, 12.0, 8.0, 4.0]
 const SHADER := preload("res://scripts/world/sea.gdshader")
 
 ## Current roughness and wave time, eased towards the weather.
@@ -22,6 +26,22 @@ var _spray: Node2D
 var _shore: Array[Vector2] = []  ## water points next to land
 var _bursts: Array = []          ## [position, age]
 var _next_burst := 0.0
+
+
+static func storming() -> bool:
+	return WorldState.weather == &"storm"
+
+
+static func row_mult() -> float:
+	return STORM_ROW[Boat.tier()] if storming() else 1.0
+
+
+## The storm wind pushes south-east, the way the waves run, in surging gusts.
+static func drift() -> Vector2:
+	if not storming():
+		return Vector2.ZERO
+	var gust := 0.7 + 0.5 * maxf(0.0, sin(phase * 1.3)) + 0.2 * sin(phase * 3.1)
+	return Vector2(0.8, 0.6) * STORM_DRIFT[Boat.tier()] * gust
 
 
 ## Pixels a floating thing at `at` is lifted or dropped right now.
@@ -45,9 +65,15 @@ func _ready() -> void:
 	_mat.set_shader_parameter("mask", ImageTexture.create_from_image(_make_mask()))
 	_mat.set_shader_parameter("map_size", map.pixel_rect.size)
 	material = _mat
+	WorldState.weather_changed.connect(_on_weather_changed)
 	_spray = Node2D.new()
 	_spray.draw.connect(_draw_spray)
 	add_child(_spray)
+
+
+func _on_weather_changed(id: StringName) -> void:
+	if id == &"storm":
+		GameState.notice.emit("A storm is rising! Rowing is harder and fish fight harder.")
 
 
 func _draw() -> void:

@@ -40,7 +40,7 @@ func _physics_process(delta: float) -> void:
 	var dir := Vector2.ZERO
 	if not fishing.blocks_movement() and not GameState.modal_open:
 		dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = dir * (SPEED if aboard == null else ROW_SPEED * GameState.boat.speed)
+	velocity = dir * (SPEED if aboard == null else ROW_SPEED * GameState.boat.speed * Sea.row_mult())
 	_moving = dir != Vector2.ZERO
 	if _moving:
 		if absf(dir.x) > absf(dir.y):
@@ -51,7 +51,9 @@ func _physics_process(delta: float) -> void:
 	if aboard == null:
 		move_and_slide()
 	else:
-		_row(velocity * delta)
+		# A storm shoves the boat about, except while you fish or read a menu.
+		var shove := Vector2.ZERO if fishing.blocks_movement() or GameState.modal_open else Sea.drift()
+		_row((velocity + shove) * delta)
 	_update_interactable()
 	if Input.is_action_just_pressed("interact") \
 			and not fishing.blocks_movement() and not GameState.modal_open \

@@ -57,6 +57,11 @@ func _draw_reel() -> void:
 	if fisher.pulse_warning:  # Fire fish: heat pulse incoming
 		var flash := 0.8 if Settings.no_flash else 0.5 + 0.5 * sin(Time.get_ticks_msec() / 40.0)
 		draw_rect(bar.grow(3), Color("#ff8a3a", flash), false, 2.0)
+	if fisher.wave_warning:  # a storm wave is about to tug the line: ease off
+		var blink := 0.9 if Settings.no_flash else 0.55 + 0.45 * sin(Time.get_ticks_msec() / 60.0)
+		draw_rect(bar.grow(3), Color("#bfe0ff", blink), false, 2.0)
+		draw_string(ThemeDB.fallback_font, Vector2(bar.position.x - 30, bar.position.y - 20), "WAVE!",
+				HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#bfe0ff"), 2)
 	# Tension marker.
 	var my := bar.end.y - bar.size.y * fisher.tension
 	var danger := fisher.tension >= FishingController.SNAP_LEVEL or fisher.tension <= FishingController.SLACK_LEVEL
