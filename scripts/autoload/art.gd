@@ -36,7 +36,11 @@ func load_manifest() -> void:
 
 ## Is there a real sprite for this name (regardless of the placeholder flag)?
 func has(sprite: String) -> bool:
-	return entries.has(sprite) and FileAccess.file_exists(_full_path(sprite))
+	if not entries.has(sprite):
+		return false
+	var path := _full_path(sprite)
+	# An exported game holds only the imported texture, not the PNG itself.
+	return FileAccess.file_exists(path) or (path.begins_with("res://") and ResourceLoader.exists(path))
 
 
 ## The sprite's texture (a whole strip for animations), or null when the game

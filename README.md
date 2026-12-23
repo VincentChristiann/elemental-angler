@@ -302,6 +302,22 @@ targets about 500 in the first hour and the Elemental Rod after roughly ten
 hours. Common and Uncommon auction rounds last 6 seconds, Rare and up 10.
 These are simulated, so treat them as a starting point for playtesting.
 
+## Title screen and Windows build
+
+The game opens on a title screen (Continue, New game, Options, Quit). The pause
+menu has **Main menu** to return to it.
+
+To build for Windows: in Godot, open **Project → Export**, install the export
+templates if asked, pick **Windows Desktop** and **Export Project** (turn off
+"Export With Debug"). Or from a terminal, with the templates installed:
+
+```bash
+godot --headless --export-release "Windows Desktop" export/ElementalAngler.exe
+```
+
+The result is one exe with everything inside; `export/` is not committed. It is
+unsigned, so Windows may warn before running it.
+
 ## Sprite pipeline
 
 Real sprites arrive one asset at a time (see `docs/SPRITES.md`). Until a sprite

@@ -13,7 +13,7 @@ func _ready() -> void:
 	visible = false
 	custom_minimum_size = Vector2(180, 150)
 	size = Vector2(180, 150)
-	position = Vector2(150, 60)
+	position = Vector2(150, 36)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
 	add_child(col)
@@ -32,6 +32,10 @@ func _ready() -> void:
 	col.add_child(_button("Help", func() -> void: help_requested.emit()))
 	_new_btn = _button("New game", _on_new_pressed)
 	col.add_child(_new_btn)
+	col.add_child(_button("Main menu", func() -> void:
+		SaveSystem.save_game()
+		close()
+		get_tree().change_scene_to_file("res://scenes/title.tscn")))
 	col.add_child(_button("Save and quit", func() -> void:
 		SaveSystem.save_game()
 		get_tree().quit()))

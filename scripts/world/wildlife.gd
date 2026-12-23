@@ -150,7 +150,7 @@ class Swimmer extends Critter:
 		var hurry := 1.0
 		if is_fish:
 			_update_jump(delta)
-		if is_fish and _jump <= 0.0 and position.distance_to(player.global_position) < 26.0:
+		if is_fish and _jump <= 0.0 and player != null and position.distance_to(player.global_position) < 26.0:
 			hurry = 2.4
 		if _jump > 0.0:
 			hurry = 2.2  # a leap carries it forward
