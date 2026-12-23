@@ -8,8 +8,8 @@ extends Node2D
 enum Tile { DEEP, SHALLOW, SAND, GRASS, DOCK }
 
 const TILE := 16
-const MAP_SIZE := Vector2i(48, 34)
-const DOCK_X := 24
+const MAP_SIZE := Vector2i(80, 60)  # plenty of open sea around the island
+const DOCK_X := 40
 const DOCK_LENGTH := 7
 
 ## Set before adding to the tree.
@@ -20,7 +20,7 @@ var spawn_position := Vector2.ZERO
 var shop_position := Vector2.ZERO
 ## The four shop plots (slots 0-3); slot 0 is shop_position.
 var shop_positions: Array[Vector2] = []
-## Where the boat is moored: just past the end of the dock.
+## Where the boat is moored: just past the end of the dock (room for a Galleon).
 var boat_position := Vector2.ZERO
 var pixel_rect := Rect2(Vector2.ZERO, Vector2(MAP_SIZE * TILE))
 
@@ -79,7 +79,7 @@ func _generate_layout() -> void:
 		_grid[Vector2i(DOCK_X - 1, shore_y + i)] = Tile.DOCK
 		_grid[Vector2i(DOCK_X, shore_y + i)] = Tile.DOCK
 	spawn_position = Vector2(DOCK_X * TILE + TILE / 2.0, (shore_y - 1) * TILE + TILE / 2.0)
-	boat_position = Vector2(DOCK_X * TILE, (shore_y + DOCK_LENGTH) * TILE + 10.0)
+	boat_position = Vector2(DOCK_X * TILE, (shore_y + DOCK_LENGTH) * TILE + 16.0)
 	shop_position = Vector2((DOCK_X - 5) * TILE + TILE / 2.0, (shore_y - 3) * TILE + TILE)
 	shop_positions = [
 		shop_position,

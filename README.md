@@ -169,11 +169,20 @@ godot --headless --fixed-fps 60 res://tests/polish_test.tscn  # audio synthesis,
 godot --headless res://tests/addendum1_test.tscn               # Addendum 1: currencies, rods, variants, spots, shops, auctioneers
 godot --headless res://tests/addendum2_test.tscn               # Addendum 2: bait, boats, markets, care, skills, crafting, seasons, quests, options
 godot --headless res://tests/art_test.tscn                     # sprite loader and manifest rules
+godot --headless --fixed-fps 60 res://tests/boat_test.tscn    # boarding, rowing, fishing from the boat
 godot --headless res://tests/balance_sim.tscn                 # economy report (gold per hour), not pass/fail
 godot --headless --fixed-fps 60 res://tests/ui_test.tscn      # shop menu, auction UI, sailing
 ```
 `polish_test` also covers the new audio cues. `ui_test` saves screenshots when `UI_TEST_SHOTS=<dir>` is set and a display is available
 (e.g. `xvfb-run -a godot --rendering-driver opengl3 ...`).
+
+## Boating
+
+Walk to your boat at the end of the dock and press **F** to board. Row with the
+movement keys and cast with Space as on land; the boat holds still while you
+fish. **F** beside land or the dock steps you off and leaves the boat there;
+**F** on open water opens the travel menu to sail to another region. A faster
+boat rows faster. Saving while aboard brings you back to the dock.
 
 ## Sprite pipeline
 

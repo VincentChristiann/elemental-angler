@@ -78,17 +78,18 @@ static func sanitize(c: Dictionary) -> Dictionary:
 
 ## Draws the character with its feet at the origin of `ci` (16x28 placeholder, layer by layer).
 ## `step` is 0/1 for the walk cycle.
-static func draw(ci: CanvasItem, look: Dictionary, facing: Vector2, step := 0) -> void:
+static func draw(ci: CanvasItem, look: Dictionary, facing: Vector2, step := 0, seated := false) -> void:
 	var outline := Color("#1b1b2f")
 	var skin: Color = SKIN_TONES[clampi(int(look.get("skin", 1)), 0, SKIN_TONES.size() - 1)]
 	var outfit: Array = OUTFITS[clampi(int(look.get("outfit", 0)), 0, OUTFITS.size() - 1)]
 	var hair_c: Color = HAIR_COLORS[clampi(int(look.get("hair_color", 2)), 0, HAIR_COLORS.size() - 1)]
 	var body := int(look.get("body", 1))
 	var half := 4 + body  # slim 4, average 5, sturdy 6: half the torso width
-	ci.draw_circle(Vector2(0, -1), 6.0 + body, Color(0, 0, 0, 0.25))
-	# Legs
-	ci.draw_rect(Rect2(-4, -7, 3, 7 - step), outfit[2])
-	ci.draw_rect(Rect2(1, -7, 3, 6 + step), outfit[2])
+	if not seated:  # sitting in a boat hides the legs and the ground shadow
+		ci.draw_circle(Vector2(0, -1), 6.0 + body, Color(0, 0, 0, 0.25))
+		# Legs
+		ci.draw_rect(Rect2(-4, -7, 3, 7 - step), outfit[2])
+		ci.draw_rect(Rect2(1, -7, 3, 6 + step), outfit[2])
 	# Body
 	ci.draw_rect(Rect2(-half, -16, half * 2, 10), outfit[1])
 	ci.draw_rect(Rect2(-half, -16, half * 2, 10), outline, false, 1.0)

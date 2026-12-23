@@ -15,7 +15,7 @@ const STEPS: Array[String] = [
 	"Spend Fish Coins on bait (the shop's Supplies tab, [B] picks it) and save 400 for a Bamboo Rod in the Upgrades tab.",
 	"Fish with an element give essence. Open [T] to spend it on powers; strong element matchups speed up the reel.",
 	"Hire an Apprentice auctioneer in the shop's Staff tab so fish sell while you fish.",
-	"That's the first hour! [M] opens the world map and [J] your journal. Take a boat from the dock to sail to new waters.",
+	"That's the first hour! [M] opens the world map and [J] your journal. Board your boat with [F], row out, then press [F] again to sail to new waters.",
 ]
 
 var _label: Label

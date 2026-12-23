@@ -1,5 +1,6 @@
 """Builds the four boats in Blender and writes boat_<name>_<direction>.png
-(2-frame bob; 32x32, the Galleon 48x48). Run from the repo root with a Python
+(2 frames each; 48x48 up to 80x80). Frame 2 sits one pixel lower, and the
+Rowboat also sweeps its oars back, so alternating the frames reads as rowing. Run from the repo root with a Python
 that has the `bpy` and `pillow` packages:  python tools/art/boats.py"""
 import math
 import sys
@@ -72,7 +73,7 @@ def box(name, centre, size, mat, parent):
     return mesh(name, v, f, mat, parent)
 
 
-def rowboat():
+def rowboat(stroke=0.0):
     """Hull lofted from cross-sections, with a floor, rim, benches and oars."""
     root = bpy.data.objects.new("rowboat", None)
     bpy.context.collection.objects.link(root)
@@ -129,7 +130,7 @@ def rowboat():
 
     for side in (-1, 1):  # oars resting in the oarlocks, blades down in the water
         lock = Vector((0.0, side * 6.9, top + 0.8))
-        tip = Vector((-7.5, side * 12.0, 1.0))
+        tip = Vector((-7.5 + stroke, side * 12.0, 1.0))
         grip = lock + (lock - tip) * 0.35
         d = tip - grip
         turn = d.to_track_quat("X", "Z").to_euler()
@@ -287,28 +288,37 @@ def setup_scene(size, focus):
     scene.camera = cam
 
 
-# model, sprite size, height the camera looks at (tall masts need it higher)
-BOATS = {"rowboat": (rowboat, 32, 2.5), "skiff": (skiff, 32, 3.5),
-         "sloop": (sloop, 32, 8.0), "galleon": (galleon, 48, 13.5)}
+# model, sprite size, model scale, height the camera looks at (tall masts need it higher)
+BOATS = {"rowboat": (rowboat, 48, 1.5, 2.5), "skiff": (skiff, 48, 1.5, 3.5),
+         "sloop": (sloop, 56, 1.7, 8.0), "galleon": (galleon, 80, 1.65, 13.5)}
+STROKE = 9.0  # how far the rowboat's oar tips travel between its two frames
+
+
+def render(model, size, scale, focus, angle, tmp, **pose):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    setup_scene(size, focus * scale)
+    root = model(**pose)
+    root.scale = (scale,) * 3
+    root.rotation_euler.z = math.radians(angle)
+    path = str(Path(tmp) / "frame.png")
+    bpy.context.scene.render.filepath = path
+    bpy.ops.render.render(write_still=True)
+    return pixelize.outline(pixelize.downsample(Image.open(path), size))
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        for boat, (model, size, focus) in BOATS.items():
-            bpy.ops.wm.read_factory_settings(use_empty=True)
-            setup_scene(size, focus)
-            root = model()
+        for boat, (model, size, scale, focus) in BOATS.items():
             for name, angle in HEADINGS.items():
-                root.rotation_euler.z = math.radians(angle)
-                path = str(Path(tmp) / f"{boat}_{name}.png")
-                bpy.context.scene.render.filepath = path
-                bpy.ops.render.render(write_still=True)
-                base = pixelize.outline(pixelize.downsample(Image.open(path), size))
+                base = render(model, size, scale, focus, angle, tmp)
+                second = base
+                if model is rowboat:
+                    second = render(model, size, scale, focus, angle, tmp, stroke=STROKE)
                 low = Image.new("RGBA", base.size, (0, 0, 0, 0))
-                low.paste(base, (0, 1))  # bob: one pixel lower
+                low.paste(second, (0, 1))  # one pixel lower
                 pixelize.strip([base, low]).save(OUT / f"boat_{boat}_{name}.png")
-                print(boat, name, base.getbbox())
+                print(boat, name, base.getbbox(), low.getbbox())
 
 if __name__ == "__main__":
     main()

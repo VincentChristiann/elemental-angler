@@ -96,6 +96,7 @@ func _process(_delta: float) -> void:
 ## (Re)builds map, shop and boat for GameState.current_region. `pos` is where to
 ## put the player (Vector2.INF = at the dock).
 func _build_region(pos: Vector2) -> void:
+	player.leave_boat()  # you arrive on foot at the new dock
 	for n in _region_nodes:
 		n.queue_free()
 	_region_nodes.clear()

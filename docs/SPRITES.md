@@ -150,8 +150,9 @@ The first 16 creatures are generated in Phase 2 and the Prism Kraken in Phase 6.
 
 | Asset | Size (pixels) | Frames | Phase |
 | --- | --- | --- | --- |
-| Rowboat, Skiff, Sloop | 32x32 | 4 directions, 2-frame bob each | 4 |
-| Galleon | 48x48 | 4 directions, 2-frame bob | 4 |
+| Rowboat, Skiff | 48x48 | 4 directions, 2 frames each. *Enlarged Dec 23, 2026; were 32x32.* | 4 |
+| Sloop | 56x56 | Same. *Was 32x32.* | 4 |
+| Galleon | 80x80 | Same. *Was 48x48.* | 4 |
 | Shop building, 3 tiers | 48x48 | 1 each, plus open and closed door | 3 |
 | Auction stage | 48x32 | 1, plus 2-frame crowd animation | 3 |
 | Tanks: basic, aerated, temperature-controlled, element (tinted per element) | 16x16 | 1 each, plus 2-frame bubble loop | 3 |

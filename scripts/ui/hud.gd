@@ -249,8 +249,9 @@ func _process(delta: float) -> void:
 func _prompt_text() -> String:
 	match _fisher.state:
 		FishingController.State.IDLE:
-			if _player != null and _player.current_interactable != null:
-				return "[F] %s  |  [Space] cast  |  [Tab] catches  |  [T] powers  |  [M] map" % _player.current_interactable.call("prompt_text")
+			var use := _player.interact_prompt() if _player != null else ""
+			if use != "":
+				return "[F] %s  |  [Space] cast  |  [Tab] catches  |  [T] powers  |  [M] map" % use
 			return "Face the water and hold [Space] to cast  |  [Tab] catches  |  [T] powers  |  [M] map"
 		FishingController.State.CHARGING:
 			return "Release to cast!"

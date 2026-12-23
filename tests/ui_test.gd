@@ -34,6 +34,13 @@ func _find(node: Node, type: String) -> Array[Node]:
 	return out
 
 
+func _press_interact() -> void:
+	Input.action_press("interact")
+	await _frames(3)
+	Input.action_release("interact")
+	await _frames(3)
+
+
 func _ready() -> void:
 	SaveSystem.enabled = false  # tests must never touch the player's save
 	GameState.sea_events_enabled = false
@@ -139,7 +146,7 @@ func _ready() -> void:
 			result_visible = true
 	_check(result_visible, "result screen is shown")
 	_check(GameState.gold >= gold_before, "gold did not go down")
-	_check(player.camera.get_screen_center_position().distance_to(Vector2(312, 354)) < 2.0, "camera survives 20x time-scale (center %s)" % player.camera.get_screen_center_position())
+	_check(player.camera.get_screen_center_position().distance_to(player.global_position + Player.CAMERA_OFFSET) < 2.0, "camera survives 20x time-scale (center %s)" % player.camera.get_screen_center_position())
 	await _shot("6_result")
 
 	# Continue -> back to the list; Esc closes.
@@ -235,12 +242,18 @@ func _ready() -> void:
 	await _shot("9_boat")
 	await _frames(60)
 	await _shot("9b_boat_settled")
-	_check(player.camera.get_screen_center_position().distance_to(Vector2(384, 409)) < 2.0, "camera stays on the player (center %s)" % player.camera.get_screen_center_position())
+	_check(player.camera.get_screen_center_position().distance_to(player.global_position + Player.CAMERA_OFFSET) < 2.0, "camera stays on the player (center %s)" % player.camera.get_screen_center_position())
 	_check(player.current_interactable == boat, "player can interact with the boat")
-	Input.action_press("interact")
+	await _press_interact()
+	_check(player.aboard == boat and not boat.visible, "[F] boards the boat")
+	await _shot("9c_aboard")
+	Input.action_press("move_down")
+	await get_tree().create_timer(2.0).timeout
+	Input.action_release("move_down")
 	await _frames(3)
-	Input.action_release("interact")
-	await _frames(3)
+	_check(player.interact_prompt() == "Sail to another region", "out on the water [F] opens travel")
+	await _shot("9d_rowed_out")
+	await _press_interact()
 	var travel := _find(main, "TravelMenu")[0] as TravelMenu
 	_check(travel.visible, "travel menu opens")
 	await _shot("10_travel")

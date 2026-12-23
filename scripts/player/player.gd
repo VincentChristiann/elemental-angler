@@ -3,6 +3,9 @@ extends CharacterBody2D
 ## Top-down player: 4-direction movement, placeholder sprite (16x24, origin at feet).
 
 const SPEED := 70.0
+const ROW_SPEED := 60.0  # times the boat's own speed
+## How far from the boat you can step off onto land or the dock.
+const LANDING_REACH := 40.0
 const CAMERA_OFFSET := Vector2(0, -12)  # aim at the player's torso, not the feet
 const CAMERA_SPEED := 8.0
 ## Longest frame time the camera smoothing will use. Godot's built-in smoothing
@@ -13,6 +16,8 @@ const CAMERA_MAX_DELTA := 0.1
 var facing := Vector2.DOWN
 ## Nearest node in group "interactable" within its interact_range (or null).
 var current_interactable: Node2D
+## The boat you are sitting in (null on foot). The player node is then the boat.
+var aboard: Boat
 var _walk_t := 0.0
 var _moving := false
 var _shake_t := 0.0
@@ -32,7 +37,7 @@ func _physics_process(delta: float) -> void:
 	var dir := Vector2.ZERO
 	if not fishing.blocks_movement() and not GameState.modal_open:
 		dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
-	velocity = dir * SPEED
+	velocity = dir * (SPEED if aboard == null else ROW_SPEED * GameState.boat.speed)
 	_moving = dir != Vector2.ZERO
 	if _moving:
 		if absf(dir.x) > absf(dir.y):
@@ -40,16 +45,110 @@ func _physics_process(delta: float) -> void:
 		else:
 			facing = Vector2(0.0, signf(dir.y))
 		_walk_t += delta
-	move_and_slide()
+	if aboard == null:
+		move_and_slide()
+	else:
+		_row(velocity * delta)
 	_update_interactable()
-	if Input.is_action_just_pressed("interact") and current_interactable != null \
+	if Input.is_action_just_pressed("interact") \
 			and not fishing.blocks_movement() and not fishing.input_locked and not GameState.modal_open:
-		current_interactable.call("interact", self)
+		if aboard != null:
+			_interact_aboard()
+		elif current_interactable != null:
+			current_interactable.call("interact", self)
 	queue_redraw()
+
+
+## What [F] would do right now ("" = nothing), for the prompt bar.
+func interact_prompt() -> String:
+	if aboard != null:
+		return "Get off" if landing_spot() != Vector2.INF else "Sail to another region"
+	if current_interactable != null:
+		return str(current_interactable.call("prompt_text"))
+	return ""
+
+
+func board(boat: Boat) -> void:
+	aboard = boat
+	facing = boat.heading
+	boat.visible = false
+	global_position = boat.global_position
+	current_interactable = null
+	GameState.notice.emit("Aboard. Row with the movement keys, cast with [Space].")
+
+
+## Steps off the boat; the boat stays where it is. `to` is a point on land.
+func disembark(to: Vector2) -> void:
+	var boat := leave_boat()
+	boat.global_position = global_position
+	boat.heading = facing
+	global_position = to
+
+
+## Drops the boating state without moving anyone (also used when changing region).
+func leave_boat() -> Boat:
+	var boat := aboard
+	aboard = null
+	if is_instance_valid(boat):
+		boat.visible = true
+	return boat
+
+
+func _interact_aboard() -> void:
+	var land := landing_spot()
+	if land != Vector2.INF:
+		disembark(land)
+	else:
+		GameState.travel_opened.emit(aboard)
+
+
+func _map() -> IslandMap:
+	for m: Node in get_tree().get_nodes_in_group("island_map"):
+		if not m.is_queued_for_deletion():
+			return m as IslandMap
+	return null
+
+
+## Is there room for the hull with its centre at `p`?
+func can_float(p: Vector2) -> bool:
+	var map := _map()
+	if map == null or not map.pixel_rect.grow(-24.0).has_point(p):
+		return false
+	var h: Vector2 = Boat.HULL[Boat.tier()]
+	for off: Vector2 in [Vector2.ZERO, Vector2(-h.x, 0), Vector2(h.x, 0), Vector2(0, -h.y), Vector2(0, h.y)]:
+		if map.depth_at(p + off) < 0:
+			return false
+	return true
+
+
+func _row(step: Vector2) -> void:
+	# One axis at a time, so the boat slides along a shore instead of sticking.
+	for part: Vector2 in [Vector2(step.x, 0), Vector2(0, step.y)]:
+		if part != Vector2.ZERO and can_float(global_position + part):
+			global_position += part
+
+
+## The nearest place to stand within reach of the boat (Vector2.INF = open water).
+func landing_spot() -> Vector2:
+	var map := _map()
+	if map == null:
+		return Vector2.INF
+	for r in range(8, int(LANDING_REACH) + 1, 4):
+		for i in 16:
+			var p := global_position + Vector2.from_angle(TAU * float(i) / 16.0 - PI / 2.0) * float(r)
+			var free := true
+			for off: Vector2 in [Vector2(-5, -6), Vector2(5, -6), Vector2(-5, 1), Vector2(5, 1)]:
+				if map.depth_at(p + off) != -1:
+					free = false
+			if free:
+				return p
+	return Vector2.INF
 
 
 func _update_interactable() -> void:
 	current_interactable = null
+	if aboard != null:
+		return
 	var best := INF
 	for n: Node2D in get_tree().get_nodes_in_group("interactable"):
 		var d := global_position.distance_to(n.global_position)
@@ -92,4 +191,10 @@ func set_camera_limits(rect: Rect2) -> void:
 func _draw() -> void:
 	var look: Dictionary = GameState.character if GameState.has_character() else Character.default_character()
 	var step := int(_walk_t * 8.0) % 2 if _moving else 0
-	Character.draw(self, look, facing, step)
+	if aboard == null:
+		Character.draw(self, look, facing, step)
+		return
+	Boat.paint(self, facing, _moving)
+	draw_set_transform(Vector2(0, Boat.SEAT[Boat.tier()]))
+	Character.draw(self, look, facing, 0, true)
+	draw_set_transform(Vector2.ZERO)
