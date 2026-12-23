@@ -59,8 +59,46 @@ const EMBER_DECOR: Array = [
 	["prop_obsidian", Vector2(9.5, 2), 0, Vector2.ZERO, true],
 	["prop_lava_rock", Vector2(5, 3), 0, Vector2.ZERO, true],
 ]
-## Which regions have decorations.
+## The regions with hand-placed decorations.
 const DECOR := {&"coral_isles": CORAL_DECOR, &"ember_coast": EMBER_DECOR}
+
+## The other islands share one layout; each entry here names what fills a role.
+const SHARED_DECOR: Array = [
+	["landmark", Vector2(0, -8), -1, Vector2(44, 18), false],
+	["tree", Vector2(-9, -4), -1, Vector2(10, 5), false],
+	["tree", Vector2(8.5, -5), -1, Vector2(10, 5), false],
+	["tree", Vector2(-3, -12), -1, Vector2(10, 5), false],
+	["tree", Vector2(3, -13), -1, Vector2(10, 5), false],
+	["tree", Vector2(-7.5, -9.5), -1, Vector2(10, 5), false],
+	["rock", Vector2(9, -2), -1, Vector2(14, 8), false],
+	["spikes", Vector2(-8, -2), -1, Vector2(12, 6), false],
+	["small", Vector2(-2.5, -6), -1, Vector2.ZERO, false],
+	["pool", Vector2(-5.5, -6), -1, Vector2.ZERO, true],
+	["extra", Vector2(2.5, -5), -1, Vector2(10, 5), false],
+	["bush", Vector2(6.5, -9.5), -1, Vector2.ZERO, false],
+	["lantern", Vector2(-2.5, -2), -1, Vector2(4, 4), false],
+	["log", Vector2(6, -1.5), -1, Vector2.ZERO, false],
+	["find", Vector2(-5, -2), -1, Vector2.ZERO, false],
+	["find", Vector2(5, -10), -1, Vector2.ZERO, false],
+	["rock", Vector2(-9, 2), 0, Vector2.ZERO, true],
+	["float", Vector2(9.5, 2), 0, Vector2.ZERO, true],
+	["float", Vector2(5, 3), 0, Vector2.ZERO, true],
+	["rock", Vector2(-4.5, 3), 0, Vector2.ZERO, true],
+]
+const ROLES := {
+	&"mangrove_delta": {"landmark": "stilt_hut", "tree": "mangrove_tree", "rock": "mossy_rock", "spikes": "roots",
+			"small": "mushrooms", "pool": "bog_pool", "extra": "reeds", "bush": "fern", "lantern": "swamp_lantern",
+			"log": "hollow_log", "find": "reeds", "float": "lilypad"},
+	&"storm_archipelago": {"landmark": "lighthouse", "tree": "storm_palm", "rock": "wet_boulder", "spikes": "slate_spikes",
+			"small": "lightning_rod", "pool": "spark_puddle", "extra": "storm_crystals", "bush": "windshrub",
+			"lantern": "storm_lantern", "log": "wreckage", "find": "barrel", "float": "wreckage"},
+	&"glacier_shelf": {"landmark": "igloo", "tree": "snow_pine", "rock": "snow_rock", "spikes": "ice_crystals",
+			"small": "snowman", "pool": "ice_puddle", "extra": "ice_gem", "bush": "frost_shrub", "lantern": "ice_lantern",
+			"log": "snow_logs", "find": "sled", "float": "ice_puddle"},
+	&"midnight_trench": {"landmark": "obelisk", "tree": "void_tree", "rock": "rune_rock", "spikes": "void_crystals",
+			"small": "glow_mushrooms", "pool": "void_pool", "extra": "void_orb", "bush": "void_coral",
+			"lantern": "void_lantern", "log": "anchor", "find": "fishbone", "float": "void_crystals"},
+}
 
 ## Set before adding to the tree.
 var region: RegionData
@@ -74,6 +112,7 @@ var shop_positions: Array[Vector2] = []
 var boat_position := Vector2.ZERO
 var pixel_rect := Rect2(Vector2.ZERO, Vector2(MAP_SIZE * TILE))
 
+var _decor: Array[Dictionary] = []
 var atlas: Texture2D  # the generated tiles; water has WATER_FRAMES rows
 var _grid: Dictionary = {}  # Vector2i -> Tile
 var _dock_start := Vector2i.ZERO
@@ -99,15 +138,52 @@ func tile_at(cell: Vector2i) -> Tile:
 	return _grid.get(cell, Tile.DEEP)
 
 
-## This region's decorations that landed on the right kind of ground.
+## This region's decorations on the right kind of ground. Coral Isles and Ember
+## Coast have hand-placed lists; the shared layout moves a piece to the nearest
+## free spot when this island's shape differs (and drops it if there is none).
 func decorations() -> Array[Dictionary]:
-	var out: Array[Dictionary] = []
-	for d: Array in DECOR.get(region.id, []):
-		var at: Vector2 = (Vector2(_dock_start) + (d[1] as Vector2)) * TILE
+	if not _decor.is_empty():
+		return _decor
+	var roles: Dictionary = ROLES.get(region.id, {})
+	for d: Array in (SHARED_DECOR if not roles.is_empty() else DECOR.get(region.id, [])):
+		var off: Vector2 = d[1]
 		var half_w: float = (d[3] as Vector2).x / 2.0
-		if depth_at(at + Vector2(-half_w, -2)) == d[2] and depth_at(at + Vector2(half_w, -2)) == d[2]:
-			out.append({"sprite": d[0], "position": at.round(), "solid": d[3], "flat": d[4]})
-	return out
+		if not roles.is_empty():
+			off = _free_spot(off, half_w, d[2])
+		if off == Vector2.INF or not _fits(off, half_w, d[2]):
+			continue
+		var sprite: String = d[0] if roles.is_empty() else "prop_%s" % roles[d[0]]
+		_decor.append({"sprite": sprite, "position": _decor_position(off).round(), "solid": d[3], "flat": d[4]})
+	return _decor
+
+
+func _decor_position(off: Vector2) -> Vector2:
+	return (Vector2(_dock_start) + off) * TILE
+
+
+func _fits(off: Vector2, half_w: float, depth: int) -> bool:
+	var at := _decor_position(off)
+	return depth_at(at + Vector2(-half_w, -2)) == depth and depth_at(at + Vector2(half_w, -2)) == depth
+
+
+## The nearest half-tile to `wanted` that is the right ground and clear of shop
+## plots, the dock and the decorations already placed.
+func _free_spot(wanted: Vector2, half_w: float, depth: int) -> Vector2:
+	var best := Vector2.INF
+	for dx in range(-6, 7):
+		for dy in range(-6, 7):
+			var off := wanted + Vector2(dx, dy) * 0.5
+			if off.distance_to(wanted) >= best.distance_to(wanted) or not _fits(off, half_w, depth):
+				continue
+			var at := _decor_position(off)
+			if absf(at.x - spawn_position.x) < 2.0 * TILE and at.y > (_dock_start.y - 3) * TILE:
+				continue
+			if shop_positions.any(func(p: Vector2) -> bool: return Rect2(p - Vector2(36, 40), Vector2(72, 56)).has_point(at)):
+				continue
+			if _decor.any(func(o: Dictionary) -> bool: return at.distance_to(o["position"]) < 20.0):
+				continue
+			best = off
+	return best
 
 
 ## -1 = not water, 0 = shallows, 1 = deep water (out-of-map counts as deep).
