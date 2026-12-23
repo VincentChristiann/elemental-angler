@@ -49,7 +49,10 @@ func _draw_reel() -> void:
 	var zh := bar.size.y * fisher.zone_half() * 2.0
 	var zy := bar.end.y - bar.size.y * fisher.zone_center - zh / 2.0
 	draw_rect(Rect2(bar.position.x, zy, bar.size.x, zh), Color(element_color, 0.85))
-	if Settings.colorblind:
+	var icon := Art.texture("icon_element_%s" % Element.name_of(fisher.current_fish.element).to_lower())
+	if icon != null:  # distinct shapes, so it also covers the colorblind cue
+		draw_texture_rect(icon, Rect2(bar.position.x - 18, zy + zh / 2.0 - 7, 14, 14), false)
+	elif Settings.colorblind:
 		ElementShape.draw(self, fisher.current_fish.element, Vector2(bar.position.x - 9, zy + zh / 2.0), 5.5, element_color)
 	if fisher.pulse_warning:  # Fire fish: heat pulse incoming
 		var flash := 0.8 if Settings.no_flash else 0.5 + 0.5 * sin(Time.get_ticks_msec() / 40.0)

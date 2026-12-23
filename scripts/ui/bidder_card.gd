@@ -14,7 +14,7 @@ var _hint: Label
 
 func _init(b: AuctionBidder) -> void:
 	bidder = b
-	custom_minimum_size = Vector2(100, 104)
+	custom_minimum_size = Vector2(100, 96)
 
 
 func _ready() -> void:
@@ -26,15 +26,16 @@ func _ready() -> void:
 	add_child(_bubble)
 	_name = Label.new()
 	_name.text = bidder.data.display_name
-	_name.position = Vector2(0, 76)
+	_name.position = Vector2(0, 70)
 	_name.size = Vector2(100, 14)
 	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	add_child(_name)
+	_name.size = Vector2(100, 14)  # again, now that the theme font applies (long names stay centred)
 	_hint = Label.new()
 	_hint.text = bidder.interest()
 	if GameState.power_active(&"cold_read"):  # Ice power: see each bidder's budget range
 		_hint.text += " %s" % _budget_text()
-	_hint.position = Vector2(0, 89)
+	_hint.position = Vector2(0, 82)
 	_hint.size = Vector2(100, 14)
 	_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_hint.add_theme_color_override("font_color", Color("#8fe3f0") if bidder.taste >= 1.25 else Color("#9aa0c0"))
@@ -76,9 +77,14 @@ func set_out() -> void:
 func _draw() -> void:
 	var cx := size.x / 2.0
 	if is_leader:
-		draw_rect(Rect2(2, 14, size.x - 4, 60), Color("#f5d93a"), false, 1.0)
+		draw_rect(Rect2(2, 12, size.x - 4, 60), Color("#f5d93a"), false, 1.0)
+	var sprite := Art.texture("bidder_%s" % BidderData.Kind.keys()[bidder.data.kind].to_lower())
+	if sprite != null:  # 40x40 frame with the feet on its bottom edge, shown at 1.5x
+		var lift := 2.0 if is_leader else 0.0
+		draw_texture_rect(sprite, Rect2(cx - 30.0, 11.0 - lift, 60, 60), false)
+		return
 	# Figure: the 16x24 placeholder drawn at 2x, feet at the origin.
-	draw_set_transform(Vector2(cx, 70.0), 0.0, Vector2(2, 2))
+	draw_set_transform(Vector2(cx, 68.0), 0.0, Vector2(1.8, 1.8))
 	var outline := Color("#1b1b2f")
 	var coat := bidder.data.color
 	draw_rect(Rect2(-4, -7, 3, 7), Color("#3a4470"))

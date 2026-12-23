@@ -2,6 +2,7 @@ class_name QuestDialog
 extends PanelContainer
 ## Modal for story beats and Captain Marlow's challenges. Prompts queue up.
 
+var _portrait: TextureRect
 var _title: Label
 var _text: Label
 var _accept: Button
@@ -23,6 +24,9 @@ func _ready() -> void:
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
 	add_child(col)
+	_portrait = TextureRect.new()
+	_portrait.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	col.add_child(_portrait)
 	_title = Label.new()
 	_title.add_theme_color_override("font_color", Color("#f5d93a"))
 	_title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -55,6 +59,8 @@ func _next() -> void:
 	_current = _queue.pop_front()
 	GameState.modal_open = true
 	visible = true
+	_portrait.texture = Art.texture("npc_marlow") if _current.has("rival") else null
+	_portrait.visible = _portrait.texture != null
 	_title.text = _current["title"]
 	_text.text = _current["text"]
 	_accept.text = _current["accept"]

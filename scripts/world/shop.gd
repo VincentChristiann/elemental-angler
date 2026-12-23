@@ -15,6 +15,7 @@ var _body: StaticBody2D
 func _ready() -> void:
 	add_to_group("interactable")
 	GameState.shops_changed.connect(_refresh)
+	Settings.changed.connect(_refresh)
 	set_process(true)
 	_refresh()
 
@@ -64,7 +65,17 @@ func _refresh() -> void:
 		shape.position = Vector2(0, -5)
 		_body.add_child(shape)
 		add_child(_body)
+	if _body != null:  # the sprite building is wider than the placeholder
+		var shape := _body.get_child(0) as CollisionShape2D
+		var big := building_sprite() != null
+		(shape.shape as RectangleShape2D).size = Vector2(52, 14) if big else Vector2(40, 10)
+		shape.position = Vector2(0, -7 if big else -5)
 	queue_redraw()
+
+
+## Building art grows with its upgrades: levels 0-1, 2-3 and 4-5.
+func building_sprite() -> Texture2D:
+	return null if not is_built() else Art.texture("building_shop_%d" % mini(1 + state().building_level / 2, 3))
 
 
 func _draw() -> void:
@@ -75,6 +86,11 @@ func _draw() -> void:
 		draw_rect(Rect2(-17, -28, 34, 13), Color("#a8743c"))
 		draw_rect(Rect2(-17, -28, 34, 13), outline, false, 1.0)
 		draw_string(font, Vector2(-15, -18), "FOR SALE" if slot < 2 else "GEM PLOT", HORIZONTAL_ALIGNMENT_LEFT, -1, 6 if slot >= 2 else 7, outline)
+		return
+	var sprite := building_sprite()
+	if sprite != null:
+		draw_texture(sprite, Vector2(-sprite.get_width() / 2.0, -sprite.get_height() + 2.0))
+		_draw_auctioneer(font, outline)
 		return
 	# Stage platform in front.
 	draw_rect(Rect2(-24, -4, 48, 4), Color("#8b5a2b"))
@@ -101,7 +117,15 @@ func _draw_auctioneer(font: Font, outline: Color) -> void:
 		return
 	var t := Time.get_ticks_msec() / 1000.0
 	var status := Auctioneers.status(st)
-	if status == &"working":
+	var sprite := Art.texture("auctioneer_%s" % Auctioneers.tier_of(st).id)
+	if sprite != null:  # stands beside the building; dims and dozes when idle
+		var working := status == &"working"
+		var bob := absf(sin(t * 5.0)) * 2.0 if working else 0.0
+		draw_texture(sprite, Vector2(24, -38 - bob), Color.WHITE if working else Color(0.6, 0.6, 0.75))
+		if not working:
+			var z := fmod(t, 3.0) / 3.0
+			draw_string(font, Vector2(52 + z * 6.0, -32 - z * 10.0), "Z", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color(1, 1, 1, 1.0 - z))
+	elif status == &"working":
 		draw_rect(Rect2(-3, -14, 6, 10), Color("#3a4470"))   # body
 		draw_circle(Vector2(0, -17), 3.0, Color("#f0c9a0"))  # head
 		var swing := sin(t * 6.0) * 3.0

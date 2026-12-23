@@ -348,6 +348,7 @@ func _refresh_staff() -> void:
 			b.text = "%s - %dg  (wage %d%%, %d%% of your price, up to %s)" % [t.display_name, t.hire_cost, roundi(t.wage_cut * 100.0), roundi(t.price_factor * 100.0), Rarity.name_of(t.max_rarity)]
 			b.add_theme_font_size_override("font_size", 8)
 			b.disabled = GameState.gold < t.hire_cost
+			b.icon = Art.texture("auctioneer_%s" % t.id)
 			b.pressed.connect(func() -> void:
 				Auctioneers.hire(st, t.id, Auctioneers.specialty_names()[_specialty])
 				_refresh_staff())
@@ -355,6 +356,13 @@ func _refresh_staff() -> void:
 		return
 	var t := Auctioneers.tier_of(st)
 	var a := st.auctioneer
+	var portrait := Art.texture("auctioneer_%s" % t.id)
+	if portrait != null:
+		var face := TextureRect.new()
+		face.texture = portrait
+		face.stretch_mode = TextureRect.STRETCH_KEEP
+		face.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		_staff_rows.add_child(face)
 	_staff_rows.add_child(_label("%s auctioneer, level %d (%d/%d xp), specialty %s (+10%% from that bidder)" % [
 			t.display_name, Auctioneers.level_of(st), int(a["xp"]), Auctioneers.level_of(st) * Auctioneers.XP_PER_LEVEL, str(a["specialty"]).replace("_", " ")]))
 	var status := Auctioneers.status(st)
@@ -426,7 +434,10 @@ func _build_upgrades_view(root: Control) -> void:
 
 
 func _refresh_upgrades() -> void:
-	_gold_label.text = "Coins: %d   Gems: %d" % [GameState.gold, GameState.gems]
+	var has_icons := Art.texture("icon_coin") != null
+	var coins := (CurrencyIcons.GAP if has_icons else "Coins: ") + "%d   " % GameState.gold
+	_gold_label.text = coins + (CurrencyIcons.GAP if has_icons else "Gems: ") + "%d" % GameState.gems
+	CurrencyIcons.place(_gold_label, "", coins)
 	for c in _upgrade_rows.get_children():
 		c.queue_free()
 	var rod := GameState.rod
@@ -1088,6 +1099,7 @@ func _on_start_pressed() -> void:
 func _build_auction_view(root: Control) -> void:
 	_auction_view = VBoxContainer.new()
 	_auction_view.visible = false
+	_auction_view.add_theme_constant_override("separation", 1)
 	root.add_child(_auction_view)
 	_title = Label.new()
 	_auction_view.add_child(_title)
@@ -1095,7 +1107,18 @@ func _build_auction_view(root: Control) -> void:
 	_price.add_theme_font_size_override("font_size", 20)
 	_price.add_theme_color_override("font_color", Color("#f5d93a"))
 	_price.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_auction_view.add_child(_price)
+	_price.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var price_row := HBoxContainer.new()
+	_auction_view.add_child(price_row)
+	var stage := TextureRect.new()
+	stage.texture = Art.texture("building_stage")
+	stage.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	stage.custom_minimum_size = Vector2(64, 32)
+	price_row.add_child(stage)
+	price_row.add_child(_price)
+	var balance := Control.new()  # keeps the price centred opposite the stage
+	balance.custom_minimum_size = Vector2(64, 0)
+	price_row.add_child(balance)
 	_round_label = Label.new()
 	_round_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_auction_view.add_child(_round_label)
@@ -1106,7 +1129,7 @@ func _build_auction_view(root: Control) -> void:
 	_auction_view.add_child(_timer_bar)
 	_cards_row = HBoxContainer.new()
 	_cards_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_cards_row.custom_minimum_size = Vector2(0, 108)
+	_cards_row.custom_minimum_size = Vector2(0, 96)
 	_auction_view.add_child(_cards_row)
 	var hype_row := HBoxContainer.new()
 	hype_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1129,7 +1152,8 @@ func _build_auction_view(root: Control) -> void:
 	_phantom_btn.pressed.connect(func() -> void: _mgr.phantom_bid())
 	hype_row.add_child(_phantom_btn)
 	_log = Label.new()
-	_log.custom_minimum_size = Vector2(0, 40)
+	_log.custom_minimum_size = Vector2(0, 34)
+	_log.add_theme_font_size_override("font_size", 8)
 	_log.add_theme_color_override("font_color", Color("#9aa0c0"))
 	_auction_view.add_child(_log)
 

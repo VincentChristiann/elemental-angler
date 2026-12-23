@@ -27,7 +27,13 @@ func _draw() -> void:
 		x -= w
 		draw_string(font, Vector2(x, 20), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, col, 2)
 		x -= 9
-		if Settings.colorblind and int(parts[i][2]) >= 0:
+		var icon: Texture2D = null
+		if int(parts[i][2]) >= 0:
+			icon = Art.texture("icon_element_%s" % Element.name_of(int(parts[i][2])).to_lower())
+		if icon != null:
+			draw_texture_rect(icon, Rect2(x - 3, 11, 11, 11), false)
+			x -= 3
+		elif Settings.colorblind and int(parts[i][2]) >= 0:
 			ElementShape.draw(self, int(parts[i][2]), Vector2(x + 3, 16), 3.5, col)
 		else:
 			draw_rect(Rect2(x, 13, 6, 6), col)

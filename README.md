@@ -192,6 +192,15 @@ a hut, rocks and other decorations (positions in `IslandMap.CORAL_DECOR`).
 Walking and water depth still come from the map's own tiles. The other regions
 keep the generated placeholder ground until their tilesets exist.
 
+## Shops, people and icons
+
+Built shops use SpriteCook buildings that grow with their upgrades (levels 0-1,
+2-3 and 4-5). Hired auctioneers stand beside their shop and show in the hire
+menu, the five bidder types appear in auctions under an auction stage, Captain
+Marlow has a portrait in his challenges, and the element and currency icons are
+in the HUD. These are still images; idle, bid and win animations are not made
+yet. Tanks, furniture and auction buttons are still placeholders.
+
 ## Boating
 
 Walk to your boat at the end of the dock and press **F** to board. Row with the

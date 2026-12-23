@@ -269,9 +269,13 @@ func _prompt_text() -> String:
 func _refresh_top() -> void:
 	var region := GameState.current_region.display_name if GameState.current_region else ""
 	var region_id := GameState.current_region.id if GameState.current_region else &""
-	_top_label.text = "%s  Lv%d  Coins %d  Gems %d  %s %d (D%d) %s %s  Dem x%.2f  Carry %d/%d" % [
-		region, Progress.level, GameState.gold, GameState.gems, Seasons.season_name(), Seasons.day_in_season(), GameState.day, GameState.clock_text(), TimeManager.period_name(),
+	var has_icons := Art.texture("icon_coin") != null
+	var lead := "%s  Lv%d  " % [region, Progress.level]
+	var coins := lead + (CurrencyIcons.GAP if has_icons else "Coins ") + "%d  " % GameState.gold
+	_top_label.text = coins + (CurrencyIcons.GAP if has_icons else "Gems ") + "%d  %s %d (D%d) %s %s  Dem x%.2f  Carry %d/%d" % [
+		GameState.gems, Seasons.season_name(), Seasons.day_in_season(), GameState.day, GameState.clock_text(), TimeManager.period_name(),
 		GameState.demand_for(region_id), Inventory.carried_count(), Inventory.carry_capacity]
+	CurrencyIcons.place(_top_label, lead, coins)
 	var ev := WorldState.active_event(region_id)
 	_world_label.text = "%s | %s | Fuel %d/%d | " % [GameState.rod.display_name, GameState.bait_text(), GameState.fuel, GameState.fuel_capacity()] + _spot_text() + ("PRISM TIDE!  " if WorldState.prism_tide_active() else "") + WorldState.weather_name() + " " + Seasons.forecast_text(region_id) + (" | " + Seasons.event_info()["name"] if not Seasons.event_info().is_empty() else "") + (
 			"   |   %s: %s, %.1f days left" % [ev.display_name, ev.summary(), WorldState.event_days_left(region_id)] if ev != null else "")
