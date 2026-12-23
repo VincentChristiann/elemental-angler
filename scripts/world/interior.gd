@@ -60,6 +60,16 @@ func _ready() -> void:
 		station.keeper = spec[4]
 		station.room = self
 		add_child(station)
+	if kind != &"market":
+		for x: float in [40.0, 440.0]:
+			var crates := Sprite2D.new()
+			crates.texture = Art.texture("furniture_crates")
+			if crates.texture == null:
+				break
+			crates.offset = Vector2(0, -crates.texture.get_height() / 2.0)
+			crates.position = Vector2(x, FLOOR.end.y - 2.0)
+			add_child(crates)
+			_wall(Rect2(x - 18, FLOOR.end.y - 18, 36, 16))
 	# Walls all round, with a gap at the door.
 	_wall(Rect2(0, 0, SIZE.x, FLOOR.position.y))
 	_wall(Rect2(0, 0, FLOOR.position.x, SIZE.y))
@@ -167,6 +177,14 @@ class Station extends Node2D:
 		var size := tex.get_size() * minf(scale_by, 1.0)
 		draw_texture_rect(tex, Rect2(at - size / 2.0, size), false)
 
+	## The furniture sprite standing on the station's feet; false = draw it in code.
+	func _piece(sprite: String) -> bool:
+		var tex := Art.texture("furniture_%s" % sprite)
+		if tex == null:
+			return false
+		draw_texture(tex, Vector2(-tex.get_width() / 2.0, -tex.get_height()))
+		return true
+
 	func _draw() -> void:
 		var wood := Color("#8a5a32")
 		var light := Color("#c08a4a")
@@ -182,8 +200,9 @@ class Station extends Node2D:
 				for i in 9:
 					draw_rect(Rect2(-36 + i * 8, -68, 8, 10), Color("#e8573a") if i % 2 == 0 else Color("#f4f4f8"))
 				draw_rect(Rect2(-36, -68, 72, 10), Color("#1b1b2f"), false, 1.0)
-				_box(Rect2(-32, -16, 64, 16), wood)
-				_box(Rect2(-34, -20, 68, 6), light)
+				if not _piece("counter"):
+					_box(Rect2(-32, -16, 64, 16), wood)
+					_box(Rect2(-34, -20, 68, 6), light)
 				var wares: Array = {&"rods": ["rod_bamboo_rod", "rod_steel_rod"], &"bait": ["bait_worm", "bait_shrimp", "bait_glow_bug"],
 						&"gear": ["item_bobber", "item_hook"], &"boats": []}[opens]
 				for i in wares.size():
@@ -199,59 +218,74 @@ class Station extends Node2D:
 				else:
 					_box(Rect2(-32, -20, 64, 20), wood)
 			"tank":
-				_box(Rect2(-32, -44, 64, 44), Color("#2f6fd6"))
-				_box(Rect2(-32, -8, 64, 8), wood)
-				draw_rect(Rect2(-31, -43, 62, 3), Color("#8fe3f0"))
+				var glass := _piece("tank")
+				if not glass:
+					_box(Rect2(-32, -44, 64, 44), Color("#2f6fd6"))
+					_box(Rect2(-32, -8, 64, 8), wood)
+					draw_rect(Rect2(-31, -43, 62, 3), Color("#8fe3f0"))
 				var key: String = room.shop.key() if room.shop != null else Inventory.HOME_TANK
 				var fish := Inventory.records_in(key)
 				for i in mini(fish.size(), 6):  # your fish, swimming
 					var tex := Art.texture("fish_%s_portrait" % fish[i].fish.id)
 					var at := Vector2(-18 + (i % 3) * 18 + sin(t + i * 2.0) * 4.0, -33 + (i / 3) * 15)
+					if glass:  # one row, inside the sprite's water
+						if i >= 3:
+							break
+						at = Vector2(-17 + i * 17 + sin(t + i * 2.0) * 3.0, -20 + cos(t * 1.3 + i))
 					if tex != null:
 						draw_texture_rect(FishIcon.recolored(tex, FishDatabase.get_variant(fish[i].variant)), Rect2(at - Vector2(8, 8), Vector2(16, 16)), false)
 					else:
 						draw_rect(Rect2(at - Vector2(5, 3), Vector2(10, 5)), Rarity.color_of(fish[i].fish.rarity))
 			"board", "trophies":
 				var half := 58.0 if furniture == "trophies" else 32.0
-				_box(Rect2(-half, -54, half * 2, 40), Color("#6b4423"))
-				draw_rect(Rect2(-half + 4, -50, half * 2 - 8, 32), Color("#e8d8a8") if furniture == "board" else Color("#232646"))
-				draw_rect(Rect2(-half + 8, -14, 3, 14), wood)
-				draw_rect(Rect2(half - 11, -14, 3, 14), wood)
+				var cork := furniture == "board" and _piece("board")
+				if not cork:
+					_box(Rect2(-half, -54, half * 2, 40), Color("#6b4423"))
+					draw_rect(Rect2(-half + 4, -50, half * 2 - 8, 32), Color("#e8d8a8") if furniture == "board" else Color("#232646"))
+					draw_rect(Rect2(-half + 8, -14, 3, 14), wood)
+					draw_rect(Rect2(half - 11, -14, 3, 14), wood)
 				if furniture == "board":
-					draw_polyline(PackedVector2Array([Vector2(-22, -26), Vector2(-10, -36), Vector2(0, -30), Vector2(10, -42), Vector2(22, -38)]), Color("#e8573a"), 1.0)
+					var lift := 3.0 if cork else -4.0  # the sprite's cork sits a little lower
+					draw_polyline(PackedVector2Array([Vector2(-18, -22 + lift - 3), Vector2(-8, -32 + lift), Vector2(0, -26 + lift), Vector2(9, -36 + lift), Vector2(19, -32 + lift)]), Color("#e8573a"), 1.0)
 				else:
 					var shown: Array = GameState.species_caught.keys()
 					for i in mini(shown.size(), 5):
 						_art("fish_%s_portrait" % shown[i], Vector2(-40 + i * 20, -34), 18.0)
 			"bench":
-				_box(Rect2(-32, -20, 64, 6), light)
-				for x: float in [-28.0, 24.0]:
-					_box(Rect2(x, -14, 4, 14), wood)
-				_box(Rect2(-22, -28, 8, 8), Color("#8f8f9e"))  # anvil
-				_box(Rect2(0, -25, 18, 5), wood)
-				_box(Rect2(14, -29, 8, 9), Color("#8f8f9e"))  # hammer
+				if not _piece("bench"):
+					_box(Rect2(-32, -20, 64, 6), light)
+					for x: float in [-28.0, 24.0]:
+						_box(Rect2(x, -14, 4, 14), wood)
+					_box(Rect2(-22, -28, 8, 8), Color("#8f8f9e"))  # anvil
+					_box(Rect2(0, -25, 18, 5), wood)
+					_box(Rect2(14, -29, 8, 9), Color("#8f8f9e"))  # hammer
 			"desk":
-				_box(Rect2(-30, -22, 60, 22), wood)
-				_box(Rect2(-32, -26, 64, 6), light)
-				_box(Rect2(-18, -31, 14, 6), Color("#f4f4f8"))  # ledger
-				_box(Rect2(8, -34, 4, 9), Color("#f5d93a"))     # gavel
-				_box(Rect2(5, -36, 10, 4), wood)
+				if not _piece("desk"):
+					_box(Rect2(-30, -22, 60, 22), wood)
+					_box(Rect2(-32, -26, 64, 6), light)
+					_box(Rect2(-18, -31, 14, 6), Color("#f4f4f8"))  # ledger
+					_box(Rect2(8, -34, 4, 9), Color("#f5d93a"))     # gavel
+					_box(Rect2(5, -36, 10, 4), wood)
 			"table":
-				_box(Rect2(-30, -20, 60, 8), light)
-				for x: float in [-26.0, 22.0]:
-					_box(Rect2(x, -12, 4, 12), wood)
-				_box(Rect2(-20, -28, 40, 9), Color("#8fb8f0"))  # blueprint
-				draw_rect(Rect2(-14, -26, 12, 5), Color("#f4f4f8"), false, 1.0)
+				if not _piece("table"):
+					_box(Rect2(-30, -20, 60, 8), light)
+					for x: float in [-26.0, 22.0]:
+						_box(Rect2(x, -12, 4, 12), wood)
+					_box(Rect2(-20, -28, 40, 9), Color("#8fb8f0"))  # blueprint
+					draw_rect(Rect2(-14, -26, 12, 5), Color("#f4f4f8"), false, 1.0)
 			"rack":
-				_box(Rect2(-32, -52, 64, 6), wood)
-				_box(Rect2(-32, -8, 64, 8), wood)
+				var pegs := _piece("rack")
+				if not pegs:
+					_box(Rect2(-32, -52, 64, 6), wood)
+					_box(Rect2(-32, -8, 64, 8), wood)
 				var owned: Array = GameState.owned_rods
-				for i in mini(owned.size(), 4):
-					_art("rod_%s" % GameState.rod_for_tier(owned[i]["tier"]).id, Vector2(-21 + i * 14, -27), 30.0)
+				for i in mini(owned.size(), 4):  # your rods, standing in the rack
+					_art("rod_%s" % GameState.rod_for_tier(owned[i]["tier"]).id, Vector2(-9 + i * 6 if pegs else -21 + i * 14, -17 if pegs else -27), 30.0)
 			"chest":
-				_box(Rect2(-24, -30, 48, 12), light)
-				_box(Rect2(-24, -18, 48, 18), wood)
-				_box(Rect2(-4, -22, 8, 10), Color("#f5d93a"))
+				if not _piece("chest"):
+					_box(Rect2(-24, -30, 48, 12), light)
+					_box(Rect2(-24, -18, 48, 18), wood)
+					_box(Rect2(-4, -22, 8, 10), Color("#f5d93a"))
 		var font := ThemeDB.fallback_font
 		var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		var y := -72.0 if furniture == "stall" else -58.0

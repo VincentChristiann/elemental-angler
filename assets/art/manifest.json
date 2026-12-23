@@ -182,6 +182,15 @@
     {"name": "player_default_cast_right", "path": "characters/player_default_cast_right.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "3a5f0206-c877-4721-8556-f1ea4a8704a4"},
     {"name": "player_default_cast_left", "path": "characters/player_default_cast_left.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "3a5f0206-c877-4721-8556-f1ea4a8704a4"},
     {"name": "player_default_reel_right", "path": "characters/player_default_reel_right.png", "size": [40, 40], "frames": 4, "phase": 1, "id": "9f800f29-8333-43c9-a662-6736d40b17cb"},
-    {"name": "player_default_reel_left", "path": "characters/player_default_reel_left.png", "size": [40, 40], "frames": 4, "phase": 1, "id": "9f800f29-8333-43c9-a662-6736d40b17cb"}
+    {"name": "player_default_reel_left", "path": "characters/player_default_reel_left.png", "size": [40, 40], "frames": 4, "phase": 1, "id": "9f800f29-8333-43c9-a662-6736d40b17cb"},
+    {"name": "furniture_counter", "path": "buildings/furniture_counter.png", "size": [64, 24], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"},
+    {"name": "furniture_tank", "path": "buildings/furniture_tank.png", "size": [64, 32], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"},
+    {"name": "furniture_bench", "path": "buildings/furniture_bench.png", "size": [40, 24], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"},
+    {"name": "furniture_desk", "path": "buildings/furniture_desk.png", "size": [40, 24], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"},
+    {"name": "furniture_table", "path": "buildings/furniture_table.png", "size": [32, 32], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"},
+    {"name": "furniture_chest", "path": "buildings/furniture_chest.png", "size": [32, 24], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"},
+    {"name": "furniture_rack", "path": "buildings/furniture_rack.png", "size": [32, 32], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"},
+    {"name": "furniture_board", "path": "buildings/furniture_board.png", "size": [64, 32], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"},
+    {"name": "furniture_crates", "path": "buildings/furniture_crates.png", "size": [40, 32], "frames": 1, "phase": 5, "id": "791824f7-425e-4723-b2dc-13d373b5ed84"}
   ]
 }
