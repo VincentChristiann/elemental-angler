@@ -181,7 +181,9 @@ godot --headless --fixed-fps 60 res://tests/ui_test.tscn      # shop menu, aucti
 The player is a SpriteCook character (idle and walk; asset ids are in the
 manifest). It has one look for now: the character creator's skin, hair, outfit
 and hat choices show again with F10 (old art) until the layered sprites are made
-in Phase 5. Casting and reeling have no animation of their own yet.
+in Phase 5. Casting and reeling are animated facing down, left and
+right (facing up keeps the standing pose); the rod follows the hands
+(`FishingController.pose()`).
 
 ## Island art
 

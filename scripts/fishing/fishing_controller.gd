@@ -76,6 +76,7 @@ var _player: Player
 var _map: IslandMap
 var _target := Vector2.ZERO  # bobber landing point, local space
 var _flight_t := 0.0
+var _pose_t := 0.0  # seconds in the current state, for the body animation
 var _wait_t := 0.0
 var _reel_t := 0.0
 var _phase := 0.0
@@ -119,6 +120,7 @@ func blocks_movement() -> bool:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	_pose_t += delta
 	_splash_t = maxf(0.0, _splash_t - delta)
 	match state:
 		State.IDLE:
@@ -143,6 +145,7 @@ func _process(delta: float) -> void:
 
 func _set_state(s: State) -> void:
 	state = s
+	_pose_t = 0.0
 	match s:
 		State.FLIGHT:
 			Audio.play(&"cast", lerpf(0.8, 1.2, power))
@@ -616,14 +619,54 @@ func _lose(reason: String) -> void:
 # --- Drawing -----------------------------------------------------------------
 
 ## Where the rod is held: beside the body when facing up or down, so it shows.
-func _rod_hand() -> Vector2:
+## Which body animation the fishing calls for: ["cast" or "reel", frame], or
+## [] to stand. There is art for facing down, left and right.
+func pose() -> Array:
+	match state:
+		State.CHARGING:
+			return ["cast", mini(int(_pose_t * 8.0), 3)]  # wind up, then hold
+		State.FLIGHT:
+			return ["cast", 4 + clampi(int(_flight_t * 4.0), 0, 3)]
+		State.WAITING, State.BITE:
+			return ["cast", 7]
+		State.REELING:
+			return ["reel", int(_pose_t * 8.0)]
+	return []
+
+
+## Where the hands are in each cast frame, and which way the rod points from
+## them (facing right; left mirrors it).
+const HANDS_SIDE: Array[Vector2] = [Vector2(2, -12), Vector2(-11, -21), Vector2(-12, -25), Vector2(-6, -31),
+		Vector2(3, -25), Vector2(8, -16), Vector2(9, -15), Vector2(9, -15)]
+const ROD_SIDE: Array[Vector2] = [Vector2(12, -14), Vector2(-16, -6), Vector2(-14, -10), Vector2(-16, -3),
+		Vector2(3, -18), Vector2(13, -13), Vector2(14, -12), Vector2(14, -12)]
+const HANDS_DOWN: Array[Vector2] = [Vector2(7, -12), Vector2(10, -16), Vector2(13, -20), Vector2(12, -25),
+		Vector2(5, -23), Vector2(2, -16), Vector2(2, -14), Vector2(2, -14)]
+const ROD_DOWN: Array[Vector2] = [Vector2(6, -14), Vector2(6, -16), Vector2(2, -18), Vector2(-5, -17),
+		Vector2(8, -15), Vector2(11, -12), Vector2(12, -11), Vector2(12, -11)]
+
+
+## [hand, tip] of the rod for this moment.
+func _rod_line() -> Array[Vector2]:
 	var f := _player.facing
-	return Vector2(7.0 if f.x == 0.0 else f.x * 6.0, -12.0)
+	var now := pose()
+	if not now.is_empty() and f != Vector2.UP and Art.texture("player_default_cast_down") != null \
+			and _player.aboard == null:
+		var i: int = 7 if now[0] == "reel" else now[1]
+		var flip := Vector2(-1.0 if f.x < 0.0 else 1.0, 1.0)
+		var held: Vector2 = HANDS_DOWN[i] if f.x == 0.0 else HANDS_SIDE[i] * flip
+		var along: Vector2 = ROD_DOWN[i] if f.x == 0.0 else ROD_SIDE[i] * flip
+		return [held, held + along]
+	var at := Vector2(7.0 if f.x == 0.0 else f.x * 6.0, -12.0)
+	return [at, at + Vector2(6.0 if f.x == 0.0 else f.x * 12.0, -14.0 + f.y * 4.0)]
+
+
+func _rod_hand() -> Vector2:
+	return _rod_line()[0]
 
 
 func _rod_tip() -> Vector2:
-	var f := _player.facing
-	return _rod_hand() + Vector2(6.0 if f.x == 0.0 else f.x * 12.0, -14.0 + f.y * 4.0)
+	return _rod_line()[1]
 
 
 func _bobber_pos() -> Vector2:

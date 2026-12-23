@@ -176,6 +176,12 @@
     {"name": "prop_void_tree", "path": "buildings/prop_void_tree.png", "size": [48, 64], "frames": 1, "phase": 4, "id": "a87f4752-ab25-4ddd-bd22-668728882dd2"},
     {"name": "prop_obelisk", "path": "buildings/prop_obelisk.png", "size": [48, 64], "frames": 1, "phase": 4, "id": "f9671f07-a0aa-4f70-8399-e31540065135"},
     {"name": "building_sign_sale", "path": "buildings/building_sign_sale.png", "size": [40, 32], "frames": 1, "phase": 3, "id": "67461fc2-e6e0-429d-aac3-40c31eccc8c9"},
-    {"name": "building_sign_gem", "path": "buildings/building_sign_gem.png", "size": [40, 32], "frames": 1, "phase": 3, "id": "f0a8c6ac-85dd-4804-9c3a-0729ac8b2ec7"}
+    {"name": "building_sign_gem", "path": "buildings/building_sign_gem.png", "size": [40, 32], "frames": 1, "phase": 3, "id": "f0a8c6ac-85dd-4804-9c3a-0729ac8b2ec7"},
+    {"name": "player_default_cast_down", "path": "characters/player_default_cast_down.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "c9fbf349-a878-4ec8-b9d7-f103af35a096"},
+    {"name": "player_default_reel_down", "path": "characters/player_default_reel_down.png", "size": [40, 40], "frames": 6, "phase": 1, "id": "a17bad65-2cc1-4721-8e44-377582d5f723"},
+    {"name": "player_default_cast_right", "path": "characters/player_default_cast_right.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "3a5f0206-c877-4721-8556-f1ea4a8704a4"},
+    {"name": "player_default_cast_left", "path": "characters/player_default_cast_left.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "3a5f0206-c877-4721-8556-f1ea4a8704a4"},
+    {"name": "player_default_reel_right", "path": "characters/player_default_reel_right.png", "size": [40, 40], "frames": 4, "phase": 1, "id": "9f800f29-8333-43c9-a662-6736d40b17cb"},
+    {"name": "player_default_reel_left", "path": "characters/player_default_reel_left.png", "size": [40, 40], "frames": 4, "phase": 1, "id": "9f800f29-8333-43c9-a662-6736d40b17cb"}
   ]
 }
