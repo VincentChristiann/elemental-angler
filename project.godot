@@ -45,6 +45,10 @@ texture={
 "process/fix_alpha_border": true
 }
 
+[gui]
+
+theme/custom_font="res://assets/fonts/pixel.tres"
+
 [input]
 
 move_left={

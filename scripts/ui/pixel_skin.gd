@@ -40,24 +40,43 @@ static func box(fill: Color, light: Color, dark: Color, thick := 1, pad := Vecto
 	return sb
 
 
-static func theme() -> Theme:
+## The theme for every menu. Greyed buttons are unavailable ones; mark the
+## selected tab or option with `chosen`.
+static func theme(font_size := 9) -> Theme:
 	var t := Theme.new()
-	var font := FontVariation.new()
-	font.base_font = load("res://assets/fonts/PixelifySans.ttf")
-	# Its "fi" ligature is unreadable this small ("Outfit" looks like "OutAt").
-	var ts := TextServerManager.get_primary_interface()
-	font.opentype_features = {ts.name_to_tag("liga"): 0, ts.name_to_tag("clig"): 0}
-	t.default_font = font
-	t.default_font_size = 9
-	t.set_stylebox("panel", "PanelContainer", box(PANEL, WOOD_LIGHT, WOOD, 3, Vector2(9, 7)))
-	t.set_stylebox("normal", "Button", box(BUTTON, BUTTON_LIGHT, BUTTON_DARK))
-	t.set_stylebox("hover", "Button", box(BUTTON_LIGHT, Color("#8290c8"), BUTTON))
-	t.set_stylebox("pressed", "Button", box(BUTTON_DARK, BUTTON_DARK, BUTTON_LIGHT))
-	# The chosen option is shown disabled: sunk in and framed in gold.
-	t.set_stylebox("disabled", "Button", box(Color("#5e4a24"), GOLD, GOLD))
+	t.default_font_size = font_size
+	t.set_stylebox("panel", "PanelContainer", box(PANEL, WOOD_LIGHT, WOOD, 3, Vector2(6, 6)))
+	var normal := box(BUTTON, BUTTON_LIGHT, BUTTON_DARK)
+	var hover := box(BUTTON_LIGHT, Color("#8290c8"), BUTTON)
+	var pressed := box(BUTTON_DARK, BUTTON_DARK, BUTTON_LIGHT)
+	var off := box(Color("#2b2d44"), Color("#3a3c56"), Color("#222338"))
 	var focus := box(Color(0, 0, 0, 0), GOLD, GOLD)
-	t.set_stylebox("focus", "Button", focus)
-	t.set_color("font_disabled_color", "Button", Color.WHITE)
+	for type in ["Button", "OptionButton"]:
+		t.set_stylebox("normal", type, normal)
+		t.set_stylebox("hover", type, hover)
+		t.set_stylebox("pressed", type, pressed)
+		t.set_stylebox("disabled", type, off)
+		t.set_stylebox("focus", type, focus)
+		t.set_color("font_disabled_color", type, Color("#8a8fa8"))
 	t.set_stylebox("normal", "LineEdit", box(INK, BUTTON_DARK, BUTTON_LIGHT))
 	t.set_stylebox("focus", "LineEdit", focus)
+	t.set_stylebox("panel", "ItemList", box(Color("#181a30"), BUTTON_DARK, BUTTON_LIGHT, 1, Vector2(3, 3)))
+	t.set_stylebox("focus", "ItemList", focus)
+	t.set_stylebox("selected", "ItemList", box(BUTTON, BUTTON_LIGHT, BUTTON_DARK))
+	t.set_stylebox("selected_focus", "ItemList", box(BUTTON, GOLD, GOLD))
+	t.set_stylebox("panel", "PopupMenu", box(PANEL, WOOD_LIGHT, WOOD, 2, Vector2(4, 4)))
+	t.set_stylebox("hover", "PopupMenu", box(BUTTON, BUTTON_LIGHT, BUTTON_DARK))
+	t.set_stylebox("background", "ProgressBar", box(INK, BUTTON_DARK, BUTTON_LIGHT, 1, Vector2.ZERO))
+	t.set_stylebox("fill", "ProgressBar", box(GOLD, Color("#fff0a0"), WOOD_LIGHT, 1, Vector2.ZERO))
+	for bar in ["VScrollBar", "HScrollBar"]:
+		t.set_stylebox("scroll", bar, box(INK, BUTTON_DARK, BUTTON_DARK, 1, Vector2(1, 1)))
+		t.set_stylebox("grabber", bar, box(WOOD, WOOD_LIGHT, WOOD, 1, Vector2.ZERO))
+		t.set_stylebox("grabber_highlight", bar, box(WOOD_LIGHT, WOOD_LIGHT, WOOD, 1, Vector2.ZERO))
+		t.set_stylebox("grabber_pressed", bar, box(WOOD_LIGHT, WOOD_LIGHT, WOOD, 1, Vector2.ZERO))
 	return t
+
+
+## Shows a button that is disabled because it is selected: sunk in, framed gold.
+static func chosen(b: Button) -> void:
+	b.add_theme_stylebox_override("disabled", box(Color("#5e4a24"), GOLD, GOLD))
+	b.add_theme_color_override("font_disabled_color", Color.WHITE)

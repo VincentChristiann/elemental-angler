@@ -37,12 +37,7 @@ func _ready() -> void:
 	size = Vector2(320, 30)
 	position = Vector2(80, 196)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.09, 0.18, 0.88)
-	sb.border_color = Color("#f5d93a")
-	sb.set_border_width_all(1)
-	sb.set_content_margin_all(5)
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", PixelSkin.box(PixelSkin.PANEL, Color("#f5d93a"), Color("#f5d93a"), 2, Vector2(5, 5)))
 	_label = Label.new()
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_label.custom_minimum_size = Vector2(308, 0)

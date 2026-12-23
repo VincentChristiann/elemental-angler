@@ -13,12 +13,6 @@ func _ready() -> void:
 	size = Vector2(400, 230)
 	position = Vector2(40, 20)
 	clip_contents = true
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#14162b")
-	sb.border_color = Color("#3a4470")
-	sb.set_border_width_all(1)
-	sb.set_content_margin_all(8)
-	add_theme_stylebox_override("panel", sb)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
 	add_child(col)

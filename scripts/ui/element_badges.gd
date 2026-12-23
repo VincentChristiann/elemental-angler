@@ -8,6 +8,8 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	if GameState.modal_open:
+		return  # not on top of menus
 	var font := ThemeDB.fallback_font
 	var x := 476.0
 	var rod_el := GameState.effective_rod_element()

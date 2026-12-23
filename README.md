@@ -224,8 +224,9 @@ boat rows faster. Saving while aboard brings you back to the dock.
 New games start on the character screen. Skin, hair colour, outfit and hat
 colour recolour the player sprite (`SpriteLook`), and "no hat" trims it to a
 head of hair. There is one drawing, so body type, hair style and hat shape do
-not change it yet. The screen uses the pixel theme in `PixelSkin` with the
-Pixelify Sans font (SIL Open Font License, `assets/fonts/OFL.txt`).
+not change it yet. All menus use the pixel theme in `PixelSkin`; all text uses
+Pixelify Sans (SIL Open Font License, `assets/fonts/OFL.txt`) with its "2" and
+"5" redrawn for small sizes (`tools/art/fix_font_digits.py`).
 
 ## Storehouse
 

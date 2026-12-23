@@ -165,6 +165,7 @@ func _small(text: String, width: int) -> Label:
 
 func _button(text: String, cb: Callable) -> Button:
 	var b := Button.new()
+	PixelSkin.chosen(b)  # the creator only disables the selected option
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
 	b.add_theme_font_size_override("font_size", 8)

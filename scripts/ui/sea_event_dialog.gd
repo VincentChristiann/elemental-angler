@@ -14,12 +14,7 @@ func _ready() -> void:
 	visible = false
 	custom_minimum_size = Vector2(300, 120)
 	position = Vector2(90, 70)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#14162b")
-	sb.border_color = Color("#f5d93a")
-	sb.set_border_width_all(1)
-	sb.set_content_margin_all(8)
-	add_theme_stylebox_override("panel", sb)
+	add_theme_stylebox_override("panel", PixelSkin.box(PixelSkin.PANEL, Color("#f5d93a"), Color("#f5d93a"), 2, Vector2(8, 8)))
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 4)
 	add_child(col)

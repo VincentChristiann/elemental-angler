@@ -80,12 +80,6 @@ func _ready() -> void:
 	size = Vector2(456, 246)
 	position = Vector2(12, 12)
 	clip_contents = true
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color("#14162b")
-	sb.border_color = Color("#3a4470")
-	sb.set_border_width_all(1)
-	sb.set_content_margin_all(6)
-	add_theme_stylebox_override("panel", sb)
 	var root := VBoxContainer.new()
 	add_child(root)
 	_build_tabs(root)
@@ -212,6 +206,7 @@ func _build_tabs(root: Control) -> void:
 	for tb in _tabs.get_children():
 		if tb is Button:
 			(tb as Button).add_theme_font_size_override("font_size", 8)
+			PixelSkin.chosen(tb as Button)
 	var hint := Label.new()
 	hint.text = "   [Esc] close"
 	hint.add_theme_color_override("font_color", Color("#9aa0c0"))

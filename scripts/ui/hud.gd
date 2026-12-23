@@ -421,15 +421,8 @@ func _label(pos: Vector2) -> Label:
 
 
 func _make_theme() -> Theme:
-	var t := Theme.new()
-	t.default_font_size = 10
+	var t := PixelSkin.theme(10)
 	t.set_color("font_color", "Label", Color("#f4f4f8"))
-	t.set_color("font_outline_color", "Label", Color("#1b1b2f"))
+	t.set_color("font_outline_color", "Label", PixelSkin.INK)
 	t.set_constant("outline_size", "Label", 3)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.08, 0.09, 0.17, 0.98)
-	sb.border_color = Color("#3a4470")
-	sb.set_border_width_all(1)
-	sb.set_content_margin_all(6)
-	t.set_stylebox("panel", "PanelContainer", sb)
 	return t
