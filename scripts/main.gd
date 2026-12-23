@@ -181,6 +181,7 @@ func enter(kind: StringName, place: Node) -> void:
 	player.indoors = _interior
 	player.global_position = Interior.ORIGIN + Interior.ENTRY
 	player.facing = Vector2.UP
+	player.camera.zoom = Vector2.ONE * Interior.ZOOM
 	player.set_camera_limits(Rect2(Interior.ORIGIN, Interior.SIZE))
 	player.snap_camera()
 	await _fade_to(0.0)
@@ -196,6 +197,7 @@ func leave() -> void:
 	_interior.queue_free()
 	_interior = null
 	player.indoors = null
+	player.camera.zoom = Vector2.ONE
 	player.global_position = player.outside_position
 	player.facing = Vector2.DOWN
 	for n in _region_nodes:

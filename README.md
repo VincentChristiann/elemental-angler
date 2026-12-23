@@ -223,7 +223,7 @@ boat rows faster. Saving while aboard brings you back to the dock.
 
 Press **F** at your shop or at the storehouse to walk in. Each section has its
 own station in the room; walk up and press **F**. Leave by walking out of the
-door. Rooms are lamp-lit: no night tint or weather inside, and no casting.
+door. The camera zooms in 1.5x inside. Rooms are lamp-lit: no night tint or weather inside, and no casting.
 
 - **Your shop:** auction stage, fish tank, market board, workbench,
   auctioneer's desk and builder's table (tank and building upgrades).

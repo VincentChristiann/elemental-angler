@@ -254,7 +254,7 @@ func _ready() -> void:
 	keep.close()
 	await _shot("37_storehouse_room")
 	# Walking out of the door leaves.
-	player.global_position = Interior.ORIGIN + Vector2(240, 226)
+	player.global_position = Interior.ORIGIN + Vector2(160, 160)
 	Input.action_press("move_down")
 	await _frames(60)
 	Input.action_release("move_down")

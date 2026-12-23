@@ -1,6 +1,6 @@
 class_name Interior
 extends Node2D
-## A one-screen room you walk around in: your shop, the storehouse or the
+## A one-screen room (seen at ZOOM, so it is small and close) you walk around in: your shop, the storehouse or the
 ## market boat. Every section has its own station; walk up and press [F].
 ## Leave by walking out of the door.
 
@@ -8,35 +8,36 @@ signal exit_requested
 
 ## Far below any island map, so nothing outdoors is ever in reach.
 const ORIGIN := Vector2(0, 4000)
-const SIZE := Vector2(480, 270)
-const ENTRY := Vector2(240, 222)
+const ZOOM := 1.5
+const SIZE := Vector2(480, 270) / ZOOM
+const ENTRY := Vector2(160, 154)
 ## Where you can walk.
-const FLOOR := Rect2(16, 94, 448, 138)
-const DOOR := Rect2(218, 232, 44, 12)
-const BACK := 122.0   # base line of the stations along the back wall
-const FRONT := 190.0  # base line of the stations out on the floor
+const FLOOR := Rect2(10, 86, 300, 78)
+const DOOR := Rect2(138, 164, 44, 8)
+const BACK := 100.0   # base line of the stations along the back wall
+const FRONT := 146.0  # base line of the stations out on the floor
 
 ## [furniture, sign, feet position, what it opens, keeper sprite]
 const LAYOUT := {
 	&"shop": [
-		["stage", "Auction stage", Vector2(78, BACK), &"auction", ""],
-		["tank", "Fish tank", Vector2(186, BACK), &"tank", ""],
-		["board", "Market board", Vector2(294, BACK), &"market", ""],
-		["bench", "Workbench", Vector2(402, BACK), &"workbench", ""],
-		["desk", "Auctioneer", Vector2(120, FRONT), &"auctioneer", ""],
-		["table", "Builder", Vector2(360, FRONT), &"builder", ""],
+		["stage", "Auction stage", Vector2(46, BACK), &"auction", ""],
+		["tank", "Fish tank", Vector2(122, BACK), &"tank", ""],
+		["board", "Market board", Vector2(198, BACK), &"market", ""],
+		["bench", "Workbench", Vector2(274, BACK), &"workbench", ""],
+		["desk", "Auctioneer", Vector2(84, FRONT), &"auctioneer", ""],
+		["table", "Builder", Vector2(236, FRONT), &"builder", ""],
 	],
 	&"storehouse": [
-		["rack", "Rods & tackle", Vector2(84, BACK), 2, ""],
-		["trophies", "Fish board", Vector2(240, BACK), 0, ""],
-		["chest", "Vault", Vector2(396, BACK), 3, ""],
-		["tank", "Fish tank", Vector2(120, FRONT), 1, ""],
+		["rack", "Rods & tackle", Vector2(60, BACK), 2, ""],
+		["trophies", "Fish board", Vector2(160, BACK), 0, ""],
+		["chest", "Vault", Vector2(260, BACK), 3, ""],
+		["tank", "Fish tank", Vector2(84, FRONT), 1, ""],
 	],
 	&"market": [
-		["stall", "Rod maker", Vector2(78, BACK), &"rods", "auctioneer_journeyman"],
-		["stall", "Bait seller", Vector2(186, BACK), &"bait", "bidder_aquarium_owner"],
-		["stall", "Outfitter", Vector2(294, BACK), &"gear", "auctioneer_apprentice"],
-		["stall", "Boatwright", Vector2(402, BACK), &"boats", "npc_marlow"],
+		["stall", "Rod maker", Vector2(46, BACK), &"rods", "auctioneer_journeyman"],
+		["stall", "Bait seller", Vector2(122, BACK), &"bait", "bidder_aquarium_owner"],
+		["stall", "Outfitter", Vector2(198, BACK), &"gear", "auctioneer_apprentice"],
+		["stall", "Boatwright", Vector2(274, BACK), &"boats", "npc_marlow"],
 	],
 }
 
@@ -61,7 +62,7 @@ func _ready() -> void:
 		station.room = self
 		add_child(station)
 	if kind != &"market":
-		for x: float in [40.0, 440.0]:
+		for x: float in [30.0, SIZE.x - 30.0]:
 			var crates := Sprite2D.new()
 			crates.texture = Art.texture("furniture_crates")
 			if crates.texture == null:
@@ -103,34 +104,35 @@ func _draw_room(ci: CanvasItem) -> void:
 	# Behind the walls: open water around the boat, darkness around a house.
 	ci.draw_rect(Rect2(Vector2.ZERO, SIZE), Color("#2f6fd6") if deck else Color("#14142a"))
 	if deck:
-		for i in 60:
-			ci.draw_rect(Rect2((i * 97) % 470, (i * 53) % 262, 6, 1), Color("#5a9cf0"))
+		for i in 40:
+			ci.draw_rect(Rect2((i * 97) % 312, (i * 53) % 176, 6, 1), Color("#5a9cf0"))
 	var wood: Color = {&"shop": Color("#a8743c"), &"storehouse": Color("#7d5a3c"), &"market": Color("#b98a52")}[kind]
-	var area := Rect2(8, 30, 464, 210)
+	var area := Rect2(6, 20, SIZE.x - 12, DOOR.end.y - 20)
 	ci.draw_rect(area, wood)
 	for y in range(int(area.position.y), int(area.end.y), 12):  # floorboards
 		ci.draw_rect(Rect2(area.position.x, y, area.size.x, 1), wood.darkened(0.25))
 		for x in range(int(area.position.x) + (y * 7) % 60, int(area.end.x), 60):
 			ci.draw_rect(Rect2(x, y, 1, 12), wood.darkened(0.25))
 	if deck:  # a railing instead of walls
-		ci.draw_rect(Rect2(8, 74, 464, 4), Color("#6b4423"))
-		for x in range(12, 472, 24):
-			ci.draw_rect(Rect2(x, 68, 4, 14), Color("#8a5a32"))
+		ci.draw_rect(Rect2(6, 78, area.size.x, 4), Color("#6b4423"))
+		for x in range(10, int(area.end.x), 24):
+			ci.draw_rect(Rect2(x, 72, 4, 14), Color("#8a5a32"))
 	else:
 		var plaster: Color = Color("#d9b37a") if kind == &"shop" else Color("#8f8f9e")
-		ci.draw_rect(Rect2(8, 30, 464, 50), plaster)
-		ci.draw_rect(Rect2(8, 76, 464, 4), plaster.darkened(0.45))
-		for x in [132, 348]:  # windows
-			ci.draw_rect(Rect2(x - 13, 38, 26, 18), Color("#8fe3f0"))
-			ci.draw_rect(Rect2(x - 13, 38, 26, 18), ink, false, 2.0)
-			ci.draw_rect(Rect2(x - 1, 38, 2, 18), ink)
-	ci.draw_rect(Rect2(8, 232, 210, 8), Color("#6b4423"))
-	ci.draw_rect(Rect2(262, 232, 210, 8), Color("#6b4423"))
+		ci.draw_rect(Rect2(6, 20, area.size.x, 62), plaster)
+		ci.draw_rect(Rect2(6, 82, area.size.x, 4), plaster.darkened(0.45))
+		for x: int in [84, 236]:  # windows
+			ci.draw_rect(Rect2(x - 10, 23, 20, 11), Color("#8fe3f0"))
+			ci.draw_rect(Rect2(x - 10, 23, 20, 11), ink, false, 1.0)
+			ci.draw_rect(Rect2(x, 23, 1, 11), ink)
+	ci.draw_rect(Rect2(6, FLOOR.end.y, DOOR.position.x - 6, DOOR.size.y), Color("#6b4423"))
+	ci.draw_rect(Rect2(DOOR.end.x, FLOOR.end.y, area.end.x - DOOR.end.x, DOOR.size.y), Color("#6b4423"))
 	ci.draw_rect(area, ink, false, 2.0)
-	ci.draw_rect(Rect2(DOOR.position.x + 4, 214, 36, 20), Color("#8a2f2f"))  # door mat
-	ci.draw_rect(Rect2(DOOR.position.x + 4, 214, 36, 20), Color("#f5d93a"), false, 1.0)
+	var mat := Rect2(DOOR.position.x + 4, FLOOR.end.y - 14, 36, 16)
+	ci.draw_rect(mat, Color("#8a2f2f"))  # door mat
+	ci.draw_rect(mat, Color("#f5d93a"), false, 1.0)
 	var font := ThemeDB.fallback_font
-	ci.draw_string(font, Vector2(229, 227), "EXIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#f4f4f8"))
+	ci.draw_string(font, Vector2(mat.position.x + 7, mat.position.y + 11), "EXIT", HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#f4f4f8"))
 
 
 ## One piece of furniture you can use. Origin is where its feet meet the floor.
@@ -289,7 +291,7 @@ class Station extends Node2D:
 		var font := ThemeDB.fallback_font
 		var width := font.get_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8).x
 		var y := -72.0 if furniture == "stall" else -58.0
-		if position.y > Interior.BACK and furniture != "stall":
-			y = -46.0
+		if position.y > Interior.BACK:
+			y = 10.0  # out on the floor: underneath, clear of the back row
 		draw_string_outline(font, Vector2(-width / 2.0, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, 3, Color("#1b1b2f"))
 		draw_string(font, Vector2(-width / 2.0, y), title, HORIZONTAL_ALIGNMENT_LEFT, -1, 8, Color("#f4f4f8"))
