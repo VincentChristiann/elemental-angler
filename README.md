@@ -209,7 +209,7 @@ yet. Tanks, furniture and auction buttons are still placeholders.
 Every species has a portrait (`fish_<id>_portrait`), shown in the catch popup,
 catch list, collection and auction fish list; variants recolour it. The equipped
 rod, the bobber and the bite hook are drawn while fishing, and rods and baits
-have icons in the shop. Swim animations are not made.
+have icons in the shop. The swimming wave is drawn in code (`FxAnim`).
 
 ## Boating
 
@@ -254,7 +254,8 @@ and a tally of coins, gems, essence and materials.
 
 Each island has fish (that region's species) and sea animals in the water, small
 and medium animals on land, and birds, bats and insects overhead; some only come
-out at night. They are decoration: you can't catch or collide with them. The
+out at night. Fish swim just under the surface and now and then leap out with a
+splash. All of these are decoration: you can't catch or collide with them. The
 rosters are in `scripts/world/wildlife.gd`.
 
 ## Sea and storms
