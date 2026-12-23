@@ -114,7 +114,7 @@ func validate() -> PackedStringArray:
 		if not FileAccess.file_exists(_full_path(sprite)):
 			problems.append("%s: file not found (%s)" % [sprite, _full_path(sprite)])
 			continue
-		var img := Image.load_from_file(_full_path(sprite))
+		var img := Image.load_from_file(ProjectSettings.globalize_path(_full_path(sprite)))
 		if img == null:
 			problems.append("%s: not a readable image" % sprite)
 		elif s.size() == 2 and (img.get_width() != int(s[0]) * frames or img.get_height() != int(s[1])):

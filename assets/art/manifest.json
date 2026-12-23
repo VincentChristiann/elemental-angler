@@ -1,5 +1,10 @@
 {
-	"version": 1,
-	"note": "One entry per generated sprite. path is relative to assets/art/. size is ONE frame in pixels; animations are a single horizontal strip (frames left to right). id is the SpriteCook asset id, kept so the asset can be edited or recoloured later without regenerating.",
-	"assets": []
+  "version": 1,
+  "note": "Real sprites. One entry per sprite; see README, Sprite pipeline.",
+  "assets": [
+    {"name": "boat_rowboat_down", "path": "boats/boat_rowboat_down.png", "size": [32, 32], "frames": 2, "phase": 4, "id": "blender:tools/art/rowboat.py"},
+    {"name": "boat_rowboat_up", "path": "boats/boat_rowboat_up.png", "size": [32, 32], "frames": 2, "phase": 4, "id": "blender:tools/art/rowboat.py"},
+    {"name": "boat_rowboat_left", "path": "boats/boat_rowboat_left.png", "size": [32, 32], "frames": 2, "phase": 4, "id": "blender:tools/art/rowboat.py"},
+    {"name": "boat_rowboat_right", "path": "boats/boat_rowboat_right.png", "size": [32, 32], "frames": 2, "phase": 4, "id": "blender:tools/art/rowboat.py"}
+  ]
 }

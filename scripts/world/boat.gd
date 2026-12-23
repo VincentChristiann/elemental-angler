@@ -31,6 +31,11 @@ func _process(_delta: float) -> void:
 
 
 func _draw() -> void:
+	if GameState.boat.tier == 0:
+		var sprite := Art.frame("boat_rowboat_right", int(Time.get_ticks_msec() / 500))
+		if sprite != null:
+			draw_texture(sprite, -sprite.get_size() / 2.0)  # the bob is in the frames
+			return
 	var bob := sin(Time.get_ticks_msec() / 400.0) * 1.0
 	var outline := Color("#1b1b2f")
 	var hull := Color("#a8743c")

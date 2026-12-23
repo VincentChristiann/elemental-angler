@@ -194,6 +194,20 @@ exists the game keeps drawing its code-drawn placeholder.
 - `Art.validate()` checks names, categories, folders, the 8 px grid and that each image is
   exactly `frames x size` wide; `tests/art_test.tscn` runs it on the real manifest.
 
+### Blender sprites
+
+Hard-surface art (boats first) is modelled and rendered by scripts in `tools/art/`,
+which cost no SpriteCook credits. They need a Python with the `bpy` and `pillow`
+packages (`pip install bpy pillow`; `bpy` requires a matching Python version):
+
+```bash
+python tools/art/rowboat.py
+```
+
+`tools/art/pixelize.py` holds the shared 32-colour palette and navy outline. The
+palette is a first proposal. In the manifest these sprites use `blender:<script>`
+as their `id`. Only the moored Rowboat is wired in so far (F10 shows it).
+
 ## Placeholder art
 
 All visuals are drawn in code (generated tileset, drawn player and fish
