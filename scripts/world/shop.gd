@@ -2,7 +2,7 @@ class_name Shop
 extends Node2D
 ## A shop plot. Unbuilt: a "for sale" sign. Built: a 48x48 placeholder building
 ## with a stage. Origin is the bottom centre of the building footprint.
-## Interact with [F] to buy it, then to open the auction menu.
+## Interact with [F] to buy it, then to walk in.
 
 @export var region_id: StringName = &"coral_isles"
 ## Plot number in the region: 0-1 cost Fish Coins, 2-3 cost Gems.
@@ -44,13 +44,13 @@ func bidder_slots() -> int:
 
 func prompt_text() -> String:
 	if is_built():
-		return "Open shop"
+		return "Enter your shop"
 	return "Build shop %d (%s)" % [slot + 1, GameState.shop_price_text(region_id, slot)]
 
 
 func interact(_player: Node) -> void:
 	if is_built():
-		GameState.shop_opened.emit(self)
+		GameState.interior_requested.emit(&"shop", self)
 	else:
 		GameState.buy_shop(region_id, slot)
 

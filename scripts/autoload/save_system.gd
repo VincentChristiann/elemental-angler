@@ -139,9 +139,10 @@ func save_game() -> bool:
 		"catch_counts": GameState.catch_counts,
 		"essence": essence,
 	}
-	var player := get_tree().get_first_node_in_group("player") as Node2D
+	var player := get_tree().get_first_node_in_group("player") as Player
 	if player != null:
-		data["player_pos"] = [player.global_position.x, player.global_position.y]
+		var at := player.save_position()
+		data["player_pos"] = [at.x, at.y]
 
 	# Write to a temp file then rename, so a crash can't leave a half-written save.
 	var tmp := save_path + ".tmp"

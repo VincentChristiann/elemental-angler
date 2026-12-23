@@ -6,17 +6,17 @@ const TIPS := {
 	"cast": ["Fishing", "Hold Space (or A) to charge a cast and release to throw. Rarer fish live in deeper water."],
 	"reel": ["Reeling", "Hold to raise tension, release to lower it. Keep the marker inside the coloured zone. Too high snaps the line, too low lets the fish go."],
 	"tank": ["Tanks and freshness", "Fish go stale while carried. Shop tanks keep them fresher; better tanks lose almost nothing."],
-	"shop": ["Shops", "Press F at a shop. The Market tab shows demand and prices; List fish for the auction stage."],
+	"shop": ["Shops", "Press F to walk into your shop. The market board shows prices; the auction stage sells your fish. Buy rods, bait, gear and boats on the market boat by the dock."],
 	"auction": ["Auctions", "Bidders raise their offers each round. Press 1, 2 or 3 to hype. A reserve price stops a sale below it."],
 	"bait": ["Bait", "Press B to pick bait. Element baits pull fish of that element; rare bait raises the rarity of the next bite."],
 	"elements": ["Elements", "Strong matchups speed the reel; weak ones slow it. Catches give essence you can spend on powers (T)."],
 	"boat": ["Boats and fuel", "Sail from the dock with the boat menu. Trips burn fuel; refuel before you set out or pay a tow fee."],
 	"skills": ["Skills", "Press K. Levels give skill points to spend in five trees."],
 	"journal": ["Quests", "Press J for the story, Captain Marlow's contests and side quests."],
-	"craft": ["Crafting", "The Workbench tab turns materials into crystals, lures and gear. Try mixing to discover recipes."],
-	"care": ["Fish care", "Feed fish in the shop tank and keep elements apart to limit stress."],
+	"craft": ["Crafting", "The workbench in your shop turns materials into crystals, lures and gear. Try mixing to discover recipes."],
+	"care": ["Fish care", "Feed fish at the tank in your shop and keep elements apart to limit stress."],
 	"season": ["Seasons and weather", "Each season lifts some fish and bidders. The forecast shows the next six hours."],
-	"hire": ["Hiring", "Hire an auctioneer in the Staff tab to run auctions while you fish."],
+	"hire": ["Hiring", "Hire an auctioneer at the desk inside your shop to run auctions while you fish."],
 }
 
 var _col: VBoxContainer

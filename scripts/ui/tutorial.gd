@@ -12,9 +12,9 @@ const STEPS: Array[String] = [
 	"Nice catch! Fish go stale while carried, so keep them in a tank and sell soon. Press [Tab] to see your catch and its essence.",
 	"Walk to the FOR SALE sign and press [F] to build your shop (300 Fish Coins). Shops are where you sell.",
 	"Press [F] at your shop, pick a fish and start an auction. Use [1] [2] [3] to hype the bidders.",
-	"Spend Fish Coins on bait (the shop's Supplies tab, [B] picks it) and save 400 for a Bamboo Rod in the Upgrades tab.",
+	"Spend Fish Coins on bait (from the market boat by the dock, [B] picks it) and save 400 for the rod maker's Bamboo Rod.",
 	"Fish with an element give essence. Open [T] to spend it on powers; strong element matchups speed up the reel.",
-	"Hire an Apprentice auctioneer in the shop's Staff tab so fish sell while you fish.",
+	"Hire an Apprentice auctioneer at the desk inside your shop so fish sell while you fish.",
 	"That's the first hour! [M] opens the world map and [J] your journal. Board your boat with [F], row out, then press [F] again to sail to new waters.",
 ]
 
@@ -72,7 +72,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	var step := GameState.tutorial_step
-	visible = step >= 0 and not GameState.modal_open
+	# Not indoors, where it would sit over the door.
+	visible = step >= 0 and not GameState.modal_open and (_player == null or _player.indoors == null)
 	if step < 0 or _player == null:
 		return
 	if _start_pos == Vector2.INF:

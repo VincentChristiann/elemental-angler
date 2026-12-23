@@ -1,24 +1,28 @@
 class_name ShopMenu
 extends PanelContainer
-## Shop screen. Tabs: Auction (pick a fish, set opening price and reserve, move
-## it to the shop tank) and Upgrades (rods and boats). Starting an auction
-## switches to the live AUCTION view and then the RESULT view.
+## Everything you do at a counter. Inside your building each station opens one
+## section (auction stage, tank, workbench...), and the stalls on the market
+## boat sell rods, bait, gear and boats. Starting an auction switches to the
+## live AUCTION view and then the RESULT view.
 
+const TITLES := {
+	&"auction": "Auction stage", &"tank": "Fish tank", &"workbench": "Workbench", &"market": "Market board",
+	&"auctioneer": "Auctioneer's desk", &"builder": "Builder's table",
+	&"rods": "Rod maker", &"bait": "Bait seller", &"gear": "Outfitter", &"boats": "Boatwright",
+}
+
+## Which section is open (a key of TITLES).
+var view: StringName = &"auction"
 var _shop: Shop
 var _mgr: AuctionManager
 var _crowd := 0
 var _records: Array[CatchRecord] = []
 var _selected: CatchRecord
 
-# Tabs + Upgrades view
-var _tabs: HBoxContainer
-var _tab_auction: Button
-var _tab_upgrades: Button
+# Header + Upgrades view
+var _header: HBoxContainer
+var _heading: Label
 var _upgrades_view: VBoxContainer
-var _tab_staff: Button
-var _tab_supplies: Button
-var _tab_market: Button
-var _tab_craft: Button
 var _craft_view: VBoxContainer
 var _craft_rows: VBoxContainer
 var _craft_status: Label
@@ -82,7 +86,7 @@ func _ready() -> void:
 	clip_contents = true
 	var root := VBoxContainer.new()
 	add_child(root)
-	_build_tabs(root)
+	_build_header(root)
 	_build_list_view(root)
 	_build_upgrades_view(root)
 	_build_staff_view(root)
@@ -110,13 +114,38 @@ func _ready() -> void:
 
 # --- Open / close ------------------------------------------------------------
 
-func open(shop: Shop) -> void:
+## A station inside your building.
+func open_view(shop: Shop, section: StringName) -> void:
 	_shop = shop
+	_open(section)
+
+
+## A stall on the market boat (no building involved).
+func open_stall(section: StringName) -> void:
+	_shop = null
+	_open(section)
+
+
+func _open(section: StringName) -> void:
+	view = section
+	_heading.text = TITLES[section]
 	GameState.modal_open = true
 	visible = true
-	_show_view(_list_view)
-	_selected = null
-	_refresh()
+	match section:
+		&"auction":
+			_show_view(_list_view)
+			_selected = null
+			_refresh()
+		&"workbench":
+			_show_view(_craft_view)
+		&"market":
+			_show_view(_market_view)
+		&"auctioneer":
+			_show_view(_staff_view)
+		&"tank", &"bait":
+			_show_view(_supplies_view)
+		_:
+			_show_view(_upgrades_view)
 
 
 func close() -> void:
@@ -144,22 +173,16 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _show_view(v: Control) -> void:
-	_tabs.visible = v == _list_view or v == _upgrades_view or v == _staff_view or v == _supplies_view or v == _market_view or v == _craft_view
-	_tab_craft.disabled = v == _craft_view
+	_header.visible = v != _auction_view and v != _result_view
 	_craft_view.visible = v == _craft_view
 	if v == _craft_view:
 		_refresh_craft()
-	_tab_market.disabled = v == _market_view
 	_market_view.visible = v == _market_view
 	if v == _market_view:
 		_refresh_market()
-	_tab_supplies.disabled = v == _supplies_view
 	_supplies_view.visible = v == _supplies_view
 	if v == _supplies_view:
 		_refresh_supplies()
-	_tab_auction.disabled = v == _list_view
-	_tab_upgrades.disabled = v == _upgrades_view
-	_tab_staff.disabled = v == _staff_view
 	if v == _upgrades_view:
 		_refresh_upgrades()
 	if v == _staff_view:
@@ -172,45 +195,21 @@ func _show_view(v: Control) -> void:
 	Audio.set_snoring(visible and _shop != null and v != _auction_view and Auctioneers.status(_shop.state()) == &"sleeping")
 
 
-# --- Tabs + upgrades ---------------------------------------------------------
+# --- Header --------------------------------------------------------------------
 
-func _build_tabs(root: Control) -> void:
-	_tabs = HBoxContainer.new()
-	root.add_child(_tabs)
-	_tab_auction = Button.new()
-	_tab_auction.text = "Auction"
-	_tab_auction.pressed.connect(func() -> void:
-		_show_view(_list_view)
-		_refresh())
-	_tabs.add_child(_tab_auction)
-	_tab_upgrades = Button.new()
-	_tab_upgrades.text = "Upgrades"
-	_tab_upgrades.pressed.connect(func() -> void: _show_view(_upgrades_view))
-	_tabs.add_child(_tab_upgrades)
-	_tab_supplies = Button.new()
-	_tab_supplies.text = "Supplies"
-	_tab_supplies.pressed.connect(func() -> void: _show_view(_supplies_view))
-	_tabs.add_child(_tab_supplies)
-	_tab_craft = Button.new()
-	_tab_craft.text = "Workbench"
-	_tab_craft.pressed.connect(func() -> void: _show_view(_craft_view))
-	_tabs.add_child(_tab_craft)
-	_tab_market = Button.new()
-	_tab_market.text = "Market"
-	_tab_market.pressed.connect(func() -> void: _show_view(_market_view))
-	_tabs.add_child(_tab_market)
-	_tab_staff = Button.new()
-	_tab_staff.text = "Auctioneer"
-	_tab_staff.pressed.connect(func() -> void: _show_view(_staff_view))
-	_tabs.add_child(_tab_staff)
-	for tb in _tabs.get_children():
-		if tb is Button:
-			(tb as Button).add_theme_font_size_override("font_size", 8)
-			PixelSkin.chosen(tb as Button)
-	var hint := Label.new()
-	hint.text = "   [Esc] close"
-	hint.add_theme_color_override("font_color", Color("#9aa0c0"))
-	_tabs.add_child(hint)
+func _build_header(root: Control) -> void:
+	_header = HBoxContainer.new()
+	_header.add_theme_constant_override("separation", 10)
+	root.add_child(_header)
+	_heading = Label.new()
+	_heading.add_theme_color_override("font_color", PixelSkin.GOLD)
+	_heading.custom_minimum_size = Vector2(340, 0)
+	_header.add_child(_heading)
+	var shut := Button.new()
+	shut.text = "Close [Esc]"
+	shut.add_theme_font_size_override("font_size", 8)
+	shut.pressed.connect(close)
+	_header.add_child(shut)
 
 
 func _build_supplies_view(root: Control) -> void:
@@ -226,32 +225,15 @@ func _build_supplies_view(root: Control) -> void:
 	scroll.add_child(_supplies_rows)
 
 
-## Bait for sale (one stack per type, up to 99, each stack takes a slot in the boat hold).
+## The bait seller's stock, or the fish tank in your building.
 func _refresh_supplies() -> void:
 	for c in _supplies_rows.get_children():
 		c.queue_free()
+	if view == &"tank":
+		_fill_tank()
+		return
 	_supplies_rows.add_child(_label("Coins: %d   Gems: %d   Hold: %d / %d slots   Equipped: %s" % [
 			GameState.gold, GameState.gems, GameState.cargo_used(), GameState.cargo_capacity(), GameState.bait_text()], Color("#f5d93a"), 8))
-	var fed := HBoxContainer.new()
-	_supplies_rows.add_child(fed)
-	var tank_fish := Inventory.records_in(_shop.key())
-	fed.add_child(_label("Fish care: %d fish in this tank, food stored %d (auctioneers use it)" % [tank_fish.size(), _shop.state().food], Color("#8fe3f0"), 8, 270))
-	var feed_btn := Button.new()
-	feed_btn.add_theme_font_size_override("font_size", 8)
-	feed_btn.text = "Feed all (%dg)" % (FishCare.FEED_COST * tank_fish.size())
-	feed_btn.disabled = tank_fish.is_empty() or GameState.gold < FishCare.FEED_COST
-	feed_btn.pressed.connect(func() -> void:
-		GameState.feed_tank(_shop.key())
-		_refresh_supplies())
-	fed.add_child(feed_btn)
-	var food_btn := Button.new()
-	food_btn.add_theme_font_size_override("font_size", 8)
-	food_btn.text = "+10 food (%dg)" % (FishCare.FEED_COST * 10)
-	food_btn.disabled = GameState.gold < FishCare.FEED_COST * 10
-	food_btn.pressed.connect(func() -> void:
-		GameState.buy_food(_shop.state(), 10)
-		_refresh_supplies())
-	fed.add_child(food_btn)
 	for b in GameState.baits:
 		if not b.buyable or not GameState.bait_for_sale(b.id):
 			continue
@@ -292,6 +274,60 @@ func _refresh_supplies() -> void:
 			GameState.attach_lure(i)
 			_refresh_supplies())
 		lrow.add_child(use)
+
+
+## Feed the tank and move fish between it and your hands.
+func _fill_tank() -> void:
+	var key := _shop.key()
+	var inside := Inventory.records_in(key)
+	_supplies_rows.add_child(_label("Tank %d/%d slots   Carried %d/%d   Coins %d" % [Inventory.tank_used(key),
+			Inventory.tank_capacity(key), Inventory.carried_count(), Inventory.carry_capacity, GameState.gold], Color("#f5d93a"), 8))
+	var fed := HBoxContainer.new()
+	_supplies_rows.add_child(fed)
+	fed.add_child(_label("Fish care: %d fish in this tank, food stored %d (auctioneers use it)" % [inside.size(), _shop.state().food], Color("#8fe3f0"), 8, 270))
+	var feed_btn := Button.new()
+	feed_btn.add_theme_font_size_override("font_size", 8)
+	feed_btn.text = "Feed all (%dg)" % (FishCare.FEED_COST * inside.size())
+	feed_btn.disabled = inside.is_empty() or GameState.gold < FishCare.FEED_COST
+	feed_btn.pressed.connect(func() -> void:
+		GameState.feed_tank(key)
+		_refresh_supplies())
+	fed.add_child(feed_btn)
+	var food_btn := Button.new()
+	food_btn.add_theme_font_size_override("font_size", 8)
+	food_btn.text = "+10 food (%dg)" % (FishCare.FEED_COST * 10)
+	food_btn.disabled = GameState.gold < FishCare.FEED_COST * 10
+	food_btn.pressed.connect(func() -> void:
+		GameState.buy_food(_shop.state(), 10)
+		_refresh_supplies())
+	fed.add_child(food_btn)
+	_supplies_rows.add_child(_label("In the tank", Color("#9aa0c0"), 8))
+	for r in inside:
+		_tank_row(r, "Take out", Inventory.can_carry_more() and not r.is_shipping(), Inventory.take_from_shop_tank.bind(r))
+	if inside.is_empty():
+		_supplies_rows.add_child(_label("  (empty)", Color("#9aa0c0"), 8))
+	_supplies_rows.add_child(_label("Carried", Color("#9aa0c0"), 8))
+	for r in Inventory.catches:
+		if r.shop_key == "":
+			_tank_row(r, "Put in", Inventory.tank_free(key) >= r.slots(), Inventory.move_to_shop_tank.bind(r, key))
+
+
+func _tank_row(r: CatchRecord, verb: String, enabled: bool, action: Callable) -> void:
+	var row := HBoxContainer.new()
+	_supplies_rows.add_child(row)
+	var icon := FishIcon.new()
+	icon.custom_minimum_size = Vector2(24, 14)
+	icon.set_fish(r.fish, r.variant)
+	row.add_child(icon)
+	row.add_child(_label("%s  %d%% fresh" % [r.title(), roundi(r.freshness() * 100.0)], Rarity.color_of(r.fish.rarity), 8, 300))
+	var b := Button.new()
+	b.add_theme_font_size_override("font_size", 8)
+	b.text = verb
+	b.disabled = not enabled
+	b.pressed.connect(func() -> void:
+		action.call()
+		_refresh_supplies())
+	row.add_child(b)
 
 
 func _build_staff_view(root: Control) -> void:
@@ -449,9 +485,28 @@ func _refresh_upgrades() -> void:
 	CurrencyIcons.place(_gold_label, "", coins)
 	for c in _upgrade_rows.get_children():
 		c.queue_free()
-	var rod := GameState.rod
-	_upgrade_rows.add_child(_shop_panel())
-	_upgrade_rows.add_child(_rod_panel())
+	match view:
+		&"builder":
+			_upgrade_rows.add_child(_shop_panel())
+			_note("Shops owned: %d.  Your next shop costs %dg: build it on a\n\"for sale\" plot (sail to another island from your boat)." % [
+					GameState.owned_shops.size(), GameState.next_shop_cost()])
+		&"rods":
+			_upgrade_rows.add_child(_rod_panel())
+		&"gear":
+			_upgrade_rows.add_child(_gear_panel())
+			_upgrade_rows.add_child(_materials_panel())
+		&"boats":
+			_boat_rows()
+
+
+func _note(text: String) -> void:
+	var l := Label.new()
+	l.text = text
+	l.add_theme_color_override("font_color", Color("#8fe3f0"))
+	_upgrade_rows.add_child(l)
+
+
+func _boat_rows() -> void:
 	var boat := GameState.boat
 	var next_boat := GameState.next_boat()
 	_upgrade_row("Boat: %s (%d fish slots, %d cargo, fuel %d)" % [boat.display_name, GameState.carry_capacity(),
@@ -466,12 +521,28 @@ func _refresh_upgrades() -> void:
 				"" if c < 0 else "Next level: %s" % info["per_level"],
 				"" if c < 0 else "Upgrade %s - %dg" % [info["name"], c], maxi(c, 0),
 				func() -> void: GameState.buy_boat_upgrade(kind))
-	_upgrade_rows.add_child(_gear_panel())
-	var shops := Label.new()
-	shops.text = "Shops owned: %d.  Your next shop costs %dg: build it on the\n\"for sale\" plot in another region (sail there from the dock)." % [
-			GameState.owned_shops.size(), GameState.next_shop_cost()]
-	shops.add_theme_color_override("font_color", Color("#8fe3f0"))
-	_upgrade_rows.add_child(shops)
+
+
+## Raw materials for the workbench.
+func _materials_panel() -> Control:
+	var box := VBoxContainer.new()
+	var t := Label.new()
+	t.text = "Materials for your workbench:"
+	t.add_theme_font_size_override("font_size", 8)
+	box.add_child(t)
+	var row := HBoxContainer.new()
+	box.add_child(row)
+	for id: StringName in Crafting.SHOP_PRICES:
+		var b := Button.new()
+		b.add_theme_font_size_override("font_size", 8)
+		var cost := 5 * int(Crafting.SHOP_PRICES[id])
+		b.text = "+5 %s (%dg)  have %d" % [Crafting.MATERIALS[id].to_lower(), cost, Crafting.count_of(String(id))]
+		b.disabled = GameState.gold < cost
+		b.pressed.connect(func() -> void:
+			Crafting.buy_material(id, 5)
+			_refresh_upgrades())
+		row.add_child(b)
+	return box
 
 
 ## This shop's tank level, extra slots and building level.
@@ -870,16 +941,11 @@ func _build_craft_view(root: Control) -> void:
 	try.text = "Experiment"
 	try.pressed.connect(_on_experiment)
 	go.add_child(try)
-	var buy_row := HBoxContainer.new()
-	go.add_child(buy_row)
-	for id: StringName in Crafting.SHOP_PRICES:
-		var b := Button.new()
-		b.add_theme_font_size_override("font_size", 8)
-		b.text = "+5 %s (%dg)" % [Crafting.MATERIALS[id].to_lower(), 5 * int(Crafting.SHOP_PRICES[id])]
-		b.pressed.connect(func() -> void:
-			Crafting.buy_material(id, 5)
-			_refresh_craft())
-		buy_row.add_child(b)
+	var where := Label.new()
+	where.text = "   Driftwood and rope: the outfitter on the market boat."
+	where.add_theme_font_size_override("font_size", 8)
+	where.add_theme_color_override("font_color", Color("#9aa0c0"))
+	go.add_child(where)
 	_craft_result = Label.new()
 	_craft_result.add_theme_font_size_override("font_size", 8)
 	_craft_result.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART

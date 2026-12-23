@@ -18,6 +18,9 @@ var facing := Vector2.DOWN
 var current_interactable: Node2D
 ## The boat you are sitting in (null on foot). The player node is then the boat.
 var aboard: Boat
+## The room you are in (null outdoors), and where you stood when you went in.
+var indoors: Node2D
+var outside_position := Vector2.ZERO
 var _walk_t := 0.0
 var _moving := false
 var _shake_t := 0.0
@@ -51,7 +54,8 @@ func _physics_process(delta: float) -> void:
 		_row(velocity * delta)
 	_update_interactable()
 	if Input.is_action_just_pressed("interact") \
-			and not fishing.blocks_movement() and not fishing.input_locked and not GameState.modal_open:
+			and not fishing.blocks_movement() and not GameState.modal_open \
+			and (indoors != null or not fishing.input_locked):  # indoors only casting is locked
 		if aboard != null:
 			_interact_aboard()
 		elif current_interactable != null:
@@ -62,19 +66,23 @@ func _physics_process(delta: float) -> void:
 ## What [F] would do right now ("" = nothing), for the prompt bar.
 func interact_prompt() -> String:
 	if aboard != null:
+		var market := _market_alongside()
+		if market != null:
+			return market.prompt_text()
 		return "Get off" if landing_spot() != Vector2.INF else "Sail to another region"
 	if current_interactable != null:
 		return str(current_interactable.call("prompt_text"))
 	return ""
 
 
-func board(boat: Boat) -> void:
+func board(boat: Boat, quietly := false) -> void:
 	aboard = boat
 	facing = boat.heading
 	boat.visible = false
 	global_position = boat.global_position
 	current_interactable = null
-	GameState.notice.emit("Aboard. Row with the movement keys, cast with [Space].")
+	if not quietly:
+		GameState.notice.emit("Aboard. Row with the movement keys, cast with [Space].")
 
 
 ## Steps off the boat; the boat stays where it is. `to` is a point on land.
@@ -94,7 +102,25 @@ func leave_boat() -> Boat:
 	return boat
 
 
+## The market boat, when you have rowed up beside it.
+func _market_alongside() -> MarketBoat:
+	for m: Node in get_tree().get_nodes_in_group("market_boat"):
+		var market := m as MarketBoat
+		if not market.is_queued_for_deletion() and global_position.distance_to(market.global_position) <= MarketBoat.ROW_REACH:
+			return market
+	return null
+
+
+## Where a save should put you: never inside a room.
+func save_position() -> Vector2:
+	return outside_position if indoors != null else global_position
+
+
 func _interact_aboard() -> void:
+	var market := _market_alongside()
+	if market != null:
+		market.interact(self)
+		return
 	var land := landing_spot()
 	if land != Vector2.INF:
 		disembark(land)
@@ -118,6 +144,9 @@ func can_float(p: Vector2) -> bool:
 	for off: Vector2 in [Vector2.ZERO, Vector2(-h.x, 0), Vector2(h.x, 0), Vector2(0, -h.y), Vector2(0, h.y)]:
 		if map.depth_at(p + off) < 0:
 			return false
+		for m: Node in get_tree().get_nodes_in_group("market_boat"):
+			if not m.is_queued_for_deletion() and (m as MarketBoat).blocks(p + off):
+				return false
 	return true
 
 

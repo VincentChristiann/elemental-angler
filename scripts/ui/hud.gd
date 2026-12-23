@@ -116,8 +116,11 @@ func _ready() -> void:
 		_travel_menu.open(boat)
 		tip_once("boat"))
 	GameState.storehouse_opened.connect(_storehouse_menu.open)
-	GameState.shop_opened.connect(func(shop: Node) -> void:
-		_shop_menu.open(shop as Shop)
+	GameState.shop_opened.connect(func(shop: Node, section: StringName) -> void:
+		if shop == null:
+			_shop_menu.open_stall(section)
+		else:
+			_shop_menu.open_view(shop as Shop, section)
 		# Each visit teaches the next shop lesson until all have been shown.
 		for id in ["shop", "auction", "care", "hire"]:
 			if tip_once(id):
@@ -250,13 +253,15 @@ func _process(delta: float) -> void:
 			_popup.visible = false
 	if _fisher != null:
 		_set_prompt(_prompt_text())
-		_fisher.input_locked = _list.visible or GameState.modal_open
+		_fisher.input_locked = _list.visible or GameState.modal_open or _player.indoors != null
 
 
 func _prompt_text() -> String:
 	match _fisher.state:
 		FishingController.State.IDLE:
 			var use := _player.interact_prompt() if _player != null else ""
+			if _player != null and _player.indoors != null:
+				return "[F] %s" % use if use != "" else "Walk up to a counter and press [F]  |  Leave by the door"
 			if use != "":
 				return "[F] %s  |  [Space] cast  |  [Tab] catches  |  [T] powers  |  [M] map" % use
 			return "Face the water and hold [Space] to cast  |  [Tab] catches  |  [T] powers  |  [M] map"
@@ -312,6 +317,8 @@ func _refresh_top() -> void:
 
 ## "Spot: Kelp Drop-off [Heavy current]" for the water you are aiming at.
 func _spot_text() -> String:
+	if _player != null and _player.indoors != null:
+		return ""
 	if _fisher == null or not is_inside_tree() or _fisher.get_parent() == null:
 		return ""
 	var spot := _fisher.aim_spot()

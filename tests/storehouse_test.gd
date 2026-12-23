@@ -26,6 +26,7 @@ func _ready() -> void:
 		var at := map.storehouse_position
 		_check(map.depth_at(at + Vector2(0, 6)) == -1, "%s: you can stand at the storehouse door" % id)
 		_check(map.shop_positions.all(func(p: Vector2) -> bool: return p.distance_to(at) > 40.0), "%s: clear of the shop plots" % id)
+		_check(map.depth_at(map.market_position) >= 0, "%s: the market boat floats" % id)
 		map.free()
 
 	var player := main.get_node("Player") as Player
@@ -33,13 +34,13 @@ func _ready() -> void:
 	player.global_position = store.global_position + Vector2(0, 8)
 	for i in 3:
 		await get_tree().physics_frame
-	_check(player.interact_prompt() == "Open storehouse", "prompt at the door: " + player.interact_prompt())
+	_check(player.interact_prompt() == "Enter the storehouse", "prompt at the door: " + player.interact_prompt())
 
 	var menu: StorehouseMenu = main.find_children("*", "StorehouseMenu", true, false)[0]
 	for d in main.find_children("*", "QuestDialog", true, false) + main.find_children("*", "Tutorial", true, false):
 		d.set("visible", false)
 	GameState.modal_open = false
-	store.interact(player)
+	menu.open()
 	_check(menu.visible and GameState.modal_open, "the storehouse opens")
 
 	var fish := FishDatabase.get_by_id(&"reef_wrasse")

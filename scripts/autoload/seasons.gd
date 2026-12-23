@@ -15,7 +15,7 @@ const EVENTS := {
 	Season.SPRING: {"id": &"spawning_run", "name": "Spawning run", "text": "A free fish run: fish bite twice as fast today."},
 	Season.SUMMER: {"id": &"summer_festival", "name": "Summer festival", "text": "Demand +20% everywhere today."},
 	Season.AUTUMN: {"id": &"harvest_market", "name": "Harvest market", "text": "Two extra bidder slots at every auction today."},
-	Season.WINTER: {"id": &"frost_fair", "name": "Frost fair", "text": "Rare bait is on sale at the shops today."},
+	Season.WINTER: {"id": &"frost_fair", "name": "Frost fair", "text": "Rare bait is on sale on the market boats today."},
 }
 ## Tropical regions swing less, polar and storm regions more.
 const STRENGTH := {

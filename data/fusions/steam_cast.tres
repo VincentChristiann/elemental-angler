@@ -9,4 +9,4 @@ display_name = "Steam Cast"
 element_a = 0
 element_b = 4
 effect = &"steam_cast"
-description = "Flash-cook a fish at the shop: Chefs pay more, it never goes stale."
+description = "Flash-cook a fish at your auction stage: Chefs pay more, it never goes stale."

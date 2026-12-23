@@ -7,7 +7,8 @@ const TABS := ["Fish board", "Fish tank", "Rods & tackle", "Vault"]
 const DIM := Color("#6a6f8c")
 
 var tab := 0
-var _tab_buttons: Array[Button] = []
+var _heading: Label
+var _close: Button
 var _rows: VBoxContainer
 var _scroll: ScrollContainer
 
@@ -21,12 +22,11 @@ func _ready() -> void:
 	add_child(root)
 	var head := HBoxContainer.new()
 	root.add_child(head)
-	for i in TABS.size():
-		var b := _button(TABS[i], show_tab.bind(i))
-		PixelSkin.chosen(b)
-		head.add_child(b)
-		_tab_buttons.append(b)
-	head.add_child(_button("Close", close))
+	_heading = _label("", PixelSkin.GOLD)
+	_heading.custom_minimum_size = Vector2(380, 0)
+	head.add_child(_heading)
+	_close = _button("Close [Esc]", close)
+	head.add_child(_close)
 	_scroll = ScrollContainer.new()
 	_scroll.custom_minimum_size = Vector2(440, 212)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -36,11 +36,12 @@ func _ready() -> void:
 	_scroll.add_child(_rows)
 
 
-func open() -> void:
+## Opens one section (an index into TABS): each has its own spot in the room.
+func open(section := 0) -> void:
 	GameState.modal_open = true
 	visible = true
-	show_tab(0)
-	_tab_buttons[0].grab_focus()
+	show_tab(section)
+	_close.grab_focus()
 
 
 func close() -> void:
@@ -56,8 +57,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func show_tab(i: int) -> void:
 	tab = i
-	for n in _tab_buttons.size():
-		_tab_buttons[n].disabled = n == i
+	_heading.text = TABS[i]
 	for c in _rows.get_children():
 		_rows.remove_child(c)
 		c.queue_free()
@@ -167,7 +167,7 @@ func _tackle() -> void:
 		_item_row("bait_%s" % id, "%s  x%d" % [b.display_name, n], "Remove" if on else "Attach", true, func() -> void:
 			GameState.attach_bait(&"" if on else id))
 	if not any:
-		_line("  (none: buy bait at a shop's Supplies tab)", DIM)
+		_line("  (none: buy bait from the market boat)", DIM)
 
 
 func _item_row(sprite: String, text: String, verb: String, enabled: bool, action: Callable) -> void:

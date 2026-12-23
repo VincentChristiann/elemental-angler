@@ -12,6 +12,10 @@ var _tint: CanvasModulate
 var _tint_gradient := Gradient.new()
 var _fade: ColorRect
 var _weather_tint := Color.WHITE
+var _weather: WeatherOverlay
+var _interior: Interior
+var _left_boat: Boat  # the boat you stepped out of to board the market
+var _changing_rooms := false
 
 
 func _ready() -> void:
@@ -21,7 +25,7 @@ func _ready() -> void:
 		if SaveSystem.load_game() and SaveSystem.offline_seconds > 60.0:
 			var earned := Auctioneers.offline_catch_up(SaveSystem.offline_seconds)
 			if earned > 0:  # the HUD does not exist yet: say it once the world is up
-				var msg := "While you were away your auctioneers earned %d Fish Coins. Collect them at the shop." % earned
+				var msg := "While you were away your auctioneers earned %d Fish Coins. Collect them at the desk inside your shop." % earned
 				get_tree().create_timer(1.5).timeout.connect(func() -> void: GameState.notice.emit(msg))
 		SaveSystem.offline_seconds = 0.0
 
@@ -43,7 +47,8 @@ func _ready() -> void:
 		Color.WHITE, Color(1.0, 0.76, 0.6), Color(0.5, 0.5, 0.75), Color(0.45, 0.5, 0.78)])
 	_tint = CanvasModulate.new()
 	add_child(_tint)
-	add_child(WeatherOverlay.new())
+	_weather = WeatherOverlay.new()
+	add_child(_weather)
 
 	# Screen fade used while sailing.
 	var fade_layer := CanvasLayer.new()
@@ -56,6 +61,7 @@ func _ready() -> void:
 	fade_layer.add_child(_fade)
 
 	GameState.region_changed.connect(_on_region_changed)
+	GameState.interior_requested.connect(enter)
 
 
 ## New game: shows the character creator over the world, then applies the result.
@@ -90,7 +96,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func _process(_delta: float) -> void:
 	_weather_tint = _weather_tint.lerp(WorldState.weather_tint(), clampf(_delta * 0.8, 0.0, 1.0))
-	_tint.color = _tint_gradient.sample(GameState.time_of_day) * _weather_tint
+	# Rooms are lamp-lit: no night tint or weather inside.
+	_tint.color = Color.WHITE if _interior != null else _tint_gradient.sample(GameState.time_of_day) * _weather_tint
+	_weather.visible = _interior == null
 
 
 ## (Re)builds map, shop and boat for GameState.current_region. `pos` is where to
@@ -135,6 +143,11 @@ func _build_region(pos: Vector2) -> void:
 	add_child(boat)
 	_region_nodes.append(boat)
 
+	var market := MarketBoat.new()
+	market.position = map.market_position
+	add_child(market)
+	_region_nodes.append(market)
+
 	# A saved position is only trusted if it is still on land.
 	var start := map.spawn_position
 	if pos != Vector2.INF and map.depth_at(pos) == -1 and not _inside_prop(pos):
@@ -142,6 +155,67 @@ func _build_region(pos: Vector2) -> void:
 	player.global_position = start
 	player.set_camera_limits(map.pixel_rect)
 	player.snap_camera()
+
+
+# --- Rooms --------------------------------------------------------------------
+
+## Walks into a building: `kind` is &"shop" (`place` is that Shop),
+## &"storehouse" or &"market".
+func enter(kind: StringName, place: Node) -> void:
+	if _interior != null or _changing_rooms:
+		return
+	_changing_rooms = true
+	await _fade_to(1.0)
+	_left_boat = player.aboard
+	player.leave_boat()
+	if _left_boat != null:
+		_left_boat.global_position = player.global_position
+		_left_boat.heading = player.facing
+	player.outside_position = player.global_position
+	_interior = Interior.new()
+	_interior.kind = kind
+	_interior.shop = place as Shop
+	_interior.position = Interior.ORIGIN
+	_interior.exit_requested.connect(leave)
+	add_child(_interior)
+	player.indoors = _interior
+	player.global_position = Interior.ORIGIN + Interior.ENTRY
+	player.facing = Vector2.UP
+	player.set_camera_limits(Rect2(Interior.ORIGIN, Interior.SIZE))
+	player.snap_camera()
+	await _fade_to(0.0)
+	_changing_rooms = false
+
+
+## Back out through the door, to where you were.
+func leave() -> void:
+	if _interior == null or _changing_rooms:
+		return
+	_changing_rooms = true
+	await _fade_to(1.0)
+	_interior.queue_free()
+	_interior = null
+	player.indoors = null
+	player.global_position = player.outside_position
+	player.facing = Vector2.DOWN
+	for n in _region_nodes:
+		if n is IslandMap:
+			player.set_camera_limits((n as IslandMap).pixel_rect)
+	if is_instance_valid(_left_boat):
+		player.board(_left_boat, true)
+	_left_boat = null
+	player.snap_camera()
+	await _fade_to(0.0)
+	_changing_rooms = false
+
+
+func _fade_to(alpha: float) -> void:
+	GameState.modal_open = true
+	var t := create_tween()
+	t.tween_property(_fade, "color:a", alpha, 0.15)
+	await t.finished
+	if alpha == 0.0:
+		GameState.modal_open = false
 
 
 func _inside_prop(pos: Vector2) -> bool:

@@ -54,8 +54,8 @@ stale 5% per in-game day; fish in the shop tank do not.
 **Milestone 3: Progress** (done): five rods that gate which rarities you can hook
 (and add small handling perks), a Skiff and Sloop, a second region (**Ember
 Coast**, reached by boat from the end of the dock, with its own fish, palette
-and Collector-heavy crowd) and JSON save/load with autosave. Gear is bought in
-the shop's **Upgrades** tab. Each region has its own "FOR SALE" shop plot (Shop 2
+and Collector-heavy crowd) and JSON save/load with autosave. Gear is bought on
+the **market boat**. Each region has its own "FOR SALE" shop plot (Shop 2
 costs 800).
 
 **Milestone 4: Elements** (done): the element chart now changes the reel. Rod vs fish
@@ -219,6 +219,21 @@ fish. **F** beside land or the dock steps you off and leaves the boat there;
 **F** on open water opens the travel menu to sail to another region. A faster
 boat rows faster. Saving while aboard brings you back to the dock.
 
+## Walking into buildings
+
+Press **F** at your shop or at the storehouse to walk in. Each section has its
+own station in the room; walk up and press **F**. Leave by walking out of the
+door. Rooms are lamp-lit: no night tint or weather inside, and no casting.
+
+- **Your shop:** auction stage, fish tank, market board, workbench,
+  auctioneer's desk and builder's table (tank and building upgrades).
+- **Storehouse:** rods and tackle rack, fish board, vault chest, fish tank.
+- **Market boat:** moored beside every dock. Step aboard from the dock, or row
+  up to it. Its stalls sell rods, bait, spot gear and materials, and boats and
+  boat upgrades. You no longer need a shop of your own to buy these.
+
+The code is in `scripts/world/interior.gd` and `market_boat.gd`.
+
 ## Your angler
 
 New games start on the character screen. Skin, hair colour, outfit and hat
@@ -351,5 +366,5 @@ placeholders with SpriteCook sprites as each scene needs them.
 - **Difficulty:** Relaxed = zones x1.3 and slower progress decay; Hard = zones x0.8, +2% daily freshness loss, +15% prices, and it can never be lowered. The mini-game zone slider (0.7 to 1.4) stacks on top.
 - **Text size** scales the prompts, notices and catch popup. The compact status lines at the top and the menus keep their size so they fit the 480x270 screen.
 - **Touch:** with Godot's default mouse emulation, a tap also counts as a left click, so a tap away from the buttons can cast. The stick and CAST button are the intended way.
-- **Audio** is all synthesized in code; every cue has a visual twin (bite flash, tension bar, auction log, "Zzz" in the staff tab).
+- **Audio** is all synthesized in code; every cue has a visual twin (bite flash, tension bar, auction log, "Zzz" at the auctioneer's desk).
 - **Balance:** `balance_sim` was written for the first economy and has not been re-tuned for the addenda's prices, baits and markets. Treat the gold-per-hour numbers above as the original pass.

@@ -41,6 +41,27 @@ func _press_interact() -> void:
 	await _frames(3)
 
 
+## Walks to a station: into your shop (or onto the market boat) if needed, then [F].
+func _use(main: Node, player: Player, door: Node2D, title: String) -> void:
+	if player.indoors == null:
+		player.global_position = door.global_position + Vector2(-34 if door is MarketBoat else 0, 14)
+		await _frames(3)
+		await _press_interact()
+		await _frames(30)
+	var station: Node2D
+	for c in player.indoors.get_children():
+		if c.get("title") == title:
+			station = c
+	player.global_position = station.global_position + Vector2(0, 4)
+	await _frames(3)
+	await _press_interact()
+
+
+func _leave(main: Node) -> void:
+	main.leave()
+	await _frames(30)
+
+
 func _ready() -> void:
 	SaveSystem.enabled = false  # tests must never touch the player's save
 	GameState.sea_events_enabled = false
@@ -96,12 +117,8 @@ func _ready() -> void:
 	# Catch a few fish, open the menu.
 	for id in [&"pearl_octopus", &"tidecaller_turtle", &"ripple_guppy"]:
 		GameState.fish_caught.emit(FishDatabase.get_by_id(id))
-	player.global_position = shop.global_position + Vector2(0, 14)
-	await _frames(3)
-	Input.action_press("interact")
-	await _frames(3)
-	Input.action_release("interact")
-	await _frames(3)
+	await _use(main, player, shop, "Auction stage")
+	await _shot("30_shop_room")
 	var menu := _find(main, "ShopMenu")[0] as ShopMenu
 	_check(menu.visible and GameState.modal_open, "menu opens and freezes the world")
 	var clock := GameState.time_of_day
@@ -146,7 +163,7 @@ func _ready() -> void:
 			result_visible = true
 	_check(result_visible, "result screen is shown")
 	_check(GameState.gold >= gold_before, "gold did not go down")
-	_check(player.camera.get_screen_center_position().distance_to(player.global_position + Player.CAMERA_OFFSET) < 2.0, "camera survives 20x time-scale (center %s)" % player.camera.get_screen_center_position())
+	_check(player.camera.get_screen_center_position().distance_to(Interior.ORIGIN + Interior.SIZE / 2.0) < 2.0, "camera survives 20x time-scale (center %s)" % player.camera.get_screen_center_position())
 	await _shot("6_result")
 
 	# Continue -> back to the list; Esc closes.
@@ -158,55 +175,54 @@ func _ready() -> void:
 	menu.close()
 	_check(not GameState.modal_open, "closing releases the world")
 
-	# --- Upgrades tab: buy a rod and a boat through the real buttons
+	# --- Buy a rod and a boat from the stalls on the market boat
 	GameState.gold = 5000
 	Engine.time_scale = 1.0
-	player.global_position = shop.global_position + Vector2(0, 14)
-	await _frames(3)
-	Input.action_press("interact")
-	await _frames(3)
-	Input.action_release("interact")
-	await _frames(3)
-	_check(menu.visible, "shop menu reopens")
-	var tab: Button
-	for b in _find(menu, "Button"):
-		if (b as Button).text == "Upgrades":
-			tab = b
-	tab.pressed.emit()
-	await _frames(3)
+	await _leave(main)
+	_check(player.indoors == null and player.global_position.distance_to(shop.global_position) < 40.0, "leaving puts you back outside your shop")
+	var market: MarketBoat = get_tree().get_first_node_in_group("market_boat")
+	await _shot("31_market_outside")
+	await _use(main, player, market, "Rod maker")
+	_check(menu.visible and menu.view == &"rods", "the rod maker's stall opens")
 	await _shot("7_upgrades")
-	for want_text in ["Buy Bamboo Balanced - 400g", "Buy Skiff - 1500g"]:
+	for buy: Array in [["Rod maker", "Buy Bamboo Balanced - 400g"], ["Boatwright", "Buy Skiff - 1500g"]]:
+		if buy[0] != "Rod maker":
+			menu.close()
+			await _use(main, player, market, buy[0])
 		var clicked := false
 		for b in _find(menu, "Button"):
-			if (b as Button).text == want_text and not (b as Button).disabled:
+			if (b as Button).text == buy[1] and not (b as Button).disabled:
 				(b as Button).pressed.emit()
 				clicked = true
 				break
-		_check(clicked, "can click '%s'" % want_text)
+		_check(clicked, "can click '%s'" % buy[1])
 		await _frames(3)
 	_check(GameState.rod.id == &"bamboo_rod" and GameState.boat != null and GameState.gold == 3100, "rod + skiff bought (gold %d)" % GameState.gold)
 	await _shot("8_upgrades_bought")
-	for b in _find(menu, "Button"):
-		if (b as Button).text == "Market":
-			(b as Button).pressed.emit()
-	await _frames(3)
-	await _shot("8a_market")
+	menu.close()
+	for stall: Array in [["Bait seller", "32_bait"], ["Outfitter", "33_gear"]]:
+		await _use(main, player, market, stall[0])
+		await _shot(stall[1])
+		menu.close()
+	await _shot("34_market_room")
+	await _leave(main)
+	for room: Array in [["Fish tank", "35_tank"], ["Builder", "36_builder"], ["Market board", "8a_market"]]:
+		await _use(main, player, shop, room[0])
+		await _shot(room[1])
+		menu.close()
 	GameState.materials[&"scales"] = 12
 	GameState.materials[&"shells"] = 3
 	Inventory.essence[Element.Type.FIRE] = 4
 	Crafting.known.append(&"lure_fire")
 	Crafting.give_hint()
-	for b in _find(menu, "Button"):
-		if (b as Button).text == "Workbench":
-			(b as Button).pressed.emit()
+	await _use(main, player, shop, "Workbench")
 	await _frames(3)
 	await _shot("8a2_workbench")
+	menu.close()
 	GameState.materials.clear()
 	Crafting.reset()
 	Inventory.essence.clear()
-	for b in _find(menu, "Button"):
-		if (b as Button).text == "Auctioneer":
-			(b as Button).pressed.emit()
+	await _use(main, player, shop, "Auctioneer")
 	await _frames(3)
 	await _shot("8b_staff")
 	for b in _find(menu, "Button"):
@@ -230,6 +246,35 @@ func _ready() -> void:
 	await _shot("8d_collection")
 	coll.close()
 	menu.close()
+	await _leave(main)
+	var store: Node2D = get_tree().get_nodes_in_group("interactable").filter(func(n: Node) -> bool: return n is Storehouse)[0]
+	await _use(main, player, store, "Vault")
+	var keep := _find(main, "StorehouseMenu")[0] as StorehouseMenu
+	_check(keep.visible and keep.tab == 3, "the vault chest opens the vault")
+	keep.close()
+	await _shot("37_storehouse_room")
+	# Walking out of the door leaves.
+	player.global_position = Interior.ORIGIN + Vector2(240, 226)
+	Input.action_press("move_down")
+	await _frames(60)
+	Input.action_release("move_down")
+	await _frames(30)
+	_check(player.indoors == null, "walking out of the door leaves the room")
+	# Row up to the market boat, step aboard and come back to your own boat.
+	var own: Boat = get_tree().get_nodes_in_group("interactable").filter(func(n: Node) -> bool: return n is Boat)[0]
+	var beside: Vector2 = market.global_position + Vector2(52, 4)
+	player.board(own)
+	player.global_position = beside
+	await _frames(3)
+	_check(player.interact_prompt() == market.prompt_text(), "rowing up offers the market")
+	_check(not player.can_float(market.global_position), "you can't row through it")
+	await _press_interact()
+	await _frames(30)
+	_check(player.indoors != null and player.aboard == null, "you step aboard on foot")
+	await _leave(main)
+	_check(player.aboard == own and player.global_position.distance_to(beside) < 1.0, "and return to your boat")
+	player.leave_boat()
+	own.global_position = (get_tree().get_first_node_in_group("island_map") as IslandMap).boat_position
 
 	# --- Board the boat at the end of the dock and sail
 	var boat: Boat

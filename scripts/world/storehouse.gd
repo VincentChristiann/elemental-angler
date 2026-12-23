@@ -1,7 +1,7 @@
 class_name Storehouse
 extends Node2D
 ## The store at each island's central landmark. Every island opens the same one.
-## Origin is the landmark's base; interact with [F].
+## Origin is the landmark's base; [F] walks in.
 
 var interact_range := 38.0
 
@@ -11,11 +11,11 @@ func _ready() -> void:
 
 
 func prompt_text() -> String:
-	return "Open storehouse"
+	return "Enter the storehouse"
 
 
 func interact(_player: Node) -> void:
-	GameState.storehouse_opened.emit()
+	GameState.interior_requested.emit(&"storehouse", self)
 
 
 func _draw() -> void:  # a small chest by the door marks the spot

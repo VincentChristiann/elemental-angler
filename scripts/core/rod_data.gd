@@ -1,6 +1,6 @@
 class_name RodData
 extends Resource
-## A fishing rod tier. Rods are bought in order from the shop's Upgrades tab.
+## A fishing rod tier. Rods are bought in order from the rod maker on the market boat.
 
 @export var id: StringName
 @export var display_name: String

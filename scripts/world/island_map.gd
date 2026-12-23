@@ -112,6 +112,8 @@ var shop_position := Vector2.ZERO
 var shop_positions: Array[Vector2] = []
 ## Where the boat is moored: just past the end of the dock (room for a Galleon).
 var boat_position := Vector2.ZERO
+## The floating market, moored beside the dock.
+var market_position := Vector2.ZERO
 ## Base of the central landmark, where the storehouse is.
 var storehouse_position: Vector2:
 	get:
@@ -237,6 +239,7 @@ func _generate_layout() -> void:
 	_dock_start = Vector2i(DOCK_X, shore_y)
 	spawn_position = Vector2(DOCK_X * TILE + TILE / 2.0, (shore_y - 1) * TILE + TILE / 2.0)
 	boat_position = Vector2(DOCK_X * TILE, (shore_y + DOCK_LENGTH) * TILE + 16.0)
+	market_position = Vector2(DOCK_X * TILE + 58.0, (shore_y + 3) * TILE)
 	shop_position = Vector2((DOCK_X - 5) * TILE + TILE / 2.0, (shore_y - 3) * TILE + TILE)
 	shop_positions = [
 		shop_position,

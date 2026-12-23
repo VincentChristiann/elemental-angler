@@ -11,9 +11,12 @@ signal equipment_changed
 signal powers_changed
 signal region_changed(region: RegionData)
 signal region_discovered(region: RegionData)
-signal shop_opened(shop: Node)
+## A counter was used: `shop` is your building, or null on the market boat.
+signal shop_opened(shop: Node, section: StringName)
 signal travel_opened(boat: Node)
-signal storehouse_opened
+signal storehouse_opened(section: int)
+## Walk into a building: &"shop", &"storehouse" or &"market".
+signal interior_requested(kind: StringName, place: Node)
 ## A sea event needs an answer: the UI shows it and calls resolve_sea_event.
 signal sea_event_started(event: SeaEventData)
 signal auction_finished(sale: AuctionSale)
@@ -391,7 +394,7 @@ func buy_shop(region_id: StringName, slot := 0) -> bool:
 	var st := shop_state(region_id, slot)
 	st.paid = int(price["coins"])
 	shops_changed.emit()
-	notice.emit("Shop built! Press [F] at the shop to run auctions.")
+	notice.emit("Shop built! Press [F] at its door to go in.")
 	return true
 
 
