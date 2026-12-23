@@ -189,12 +189,40 @@ func set_camera_limits(rect: Rect2) -> void:
 
 
 func _draw() -> void:
+	if aboard != null:
+		Boat.paint(self, facing, _moving)
+	var sprite := _sprite_frame()
+	if sprite != null:
+		_draw_sprite(sprite)
+		return
 	var look: Dictionary = GameState.character if GameState.has_character() else Character.default_character()
 	var step := int(_walk_t * 8.0) % 2 if _moving else 0
 	if aboard == null:
 		Character.draw(self, look, facing, step)
 		return
-	Boat.paint(self, facing, _moving)
 	draw_set_transform(Vector2(0, Boat.SEAT[Boat.tier()]))
 	Character.draw(self, look, facing, 0, true)
 	draw_set_transform(Vector2.ZERO)
+
+
+## The player sprite for this moment (null = draw the code-drawn character).
+## One look for now; the creator's choices need the Phase 5 layers.
+func _sprite_frame() -> Texture2D:
+	var side := "down" if facing == Vector2.DOWN else "up" if facing == Vector2.UP else "left" if facing == Vector2.LEFT else "right"
+	var walking := _moving and aboard == null  # you sit still while the boat moves
+	var sprite := "player_default_%s_%s" % ["walk" if walking else "idle", side]
+	var t := _walk_t * 10.0 if walking else Time.get_ticks_msec() / 200.0
+	return Art.frame(sprite, int(t))
+
+
+func _draw_sprite(sprite: Texture2D) -> void:
+	var size := sprite.get_size()
+	var feet := size.y - 2.0  # every frame has its feet 2 px above the bottom
+	if aboard == null:
+		draw_circle(Vector2(0, -1), 7.0, Color(0, 0, 0, 0.25))
+		draw_texture(sprite, Vector2(-size.x / 2.0, -feet))
+		return
+	# Seated: the legs are hidden below the waist, which rests on the seat.
+	var shown := feet - 9.0
+	var seat: float = Boat.SEAT[Boat.tier()] - 4.0
+	draw_texture_rect_region(sprite, Rect2(-size.x / 2.0, seat - shown, size.x, shown), Rect2(0, 0, size.x, shown))

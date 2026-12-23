@@ -86,7 +86,7 @@ The Phase column says when each asset is generated (phases are defined at the en
 
 | Asset | Size (pixels) | Frames | Phase |
 | --- | --- | --- | --- |
-| Player, default look | 16x24 | 4 directions: walk 4 frames, idle 2, cast 3, reel 2 | 1 |
+| Player, default look | about 32 px tall in a 40x40 frame | 4 directions: walk 8 frames, idle 8 (down only), cast 3, reel 2. *Approved Dec 23, 2026; was 16x24 with 4 walk frames.* | 1 |
 | Rod overlay (one base rod, recolored per rank 1 to 6) | 16x24 | Same frames as the player’s cast and reel | 1 |
 | Bidder: Collector | 16x24 | Idle 2, bid 2, win 2, lose 2 | 3 |
 | Bidder: Chef | 16x24 | Same | 3 |

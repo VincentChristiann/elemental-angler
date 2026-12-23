@@ -176,6 +176,13 @@ godot --headless --fixed-fps 60 res://tests/ui_test.tscn      # shop menu, aucti
 `polish_test` also covers the new audio cues. `ui_test` saves screenshots when `UI_TEST_SHOTS=<dir>` is set and a display is available
 (e.g. `xvfb-run -a godot --rendering-driver opengl3 ...`).
 
+## Player sprite
+
+The player is a SpriteCook character (idle and walk; asset ids are in the
+manifest). It has one look for now: the character creator's skin, hair, outfit
+and hat choices show again with F10 (old art) until the layered sprites are made
+in Phase 5. Casting and reeling have no animation of their own yet.
+
 ## Boating
 
 Walk to your boat at the end of the dock and press **F** to board. Row with the

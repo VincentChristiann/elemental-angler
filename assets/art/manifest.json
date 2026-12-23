@@ -17,6 +17,14 @@
     {"name": "boat_galleon_down", "path": "boats/boat_galleon_down.png", "size": [80, 80], "frames": 2, "phase": 4, "id": "blender:tools/art/boats.py"},
     {"name": "boat_galleon_up", "path": "boats/boat_galleon_up.png", "size": [80, 80], "frames": 2, "phase": 4, "id": "blender:tools/art/boats.py"},
     {"name": "boat_galleon_left", "path": "boats/boat_galleon_left.png", "size": [80, 80], "frames": 2, "phase": 4, "id": "blender:tools/art/boats.py"},
-    {"name": "boat_galleon_right", "path": "boats/boat_galleon_right.png", "size": [80, 80], "frames": 2, "phase": 4, "id": "blender:tools/art/boats.py"}
+    {"name": "boat_galleon_right", "path": "boats/boat_galleon_right.png", "size": [80, 80], "frames": 2, "phase": 4, "id": "blender:tools/art/boats.py"},
+    {"name": "player_default_idle_down", "path": "characters/player_default_idle_down.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "72f2e596-cdbf-49c1-974d-d6f239333a09"},
+    {"name": "player_default_idle_up", "path": "characters/player_default_idle_up.png", "size": [40, 40], "frames": 1, "phase": 1, "id": "c0cf7d45-6498-4b47-8079-456007ac7dd6"},
+    {"name": "player_default_idle_right", "path": "characters/player_default_idle_right.png", "size": [40, 40], "frames": 1, "phase": 1, "id": "9f094dd7-e041-401e-98d1-0d768495020a"},
+    {"name": "player_default_walk_down", "path": "characters/player_default_walk_down.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "23fbfda7-5829-41b3-9a76-0fe709157d3f"},
+    {"name": "player_default_walk_up", "path": "characters/player_default_walk_up.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "8f108a5e-5478-4e94-8480-98dcf65146b3"},
+    {"name": "player_default_walk_right", "path": "characters/player_default_walk_right.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "7f3d7ddd-d998-4560-8e45-e29d07e4e2df"},
+    {"name": "player_default_idle_left", "path": "characters/player_default_idle_left.png", "size": [40, 40], "frames": 1, "phase": 1, "id": "9f094dd7-e041-401e-98d1-0d768495020a"},
+    {"name": "player_default_walk_left", "path": "characters/player_default_walk_left.png", "size": [40, 40], "frames": 8, "phase": 1, "id": "7f3d7ddd-d998-4560-8e45-e29d07e4e2df"}
   ]
 }

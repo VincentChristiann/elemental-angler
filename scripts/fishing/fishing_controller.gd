@@ -615,9 +615,15 @@ func _lose(reason: String) -> void:
 
 # --- Drawing -----------------------------------------------------------------
 
+## Where the rod is held: beside the body when facing up or down, so it shows.
+func _rod_hand() -> Vector2:
+	var f := _player.facing
+	return Vector2(7.0 if f.x == 0.0 else f.x * 6.0, -12.0)
+
+
 func _rod_tip() -> Vector2:
 	var f := _player.facing
-	return Vector2(f.x * 13.0, -9.0 + f.y * 5.0 - 9.0)
+	return _rod_hand() + Vector2(6.0 if f.x == 0.0 else f.x * 12.0, -14.0 + f.y * 4.0)
 
 
 func _bobber_pos() -> Vector2:
@@ -654,10 +660,10 @@ func _draw() -> void:
 	if state == State.IDLE:
 		return
 	var f := _player.facing
-	var hand := Vector2(f.x * 4.0, -9.0)
+	var hand := _rod_hand()
 	var tip := _rod_tip()
 	var rod_el := GameState.effective_rod_element()
-	draw_line(hand, tip, Element.color_of(rod_el) if rod_el != Element.NONE else Color("#6b4423"), 1.0)
+	draw_line(hand, tip, Element.color_of(rod_el) if rod_el != Element.NONE else Color("#b98a52"), 2.0)
 
 	if state == State.CHARGING:
 		var aim := _cast_target()
