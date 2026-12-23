@@ -4,6 +4,7 @@ config_version=5
 [application]
 
 config/name="Elemental Angler"
+config/quit_on_go_back=false
 run/main_scene="res://scenes/title.tscn"
 config/version="1.0.0"
 config/features=PackedStringArray("4.8", "GL Compatibility")
@@ -149,6 +150,7 @@ Object(InputEventJoypadButton,"resource_local_to_scene":false,"resource_name":""
 2d/snap/snap_2d_transforms_to_pixel=true
 
 textures/canvas_textures/default_texture_filter=0
+textures/vram_compression/import_etc2_astc=true
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.08, 0.1, 0.17, 1)

@@ -37,7 +37,8 @@ func _ready() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_CLOSE_REQUEST and enabled:
+	# A phone may kill the app in the background without ever asking it to close.
+	if what in [NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_PAUSED] and enabled:
 		save_game()
 
 

@@ -214,5 +214,41 @@ func _ready() -> void:
 	SaveSystem.delete_save()
 	SaveSystem.enabled = false
 
+	# --- touch screens: every main action has a button
+	var pad := main.hud.find_children("*", "TouchControls", true, false)[0] as TouchControls
+	pad.visible = true
+	GameState.modal_open = false
+	var tap := func(at: Vector2, down: bool) -> void:
+		var event := InputEventScreenTouch.new()
+		event.index = 3
+		event.position = at
+		event.pressed = down
+		pad._input(event)
+	tap.call(Vector2(422, 162), true)
+	await _frames(1)
+	_check(Input.is_action_pressed("interact"), "the F button presses interact")
+	tap.call(Vector2(422, 162), false)
+	await _frames(1)
+	_check(not Input.is_action_pressed("interact"), "and lets go")
+	for popup in main.find_children("*", "Control", true, false):
+		if popup is HomeMenu or popup is CampMenu:
+			popup.visible = false
+	await _frames(60)
+	if player.indoors != null:
+		main.leave()
+		await _frames(60)
+	GameState.modal_open = false
+	await _frames(2)
+	tap.call(Vector2(462, 134), true)
+	await _frames(2)
+	tap.call(Vector2(462, 134), false)
+	await _frames(3)
+	var chart := main.hud.find_children("*", "WorldMapMenu", true, false)[0] as Control
+	_check(chart.visible, "MAP opens the chart")
+	tap.call(Vector2(462, 106), true)
+	tap.call(Vector2(462, 106), false)
+	await _frames(3)
+	_check(not chart.visible, "X closes it")
+
 	print("RESULT: %s" % ("OK" if _failed == 0 else "%d FAILED" % _failed))
 	get_tree().quit(_failed)
