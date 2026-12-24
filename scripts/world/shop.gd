@@ -23,7 +23,8 @@ func _ready() -> void:
 
 func _process(_delta: float) -> void:
 	if is_built() and Auctioneers.has_auctioneer(state()):
-		queue_redraw()  # the auctioneer's Zzz / gavel animation
+		if Screen.sees(self):
+			queue_redraw()  # the auctioneer's Zzz / gavel animation
 
 
 func is_built() -> bool:

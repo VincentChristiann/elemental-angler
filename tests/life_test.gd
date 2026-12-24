@@ -245,10 +245,29 @@ func _ready() -> void:
 	await _frames(3)
 	var chart := main.hud.find_children("*", "WorldMapMenu", true, false)[0] as Control
 	_check(chart.visible, "MAP opens the chart")
-	tap.call(Vector2(462, 106), true)
-	tap.call(Vector2(462, 106), false)
+	_check(GameState.modal_open, "the open chart counts as a menu, so X shows")
+	_check(Touch.text("([M] close)  [Space]") == "([M] close)  [Space]" or Touch.on, "keys stay on a computer")
+	Touch.on = true
+	_check(Touch.text("Hold [Space] to cast  |  [Tab] catches  |  [M] map") == "Hold CAST to cast  |  BAG catches  |  MAP map", "phones read button names")
+	Touch.on = false
+	tap.call(Vector2(465, 14), true)
+	await _frames(2)
+	tap.call(Vector2(465, 14), false)
 	await _frames(3)
 	_check(not chart.visible, "X closes it")
+	# pushing the stick all the way runs
+	var drag := func(at: Vector2, down: bool) -> void:
+		var event := InputEventScreenTouch.new()
+		event.index = 4
+		event.position = at
+		event.pressed = down
+		pad._input(event)
+	drag.call(Vector2(96, 214), true)
+	await _frames(2)
+	_check(Input.is_action_pressed("run"), "a full push of the stick runs")
+	drag.call(Vector2(96, 214), false)
+	await _frames(2)
+	_check(not Input.is_action_pressed("run"), "and letting go stops")
 
 	print("RESULT: %s" % ("OK" if _failed == 0 else "%d FAILED" % _failed))
 	get_tree().quit(_failed)

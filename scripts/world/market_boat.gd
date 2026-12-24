@@ -29,7 +29,8 @@ func blocks(world_pos: Vector2) -> bool:
 
 
 func _process(_delta: float) -> void:
-	queue_redraw()  # idle bob
+	if Screen.sees(self):
+		queue_redraw()  # idle bob
 
 
 func _draw() -> void:

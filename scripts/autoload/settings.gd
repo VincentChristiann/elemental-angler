@@ -37,7 +37,17 @@ var keys: Dictionary = {}    ## action -> physical keycode
 var placeholder_art := false
 
 
+## Filling a phone's millions of pixels is what makes it crawl. Draw at the
+## game's own 480x270 and let the screen scale that up.
+func phone_screen(window: Window) -> void:
+	window.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+
+
 func _ready() -> void:
+	if OS.has_feature("mobile"):
+		phone_screen(get_window())
+		Engine.max_fps = 60
+		Touch.on = DisplayServer.is_touchscreen_available()
 	load_settings()
 
 

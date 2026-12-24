@@ -56,7 +56,8 @@ func _process(delta: float) -> void:
 			position = to
 			break
 		along -= step
-	queue_redraw()
+	if Screen.sees(self):
+		queue_redraw()
 
 
 func _draw() -> void:

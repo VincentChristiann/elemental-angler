@@ -25,7 +25,7 @@ func _ready() -> void:
 	_heading = _label("", PixelSkin.GOLD)
 	_heading.custom_minimum_size = Vector2(380, 0)
 	head.add_child(_heading)
-	_close = _button("Close [Esc]", close)
+	_close = _button(Touch.text("Close [Esc]"), close)
 	head.add_child(_close)
 	_scroll = ScrollContainer.new()
 	_scroll.custom_minimum_size = Vector2(440, 212)

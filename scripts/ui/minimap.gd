@@ -26,6 +26,9 @@ func _ready() -> void:
 	add_to_group("minimap")
 
 
+var _drawn := -1
+
+
 func cycle() -> void:
 	mode = wrapi(mode + 1, 0, Mode.size()) as Mode
 
@@ -33,7 +36,8 @@ func cycle() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	visible = mode != Mode.OFF and not blocked and player != null and player.indoors == null and not GameState.modal_open
-	if visible:
+	if visible and int(_t * 12.0) != _drawn:
+		_drawn = int(_t * 12.0)
 		queue_redraw()
 
 

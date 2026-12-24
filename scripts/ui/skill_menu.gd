@@ -71,7 +71,7 @@ func _refresh() -> void:
 			b.add_theme_font_size_override("font_size", 8)
 			b.custom_minimum_size = Vector2(112, 0)
 			b.text = "%s%s" % ["* " if Progress.has_skill(id) else "", info[0]]
-			b.tooltip_text = "%s\n%s (cost %d, level %d)" % [info[1], why if why != "" else "Click to learn", Progress.TIER_COSTS[tier], Progress.TIER_LEVELS[tier]]
+			b.tooltip_text = "%s\n%s (cost %d, level %d)" % [info[1], why if why != "" else Touch.text("Click to learn"), Progress.TIER_COSTS[tier], Progress.TIER_LEVELS[tier]]
 			b.disabled = why != ""
 			if Progress.has_skill(id):
 				b.add_theme_color_override("font_disabled_color", Color("#6cc060"))

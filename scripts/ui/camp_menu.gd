@@ -26,7 +26,7 @@ func _ready() -> void:
 	root.add_child(bar)
 	_bar.append(_button(bar, "Sleep till morning", func() -> void: _rest(true)))
 	_bar.append(_button(bar, "Rest 2 hours", func() -> void: _rest(false)))
-	_button(bar, "Leave [Esc]", close)
+	_button(bar, Touch.text("Leave [Esc]"), close)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(424, 160)
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED

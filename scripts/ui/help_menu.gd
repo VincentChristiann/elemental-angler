@@ -47,7 +47,7 @@ func _ready() -> void:
 		h.add_theme_color_override("font_color", Color("#8fe3f0"))
 		_col.add_child(h)
 		var b := Label.new()
-		b.text = TIPS[id][1]
+		b.text = Touch.text(TIPS[id][1])
 		b.add_theme_font_size_override("font_size", 8)
 		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		b.custom_minimum_size = Vector2(300, 0)

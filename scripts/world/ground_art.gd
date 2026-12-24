@@ -16,8 +16,45 @@ var _view := Rect2i()  # the map cells on screen, with a margin
 var _edge: Texture2D  # rounded shallow/deep pieces: x = mask, y = wave frame
 
 
+## True for the copy that paints the whole island's ground, once, into a texture.
+var land := false
+var _canvas: SubViewport
+
+
 func _ready() -> void:
-	Settings.changed.connect(queue_redraw)
+	if land:
+		_view = Rect2i(Vector2i.ZERO, IslandMap.MAP_SIZE)
+		set_process(false)
+		return
+	_bake()
+	Settings.changed.connect(_repaint)
+
+
+## Thousands of tiles, tufts and pebbles become one picture: far less to draw
+## each frame, which is what a phone needs.
+func _bake() -> void:
+	_canvas = SubViewport.new()
+	_canvas.size = IslandMap.MAP_SIZE * TILE
+	_canvas.transparent_bg = true
+	_canvas.disable_3d = true
+	_canvas.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
+	_canvas.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var painter := GroundArt.new()
+	painter.map = map
+	painter.land = true
+	_canvas.add_child(painter)
+	add_child(_canvas)
+	var picture := Sprite2D.new()
+	picture.centered = false
+	picture.texture = _canvas.get_texture()
+	add_child(picture)
+
+
+func _repaint() -> void:
+	queue_redraw()
+	if _canvas != null:
+		(_canvas.get_child(0) as CanvasItem).queue_redraw()
+		_canvas.render_target_update_mode = SubViewport.UPDATE_ONCE
 
 
 static func has_art(region_id: StringName) -> bool:
@@ -46,6 +83,9 @@ func _draw() -> void:
 	var id := map.region.id
 	if not has_art(id):
 		return
+	if land:
+		_draw_land(id)
+		return
 	var water := Rect2(int(IslandMap.Tile.SHALLOW) * TILE, maxi(_wave, 0) * TILE, TILE, TILE)
 	for y in range(_view.position.y, _view.end.y):
 		for x in range(_view.position.x, _view.end.x):
@@ -56,6 +96,9 @@ func _draw() -> void:
 				draw_texture_rect_region(map.atlas, Rect2(x * TILE, y * TILE, TILE, TILE), water)
 	_water_edge()
 	_ocean(water.position.y)
+
+
+func _draw_land(id: StringName) -> void:
 	_dual_grid(Art.texture("tileset_%s_sand" % id), [IslandMap.Tile.SAND, IslandMap.Tile.GRASS])
 	_dual_grid(Art.texture("tileset_%s_grass" % id), [IslandMap.Tile.GRASS])
 	_paths()

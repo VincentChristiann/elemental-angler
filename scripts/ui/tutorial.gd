@@ -83,7 +83,7 @@ func _process(delta: float) -> void:
 	if GameState.tutorial_step != _shown_step:
 		_shown_step = GameState.tutorial_step
 		if _shown_step >= 0:
-			_label.text = "Tip %d/%d: %s  [H] hides tips" % [_shown_step + 1, STEPS.size(), STEPS[_shown_step]]
+			_label.text = Touch.text("Tip %d/%d: %s  [H] hides tips" % [_shown_step + 1, STEPS.size(), STEPS[_shown_step]])
 			size = Vector2(250, 30)
 	var floor_y: float = _hud.prompt_top() - 4.0 if _hud != null else 238.0
 	position.y = floor_y - size.y  # grows upward, sitting just above the controls hint

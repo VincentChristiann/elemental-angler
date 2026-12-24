@@ -206,7 +206,7 @@ func _build_header(root: Control) -> void:
 	_heading.custom_minimum_size = Vector2(340, 0)
 	_header.add_child(_heading)
 	var shut := Button.new()
-	shut.text = "Close [Esc]"
+	shut.text = Touch.text("Close [Esc]")
 	shut.add_theme_font_size_override("font_size", 8)
 	shut.pressed.connect(close)
 	_header.add_child(shut)
@@ -1224,7 +1224,7 @@ func _build_auction_view(root: Control) -> void:
 		hype_row.add_child(b)
 		_hype_btns.append(b)
 	_gavel_btn = Button.new()
-	_gavel_btn.text = "[4] Quick Gavel"
+	_gavel_btn.text = Touch.text("[4] Quick Gavel")
 	_gavel_btn.focus_mode = Control.FOCUS_NONE
 	_gavel_btn.pressed.connect(func() -> void: _mgr.quick_gavel())
 	hype_row.add_child(_gavel_btn)
@@ -1263,7 +1263,7 @@ func _process(_delta: float) -> void:
 	_gavel_btn.disabled = not _mgr.gavel_available()
 	_phantom_btn.visible = GameState.power_active(&"phantom_bidder")
 	_phantom_btn.disabled = not _mgr.phantom_available()
-	_gavel_btn.text = "[4] Quick Gavel (%dg)" % _mgr.gavel_price() if _mgr.leader != null else "[4] Quick Gavel"
+	_gavel_btn.text = Touch.text("[4] Quick Gavel (%dg)" % _mgr.gavel_price() if _mgr.leader != null else "[4] Quick Gavel")
 
 
 func _on_arrived(b: AuctionBidder) -> void:

@@ -17,7 +17,7 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation", 6)
 	add_child(col)
 	var title := Label.new()
-	title.text = "Where to?   ([Esc] cancel)"
+	title.text = Touch.text("Where to?   ([Esc] cancel)")
 	col.add_child(title)
 	_gold = Label.new()
 	_gold.add_theme_color_override("font_color", Color("#f5d93a"))

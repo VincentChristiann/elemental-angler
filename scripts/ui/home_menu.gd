@@ -62,7 +62,7 @@ func refresh() -> void:
 					else "Nobody has started building here yet.")
 		Home.Owner.YOU:
 			_yours(done)
-	var leave := _button("Leave [Esc]", close)
+	var leave := _button(Touch.text("Leave [Esc]"), close)
 	leave.grab_focus()
 
 

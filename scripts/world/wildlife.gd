@@ -214,7 +214,8 @@ class Swimmer extends Critter:
 				_leap = 0.9
 				_next_leap = randf_range(5.0, 12.0)
 			_leap = maxf(0.0, _leap - delta)
-		queue_redraw()
+		if Screen.sees(self):
+			queue_redraw()
 
 	## Leaps only when the water ahead has room to land in.
 	func _update_jump(delta: float) -> void:
@@ -366,7 +367,8 @@ class LandAnimal extends Critter:
 				position = next
 			else:
 				_goal = position
-		queue_redraw()
+		if Screen.sees(self):
+			queue_redraw()
 
 	func _draw() -> void:
 		var moving := _rest <= 0.0
@@ -413,7 +415,8 @@ class Flyer extends Critter:
 		if absf(d.x) > 440.0 or absf(d.y) > 300.0:
 			_start(false)
 		position = _ground
-		queue_redraw()
+		if Screen.sees(self):
+			queue_redraw()
 
 	func _draw() -> void:
 		var tex := art(int(_t * (9.0 if insect else 5.0)) % 2)

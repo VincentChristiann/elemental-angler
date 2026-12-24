@@ -119,7 +119,10 @@ func _ready() -> void:
 	_tutorial = Tutorial.new()
 	_tutorial._hud = self
 	_root.add_child(_tutorial)
-	_root.add_child(TouchControls.new())
+	var thumbs := CanvasLayer.new()  # over every menu, so Back is always there
+	thumbs.layer = 15
+	add_child(thumbs)
+	thumbs.add_child(TouchControls.new())
 	_map_menu = WorldMapMenu.new()
 	_root.add_child(_map_menu)
 	var badges := ElementBadges.new()
@@ -177,7 +180,7 @@ func tip_once(id: String) -> bool:
 	if GameState.tutorial_step < 0 or id in GameState.tips_seen or not HelpMenu.TIPS.has(id):
 		return false
 	GameState.tips_seen.append(id)
-	show_notice("Tip - %s: %s" % [HelpMenu.TIPS[id][0], HelpMenu.TIPS[id][1]])
+	show_notice("Tip - %s: %s" % [HelpMenu.TIPS[id][0], Touch.text(HelpMenu.TIPS[id][1])])
 	_notice_t = 6.0
 	return true
 
@@ -230,7 +233,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func show_notice(text: String) -> void:
-	_notice.text = text
+	_notice.text = Touch.text(text)
 	_notice.modulate.a = 1.0
 	_notice_t = 2.2
 
@@ -304,6 +307,7 @@ func _prompt_text() -> String:
 ## Breaks a long hint between its "|" parts and keeps its foot in place, so
 ## larger text grows upward instead of running off the screen.
 func _set_prompt(text: String) -> void:
+	text = Touch.text(text)
 	var font := _prompt.get_theme_font("font")
 	var font_size := _prompt.get_theme_font_size("font_size")
 	var lines := PackedStringArray()
@@ -445,7 +449,7 @@ func _build_list() -> void:
 	var col := VBoxContainer.new()
 	_list.add_child(col)
 	var title := Label.new()
-	title.text = "Tank  ([Tab] to close)"
+	title.text = Touch.text("Tank  ([Tab] to close)")
 	col.add_child(title)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size = Vector2(250, 130)

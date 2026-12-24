@@ -34,6 +34,7 @@ var _shake_rng := RandomNumberGenerator.new()  # own RNG: keeps seeded tests det
 
 
 const RUN := 1.6  ## holding Shift on foot: the islands are big
+const ROW_HARD := 1.35  ## the same, pulling hard on the oars
 
 var _warned := -10000  ## when the sea last told you to turn back
 
@@ -47,7 +48,7 @@ func _physics_process(delta: float) -> void:
 	if not fishing.blocks_movement() and not GameState.modal_open:
 		dir = Input.get_vector("move_left", "move_right", "move_up", "move_down")
 	var pace := SPEED * (RUN if Input.is_action_pressed("run") else 1.0) if aboard == null \
-			else ROW_SPEED * GameState.boat.speed * Sea.row_mult()
+			else ROW_SPEED * GameState.boat.speed * Sea.row_mult() * (ROW_HARD if Input.is_action_pressed("run") else 1.0)
 	velocity = dir * pace * Needs.move_mult()
 	_moving = dir != Vector2.ZERO
 	if _moving:

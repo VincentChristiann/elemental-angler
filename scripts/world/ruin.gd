@@ -44,7 +44,8 @@ func interact(_player: Node) -> void:
 
 func _process(delta: float) -> void:
 	_t += delta
-	queue_redraw()
+	if Screen.sees(self):
+		queue_redraw()
 
 
 func _draw() -> void:

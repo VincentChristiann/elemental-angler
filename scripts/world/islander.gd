@@ -104,7 +104,8 @@ func _process(delta: float) -> void:
 			_stroll(delta)
 	elif _left <= 0.0:
 		_next_phase()
-	queue_redraw()
+	if Screen.sees(self):
+		queue_redraw()
 
 
 ## Calls out when you come by.

@@ -80,7 +80,7 @@ func _refresh() -> void:
 		rod_text += " (%d slot%s: %s)" % [rod.element_slots, "" if rod.element_slots == 1 else "s", ", ".join(names) if not names.is_empty() else "empty"]
 	else:
 		rod_text += " (needs Elemental Rod for an element)"
-	_header.text = "Attunement ([T] close)  %s" % rod_text
+	_header.text = Touch.text("Attunement ([T] close)  %s" % rod_text)
 
 	for c in _cols.get_children():
 		c.queue_free()

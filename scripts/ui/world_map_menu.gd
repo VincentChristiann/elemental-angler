@@ -23,7 +23,7 @@ func _ready() -> void:
 	col.add_theme_constant_override("separation", 2)
 	add_child(col)
 	var title := Label.new()
-	title.text = "World map  ([M] close)   Click a region for details"
+	title.text = Touch.text("World map  ([M] close)   Click a region for details")
 	col.add_child(title)
 	_canvas = Control.new()
 	_canvas.custom_minimum_size = AREA

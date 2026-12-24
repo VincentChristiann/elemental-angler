@@ -37,7 +37,7 @@ func _ready() -> void:
 	_heading = _label("", PixelSkin.GOLD)
 	_heading.custom_minimum_size = Vector2(368, 0)
 	head.add_child(_heading)
-	_close = _button("Leave [Esc]", close)
+	_close = _button(Touch.text("Leave [Esc]"), close)
 	head.add_child(_close)
 	_rows = VBoxContainer.new()
 	_rows.add_theme_constant_override("separation", 2)

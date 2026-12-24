@@ -479,3 +479,10 @@ placeholders with SpriteCook sprites as each scene needs them.
 - **Touch:** with Godot's default mouse emulation, a tap also counts as a left click, so a tap away from the buttons can cast. The stick and CAST button are the intended way.
 - **Audio** is all synthesized in code; every cue has a visual twin (bite flash, tension bar, auction log, "Zzz" at the auctioneer's desk).
 - **Balance:** `balance_sim` was written for the first economy and has not been re-tuned for the addenda's prices, baits and markets. Treat the gold-per-hour numbers above as the original pass.
+
+## Phones
+
+The stick moves (push it all the way to run or row hard), **CAST** casts, hooks
+and reels, **F** uses, **MAP** and **BAG** open the chart and your catches, **||**
+pauses, **MORE** holds the rest, and the red **X** (or Android's back button)
+closes a menu. Phones draw at 480x270 and scale up, to run smoothly.

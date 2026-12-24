@@ -82,7 +82,8 @@ func _process(delta: float) -> void:
 		shape.position = Vector2(0, -11)
 		_body.add_child(shape)
 		add_child(_body)
-	queue_redraw()
+	if Screen.sees(self):
+		queue_redraw()
 
 
 func _sprite() -> String:

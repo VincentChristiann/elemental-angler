@@ -36,7 +36,8 @@ func interact(player: Node) -> void:
 
 func _process(_delta: float) -> void:
 	if visible:
-		queue_redraw()  # idle bob
+		if Screen.sees(self):
+			queue_redraw()  # idle bob
 
 
 func _draw() -> void:
