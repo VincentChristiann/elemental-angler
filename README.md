@@ -486,3 +486,12 @@ The stick moves (push it all the way to run or row hard), **CAST** casts, hooks
 and reels, **F** uses, **MAP** and **BAG** open the chart and your catches, **||**
 pauses, **MORE** holds the rest, and the red **X** (or Android's back button)
 closes a menu. Phones draw at 480x270 and scale up, to run smoothly.
+
+## The Coral Isles chapter
+
+Old Bram and Nerissa keep their own hours on Coral Isles; a **!** means they have
+something new to say, and they show as white dots (gold when waiting) on the
+radar. Chat once a day and give one fish a day to earn hearts. The Bell of Tides
+needs offerings, a 600-coin charity auction and Bram's eight hearts. Nerissa can
+be courted from six hearts and proposed to once the bell rings and you have a
+house. The full plan for the other islands is in `docs/STORY_BIBLE.md`.

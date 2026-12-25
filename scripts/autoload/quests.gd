@@ -16,7 +16,7 @@ const CONTEST_HOURS := 12.0
 ## Chapters: id, region, title, the story beat, an objective and its reward.
 const CHAPTERS: Array[Dictionary] = [
 	{"region": &"coral_isles", "title": "A broken rod and a rumor",
-		"text": "An old auctioneer hands you a cracked rod. 'Sell a fish here, then follow the rumor: the Prism Kraken holds every element.'",
+		"text": "Old Bram, once an auctioneer, hands you a cracked rod. 'Sell a fish here, then follow the rumor: the Prism Kraken holds every element.'",
 		"goal": {"kind": "sell", "count": 1}, "goal_text": "Sell a fish at auction in Coral Isles",
 		"reward": {"coins": 300, "essence_start": 50}, "reward_text": "300 coins for your first shop, 50 essence of your starting element"},
 	{"region": &"ember_coast", "title": "The fishers' guild",

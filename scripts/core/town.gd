@@ -3,7 +3,7 @@ extends RefCounted
 ## Rules for the townsfolk: who they are, stealing from them, and the island
 ## auction house's lots. What happened today lives in GameState.town_today().
 
-const NAMES: PackedStringArray = ["Nia", "Bram", "Tomo", "Isla", "Kofi", "Mira", "Jun", "Pell",
+const NAMES: PackedStringArray = ["Nia", "Bo", "Tomo", "Isla", "Kofi", "Mira", "Jun", "Pell",
 	"Sefa", "Arlo", "Dina", "Obi", "Wren", "Lio", "Hana", "Cato", "Yara", "Finn", "Ama", "Rook"]
 const LOTS_PER_DAY := 4
 const HOUSE_FEE := 0.15          # taken when you sell through an island's auction house

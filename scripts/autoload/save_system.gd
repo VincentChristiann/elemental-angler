@@ -118,6 +118,7 @@ func save_game() -> bool:
 		"energy": GameState.energy,
 		"meal": [String(GameState.meal_bonus), GameState.meal_until],
 		"friends": GameState.friends,
+		"story": GameState.story,
 		"homes": GameState.homes,
 		"ruins_found": GameState.ruins_found,
 		"prism_tide_until": WorldState.prism_tide_until,
@@ -287,6 +288,8 @@ func load_game() -> bool:
 		GameState.meal_until = float(meal[1])
 	var liked: Variant = d.get("friends", {})
 	GameState.friends = liked if liked is Dictionary else {}
+	var told: Variant = d.get("story", {})
+	GameState.story = told if told is Dictionary else {}
 	var homes: Variant = d.get("homes", {})
 	GameState.homes = {}
 	if homes is Dictionary:

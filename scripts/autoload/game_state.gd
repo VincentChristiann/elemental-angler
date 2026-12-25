@@ -20,6 +20,9 @@ signal camp_opened
 signal kitchen_opened
 signal home_opened(place: Node)
 signal talk_opened(person: Node)
+signal villager_opened(person: Node)
+signal story_opened(pages: Array, choices: Array)
+signal bell_rang
 ## Walk into a building: &"shop", &"storehouse" or &"market".
 signal interior_requested(kind: StringName, place: Node)
 ## A sea event needs an answer: the UI shows it and calls resolve_sea_event.
@@ -136,6 +139,8 @@ var energy := 100.0
 var meal_bonus: StringName = &""
 var meal_until := 0.0
 var friends: Dictionary = {}
+## The named people and the Tide Bells (see Story).
+var story: Dictionary = {}
 ## Your houses and lodges ("region:plot" -> state, see Housing) and ruins searched.
 var homes: Dictionary = {}
 var ruins_found: Array[String] = []
@@ -201,6 +206,7 @@ func reset() -> void:
 	meal_bonus = &""
 	meal_until = 0.0
 	friends = {}
+	story = {}
 	homes = {}
 	ruins_found = []
 	gems = 0

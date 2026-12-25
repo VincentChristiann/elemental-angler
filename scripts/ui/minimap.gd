@@ -152,6 +152,12 @@ func _places(centre: Vector2) -> void:
 	for n in get_tree().get_nodes_in_group("ruin"):
 		if not (n as Ruin).found():
 			marks.append([(n as Node2D).position, Color("#5affc8")])
+	for n in get_tree().get_nodes_in_group("tide_bell"):
+		marks.append([(n as Node2D).position, Color("#f5f0a0")])
+	for n in get_tree().get_nodes_in_group("villager"):
+		var v := n as Villager
+		if v.visible and not v.at_home and not v.is_queued_for_deletion():
+			marks.append([v.position, Color("#ffffff") if not v.waiting() else Color("#ffe000")])
 	for n in get_tree().get_nodes_in_group("boat"):
 		marks.append([(n as Node2D).global_position, Color("#8fe3f0")])
 	for mark: Array in marks:

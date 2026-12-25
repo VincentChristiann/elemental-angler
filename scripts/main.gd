@@ -62,6 +62,8 @@ func _ready() -> void:
 
 	GameState.region_changed.connect(_on_region_changed)
 	GameState.interior_requested.connect(enter)
+	GameState.bell_rang.connect(_on_bell_rang)
+	Quests.quests_changed.connect(_maybe_newcomer)
 
 
 ## New game: shows the character creator over the world, then applies the result.
@@ -100,7 +102,25 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		GameState.notice.emit("[debug] +20000 Fish Coins, +50 Gems, +100 essence of every tree element")
 
 
+## Sallow turns up after your first sale, without waiting for a reload.
+func _maybe_newcomer() -> void:
+	if GameState.current_region.id != Story.REGION or Quests.chapter < 1:
+		return
+	var here := {}
+	for n in get_tree().get_nodes_in_group("villager"):
+		if not n.is_queued_for_deletion():
+			here[(n as Villager).id] = n
+	if here.has(&"bram") and not here.has(&"sallow"):
+		var v := Villager.new()
+		v.id = &"sallow"
+		v.places = (here[&"bram"] as Villager).places
+		_place(v)
+
+
 func _process(_delta: float) -> void:
+	if _bell_pending and not GameState.modal_open and _interior == null and player.aboard == null:
+		_bell_pending = false
+		_build_region(player.global_position)
 	_weather_tint = _weather_tint.lerp(WorldState.weather_tint(), clampf(_delta * 0.8, 0.0, 1.0))
 	# Rooms are lamp-lit: no night tint or weather inside.
 	_tint.color = Color.WHITE if _interior != null else _tint_gradient.sample(GameState.time_of_day) * _weather_tint
@@ -235,6 +255,9 @@ func _build_region(pos: Vector2) -> void:
 	_region_nodes.append(folk)
 	_region_nodes.append_array(folk.populate(self))
 
+	if region.id == Story.REGION:
+		_add_story(map)
+
 	# A saved position is only trusted if it is still on land.
 	var start := map.spawn_position
 	if pos != Vector2.INF and map.depth_at(pos) == -1 and not _inside_prop(pos):
@@ -242,6 +265,79 @@ func _build_region(pos: Vector2) -> void:
 	player.global_position = start
 	player.set_camera_limits(map.pixel_rect)
 	player.snap_camera()
+
+
+## Coral Isles: the named people, the bell, and what ringing it brings back.
+func _add_story(map: IslandMap) -> void:
+	var taken: Array[Vector2] = [map.spawn_position, map.boat_position, map.market_position, map.storehouse_position]
+	var bell := TideBell.new()
+	bell.position = _clear_spot(map, map.spawn_position + Vector2(-150, -40), taken, 60.0)
+	_place(bell)
+	taken.append(bell.position)
+	var auction := map.spawn_position + Vector2(90, -90)
+	for n in get_tree().get_nodes_in_group("auction_house"):
+		if not n.is_queued_for_deletion():
+			auction = (n as Node2D).position
+	var wanted := {"dock": map.spawn_position + Vector2(-44, -6), "nap": map.camp_positions[0] + Vector2(34, 14),
+		"auction": auction + Vector2(58, 18), "store": map.storehouse_position + Vector2(-42, 22),
+		"stock": map.market_position + Vector2(10, -52), "market": map.market_position + Vector2(36, -44),
+		"beach": map.spawn_position + Vector2(-96, -4), "patron": auction + Vector2(-60, 22)}
+	if not map.your_plots.is_empty():
+		wanted["home"] = map.your_plots[0] + Vector2(30, 14)
+	var places := {}
+	for k: String in wanted:
+		places[k] = _clear_spot(map, wanted[k], taken, 30.0)
+		taken.append(places[k])
+	for who: StringName in [&"bram", &"nerissa", &"sallow"]:
+		if who == &"sallow" and Quests.chapter < 1:
+			continue  # he only notices you once you have sold something
+		var v := Villager.new()
+		v.id = who
+		v.places = places
+		_place(v)
+	if not (Story.state()["met"] as Dictionary).has("bram"):
+		(func() -> void: GameState.notice.emit("An old man on the shore by the dock wants a word.")).call_deferred()
+	if Story.flag("bell"):
+		var school := School.new()
+		school.position = _clear_spot(map, map.spawn_position + Vector2(170, -110), taken, 90.0)
+		_place(school)
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 7
+		var placed := 0
+		for i in 600:
+			var at := map.spawn_position + Vector2(rng.randf_range(-420, 420), rng.randf_range(-60, 240))
+			if placed >= 40 or map.depth_at(at) != 0 or absf(at.x - map.spawn_position.x) < 60.0:
+				continue
+			var coral := Sprite2D.new()
+			coral.texture = Art.texture("prop_coral_isles_coral")
+			coral.position = at.round()
+			coral.z_index = -1
+			_place(coral)
+			placed += 1
+
+
+func _place(node: Node) -> void:
+	add_child(node)
+	_region_nodes.append(node)
+
+
+## The nearest dry, open ground to `want` that nothing else is using.
+func _clear_spot(map: IslandMap, want: Vector2, taken: Array[Vector2], room: float) -> Vector2:
+	var blocked := map.blocked_rects()
+	for ring in 24:
+		for step in 16:
+			var p := (want + Vector2.from_angle(TAU * step / 16.0) * ring * 12.0).round()
+			var open := true
+			for off: Vector2 in [Vector2.ZERO, Vector2(-14, -20), Vector2(14, -20), Vector2(0, 8)]:
+				open = open and map.depth_at(p + off) == -1 and not blocked.any(func(r: Rect2) -> bool: return r.has_point(p + off))
+			if open and taken.all(func(t: Vector2) -> bool: return t.distance_to(p) >= room):
+				return p
+	return want
+
+
+## Restoring the island: rebuild it where you stand once the scene is over.
+func _on_bell_rang() -> void:
+	_bell_pending = true
 
 
 ## The inn, the building plots, ruins and things to gather.
@@ -346,6 +442,12 @@ func enter(kind: StringName, place: Node) -> void:
 	_interior.exit_requested.connect(leave)
 	add_child(_interior)
 	player.indoors = _interior
+	if kind == &"house" and Story.flag("promised") and TimeManager.is_night():
+		var spouse := Villager.new()
+		spouse.id = &"nerissa"
+		spouse.at_home = true
+		spouse.position = Vector2(206, 150)
+		_interior.add_child(spouse)
 	player.global_position = Interior.ORIGIN + Interior.ENTRY
 	player.facing = Vector2.UP
 	player.camera.zoom = Vector2.ONE * Interior.ZOOM
@@ -389,6 +491,9 @@ func _fade_to(alpha: float) -> void:
 
 func _inside_prop(pos: Vector2) -> bool:
 	return _region_nodes.any(func(n: Variant) -> bool: return is_instance_valid(n) and n is Prop and (n as Prop).blocks(pos))
+
+
+var _bell_pending := false
 
 
 func _on_region_changed(region: RegionData) -> void:

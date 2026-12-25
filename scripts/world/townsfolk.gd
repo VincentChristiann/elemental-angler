@@ -42,7 +42,8 @@ func populate(parent: Node) -> Array[Node]:
 	var shores := _shores()
 	var waters := _cells(func(p: Vector2) -> bool: return _open_water(p))
 	var index := 0
-	for spec: Array in [[Islander.Job.STROLL, STROLLERS, land], [Islander.Job.SHORE, SHORE_FISHERS, shores],
+	var back := 3 if region == Story.REGION and Story.flag("bell") else 0  # people come home
+	for spec: Array in [[Islander.Job.STROLL, STROLLERS + back, land], [Islander.Job.SHORE, SHORE_FISHERS, shores],
 			[Islander.Job.BOAT, BOAT_FISHERS, waters]]:
 		for i in int(spec[1]):
 			var choices: Array = spec[2]

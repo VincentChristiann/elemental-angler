@@ -293,6 +293,8 @@ func _tick_flight(delta: float) -> void:
 		_wait_t *= 0.5  # the spring spawning run
 	if debuff_id == &"thick_fog":
 		_wait_t *= 1.1  # fish bite 10% less often in fog
+	if GameState.current_region.id == Story.REGION and Story.flag("bell"):
+		_wait_t *= 0.8  # the reef is back
 	_set_state(State.WAITING)
 
 
