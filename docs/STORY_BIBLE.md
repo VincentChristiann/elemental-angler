@@ -1,7 +1,7 @@
-# Elemental Angler: Story Bible (draft 1)
+# Elemental Angler: Story Bible (draft 2)
 
-Everything here is a proposal. Change any name, person or event. Nothing in this
-file is built yet.
+The heart of the story is agreed, with a hidden enemy and romance added.
+Names can still change. Nothing in this file is built yet.
 
 ## The heart of it
 
@@ -23,11 +23,46 @@ Fifty years ago the bells began falling silent. Nobody speaks of why. Catches
 have thinned, people have left, and the young no longer believe the bells did
 anything.
 
-**The truth, revealed slowly:** the bells were not broken by a storm. Each
-island's people sold theirs off, or let it rot, during a few rich years at
-auction. Old Bram, who gives you your rod, was the auctioneer who sold the first
-one. The Kraken is not a monster to be caught. It is what wakes when the balance
+**The truth, revealed slowly:** the bells were not broken by a storm. A buyer
+came to each island offering more than anyone had ever seen, and the people sold,
+or looked away. Old Bram, who gives you your rod, was the auctioneer who knocked
+down the first one. The buyer is still at work. The Kraken is not a monster to be caught. It is what wakes when the balance
 is gone, and Aurel never wanted it dead.
+
+## The enemy: the Quiet Tide
+
+A silent sea is worth money. When fish are rare, whoever holds the last ones sets
+the price. The **Quiet Tide** is the circle that bought the bells and has kept
+them silent for fifty years. They also want the Kraken: whoever owns it owns
+every water.
+
+They work politely, through contracts and favours, and hardly ever openly.
+
+| Who | What you see | What they are |
+|---|---|---|
+| **Mr. Sallow** | A generous patron who lends you money early and admires your work | Their head, and the man who bought Bram's bell |
+| **Mistress Teague** | A respected auction valuer, always fair-seeming | Rigs sales with hired bidders |
+| **Gaff** | A dockside odd-jobber who is friendly with everyone | Their thief and saboteur, who wants out |
+
+**The mole:** Professor Quill's famous paper "disproving" the bells was paid for
+by Sallow. Quill didn't know why, and still reports his readings to "his
+sponsor", which is how the Quiet Tide learns where you're going next.
+
+### How they get in your way
+
+| Stage | When | What happens |
+|---|---|---|
+| Whispers | Bell 1 | A grey ribbon on a stranger's coat; Bram goes pale at it |
+| Shills | Bell 2 | Hired bidders push you out of auctions until you learn their tells |
+| Poaching | Bell 3 | They net a fish you need; you track it to their boat |
+| Sabotage | Bell 4 | A rung bell is muffled in the night; you catch Gaff in the act |
+| The mask | Bell 5 | Sallow calls in your loan and offers to buy everything you have |
+| Open war | The Silent Bell | A race to the Kraken |
+
+You beat them with what you already do: reading bidders, catching what they
+can't, and having friends who will turn up. Each island you restore takes one of
+their footholds away. A setback costs a day or some coins, never a rung bell
+for good, a friendship or your save.
 
 ## Your goal: ring the six bells
 
@@ -179,6 +214,32 @@ hearts, with a scene at 2, 4, 6 and 8.
 - 6: You may carry it, or not.
 - 8: The sisters meet.
 
+### The enemy, up close
+
+**Mr. Sallow** (64). Soft-spoken, remembers birthdays, never raises a paddle
+twice. He truly believes the sea was wasted on people who fished it for supper.
+
+**Mistress Teague** (50). Exact and tired. Years ago she and Bram learned the
+trade together. She stayed with the money.
+
+**Gaff** (22). Funny and hungry. Joined for one job and can't leave. If you treat
+him decently at three chances, he changes sides before the end.
+
+## Romance
+
+Six people can be courted: **Nerissa, Tamsin, Juniper, Marlow, Sanna and
+Vesper**. All are adults, and any player character can court any of them.
+
+| Step | Needs | What happens |
+|---|---|---|
+| Friendship | 0 to 4 hearts | Their first two scenes |
+| Courting | 6 hearts, then you give a **tide knot** | An outing that is theirs alone |
+| Promise | 8 hearts and their island's bell rung | A proposal on the water, either way round |
+| Home | A house you've built | They move in, keep their own work, and have things to say about your day |
+
+One partner at a time. Ending a courtship is possible, gently, and costs hearts.
+Nobody is a prize: each can say "not yet" until their own story has moved.
+
 ## The year
 
 A year is 28 days: four seasons of 7. One festival each season.
@@ -194,15 +255,17 @@ Each person has a birthday. A loved gift that day counts triple.
 
 ## The ending
 
-With five bells ringing, the Silent Bell wakes the Kraken. You face it in a
-final fight, then choose:
+With five bells ringing, the Silent Bell wakes the Kraken, and the Quiet Tide is
+already there. After the final fight it is on your line, and Sallow names a price
+larger than anything in the game.
 
-- **Land it.** The greatest sale in history. The bells crack, and the story ends
-  rich and quiet.
-- **Release it.** Aurel's way. The sea comes fully alive.
+- **Release it.** Aurel's way. The bells ring together, the Quiet Tide has
+  nothing left to sell, and the sea comes fully alive.
+- **Sell it.** You are rich. The bells crack, the islands fall quiet again, and
+  you are the one who did what Bram did. Your partner does not pretend it's fine.
 
-Release is the warm ending. Landing is not a game over: the islands remember, and
-you can spend a new year winning them back. Play continues either way.
+Selling is kept on purpose: the choice only means something if you could. It isn't
+a game over. You can spend a new year winning it all back.
 
 ## After the story
 
@@ -212,16 +275,17 @@ islands growing into the new sea, and Pip's own first boat.
 ## How I'd build it, in order
 
 1. **Coral Isles only:** Bram and Nerissa, daily routines, hearts, gifts, their
-   scenes, and the Bell of Tides. Play it. If it moves you, continue.
+   scenes, courting Nerissa, the first sign of the Quiet Tide, meeting Sallow,
+   and the Bell of Tides. Play it. If it moves you, continue.
 2. The other islands, one at a time.
 3. Festivals.
 4. The ending.
 
-## Your decisions
+## Decided
 
-1. Do the bells and the cost of past greed feel like your story?
-2. Is Bram's secret right, or should the culprit be someone else?
-3. Romance: yes, no, or later? (The candidates are all adults.)
-4. Should the ending really let the player land the Kraken?
-5. Any person you'd cut, change or add, including someone based on an idea of
-   yours?
+1. The bells and the cost of past greed, with a hidden enemy: the Quiet Tide.
+2. Bram keeps his secret. A guilt carried by someone kind matters more than one
+   carried by a villain.
+3. Romance is in.
+4. The Kraken can be sold.
+5. The twelve islanders stay, joined by Sallow, Teague and Gaff.
